@@ -1,0 +1,249 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://xiaoxiangting.local/schemas/event_schema.json",
+  "title": "XiaoXiangTing Event Sourcing Record",
+  "description": "Cross-platform append-only JSONL event record stored at /.xiaoxiangting/devices/<deviceId>/events-YYYY-MM.jsonl",
+  "type": "object",
+  "required": ["schema_version", "event_id", "profile_id", "device_id", "event_type", "logical_date", "created_at", "payload"],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0.0" },
+    "event_id": { "type": "string", "description": "ULID or UUIDv7 globally unique, time-ordered ID" },
+    "profile_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Child profile identifier. V1.0 uses 'default'; reserved for future multi-child support."
+    },
+    "device_id": { "type": "string", "minLength": 1 },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "track_listened",
+        "track_read_toggled",
+        "review_completed",
+        "review_reverted",
+        "track_favorite_toggled",
+        "companion_logged",
+        "companion_updated",
+        "companion_deleted",
+        "folder_bound",
+        "stage_changed",
+        "series_visibility_changed",
+        "stage_goal_updated"
+      ]
+    },
+    "logical_date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "YYYY-MM-DD after 04:00 local rollover (dt - 4h)"
+    },
+    "created_at": { "type": "integer", "description": "Unix epoch milliseconds" },
+    "payload": { "type": "object" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "event_type": { "const": "track_listened" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["track_id", "stage_id", "series_id", "effective_sec", "completion_ratio", "source_type", "device_mode"],
+            "properties": {
+              "track_id": { "type": "string" },
+              "stage_id": { "type": "string" },
+              "series_id": { "type": "string" },
+              "effective_sec": { "type": "integer", "minimum": 0 },
+              "completion_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
+              "source_type": { "type": "string", "enum": ["daily", "series", "free"] },
+              "device_mode": { "type": "string", "enum": ["local", "xiaomusic"] }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "track_read_toggled" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["track_id", "is_read"],
+            "properties": {
+              "track_id": { "type": "string" },
+              "is_read": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "review_completed" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["track_id", "new_step_index", "next_due_date", "trigger"],
+            "properties": {
+              "track_id": { "type": "string" },
+              "prev_step_index": { "type": ["integer", "null"], "minimum": 0, "maximum": 6 },
+              "prev_due_date": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+              "new_step_index": { "type": "integer", "minimum": 0, "maximum": 6 },
+              "next_due_date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+              "trigger": { "type": "string", "enum": ["auto_80pct", "manual_check"] }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "review_reverted" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["track_id", "target_event_id", "restored_step_index", "restored_due_date"],
+            "properties": {
+              "track_id": { "type": "string" },
+              "target_event_id": { "type": "string", "description": "event_id of the review_completed event being undone" },
+              "restored_step_index": { "type": "integer", "minimum": 0, "maximum": 6 },
+              "restored_due_date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+              "restored_last_completed_date": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "track_favorite_toggled" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["track_id", "is_favorite"],
+            "properties": {
+              "track_id": { "type": "string" },
+              "is_favorite": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "companion_logged" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["stage_id", "category_key", "duration_min", "is_custom", "title"],
+            "properties": {
+              "stage_id": { "type": "string" },
+              "series_id": { "type": ["string", "null"] },
+              "category_key": { "type": "string", "enum": ["animation", "storybook", "graded", "app", "explore"] },
+              "duration_min": { "type": "integer", "minimum": 1 },
+              "is_custom": { "type": "boolean" },
+              "title": { "type": "string", "minLength": 1 },
+              "linked_track_ids": { "type": "array", "items": { "type": "string" } },
+              "enqueue_d1": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "companion_updated" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["target_event_id", "stage_id", "category_key", "duration_min", "is_custom", "title"],
+            "properties": {
+              "target_event_id": { "type": "string", "description": "event_id of the original companion_logged event" },
+              "stage_id": { "type": "string" },
+              "series_id": { "type": ["string", "null"] },
+              "category_key": { "type": "string", "enum": ["animation", "storybook", "graded", "app", "explore"] },
+              "duration_min": { "type": "integer", "minimum": 1 },
+              "is_custom": { "type": "boolean" },
+              "title": { "type": "string", "minLength": 1 },
+              "linked_track_ids": { "type": "array", "items": { "type": "string" } },
+              "enqueue_d1": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "companion_deleted" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["target_event_id"],
+            "properties": {
+              "target_event_id": { "type": "string", "description": "event_id of the original companion_logged event to delete" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "folder_bound" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["folder_path", "stage_id", "series_id", "category_key"],
+            "properties": {
+              "folder_path": { "type": "string" },
+              "stage_id": { "type": "string" },
+              "series_id": { "type": "string" },
+              "category_key": { "type": "string", "enum": ["animation", "storybook", "graded", "app", "explore"] }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "stage_changed" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["stage_id"],
+            "properties": {
+              "stage_id": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "series_visibility_changed" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["series_id", "hidden"],
+            "properties": {
+              "series_id": { "type": "string" },
+              "hidden": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "stage_goal_updated" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["stage_id", "target_hours_min"],
+            "properties": {
+              "stage_id": { "type": "string" },
+              "target_hours_min": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,224 @@
+{
+  "description": "Golden test fixtures for 04:00 logical date rollover, multi-device JSONL replay, compensating undo/edit/delete events, customization events, and deleted-track history retention.",
+  "logical_date_cases": [
+    { "local_iso": "2026-12-23T02:30:00+08:00", "expected_logical_date": "2026-12-22" },
+    { "local_iso": "2026-12-23T03:59:59+08:00", "expected_logical_date": "2026-12-22" },
+    { "local_iso": "2026-12-23T04:00:00+08:00", "expected_logical_date": "2026-12-23" }
+  ],
+  "multi_device_merge": {
+    "device_a_events": [
+      {
+        "schema_version": "1.0.0",
+        "event_id": "0193f1a0-0010-7000-8000-000000000001",
+        "profile_id": "default",
+        "device_id": "iphone-dad",
+        "event_type": "track_listened",
+        "logical_date": "2026-12-22",
+        "created_at": 1766400000000,
+        "payload": {
+          "track_id": "track-deleted-later",
+          "stage_id": "stage-1",
+          "series_id": "s1-wow",
+          "effective_sec": 420,
+          "completion_ratio": 0.95,
+          "source_type": "daily",
+          "device_mode": "local"
+        }
+      }
+    ],
+    "device_b_events": [
+      {
+        "schema_version": "1.0.0",
+        "event_id": "0193f1a0-0010-7000-8000-000000000001",
+        "profile_id": "default",
+        "device_id": "iphone-dad",
+        "event_type": "track_listened",
+        "logical_date": "2026-12-22",
+        "created_at": 1766400000000,
+        "payload": {
+          "track_id": "track-deleted-later",
+          "stage_id": "stage-1",
+          "series_id": "s1-wow",
+          "effective_sec": 420,
+          "completion_ratio": 0.95,
+          "source_type": "daily",
+          "device_mode": "local"
+        }
+      },
+      {
+        "schema_version": "1.0.0",
+        "event_id": "0193f1a0-0020-7000-8000-000000000002",
+        "profile_id": "default",
+        "device_id": "android-mom",
+        "event_type": "companion_logged",
+        "logical_date": "2026-12-22",
+        "created_at": 1766403600000,
+        "payload": {
+          "stage_id": "stage-1",
+          "series_id": null,
+          "category_key": "storybook",
+          "duration_min": 5,
+          "is_custom": true,
+          "title": "屁屁侦探英文绘本",
+          "linked_track_ids": [],
+          "enqueue_d1": false
+        }
+      }
+    ],
+    "tracks_missing_in_nas": ["track-deleted-later"],
+    "expected_daily_stats_2026_12_22": {
+      "audio_sec": 420,
+      "manual_min": 5,
+      "total_min": 12,
+      "qualified": true,
+      "stage_1_added_sec": 720
+    }
+  },
+  "compensating_events_case": {
+    "events": [
+      {
+        "schema_version": "1.0.0",
+        "event_id": "0193f1b0-0001-7000-8000-000000000001",
+        "profile_id": "default",
+        "device_id": "iphone-dad",
+        "event_type": "companion_logged",
+        "logical_date": "2026-12-23",
+        "created_at": 1766480000000,
+        "payload": {
+          "stage_id": "stage-1",
+          "series_id": "s1-bada",
+          "category_key": "storybook",
+          "duration_min": 20,
+          "is_custom": false,
+          "title": "Bada Rhyme",
+          "linked_track_ids": [],
+          "enqueue_d1": false
+        }
+      },
+      {
+        "schema_version": "1.0.0",
+        "event_id": "0193f1b0-0002-7000-8000-000000000002",
+        "profile_id": "default",
+        "device_id": "iphone-dad",
+        "event_type": "companion_updated",
+        "logical_date": "2026-12-23",
+        "created_at": 1766480600000,
+        "payload": {
+          "target_event_id": "0193f1b0-0001-7000-8000-000000000001",
+          "stage_id": "stage-1",
+          "series_id": "s1-bada",
+          "category_key": "storybook",
+          "duration_min": 15,
+          "is_custom": false,
+          "title": "Bada Rhyme",
+          "linked_track_ids": [],
+          "enqueue_d1": false
+        }
+      },
+      {
+        "schema_version": "1.0.0",
+        "event_id": "0193f1b0-0003-7000-8000-000000000003",
+        "profile_id": "default",
+        "device_id": "iphone-dad",
+        "event_type": "companion_logged",
+        "logical_date": "2026-12-23",
+        "created_at": 1766481000000,
+        "payload": {
+          "stage_id": "stage-1",
+          "series_id": null,
+          "category_key": "animation",
+          "duration_min": 10,
+          "is_custom": true,
+          "title": "误录动画",
+          "linked_track_ids": [],
+          "enqueue_d1": false
+        }
+      },
+      {
+        "schema_version": "1.0.0",
+        "event_id": "0193f1b0-0004-7000-8000-000000000004",
+        "profile_id": "default",
+        "device_id": "iphone-dad",
+        "event_type": "companion_deleted",
+        "logical_date": "2026-12-23",
+        "created_at": 1766481200000,
+        "payload": {
+          "target_event_id": "0193f1b0-0003-7000-8000-000000000003"
+        }
+      },
+      {
+        "schema_version": "1.0.0",
+        "event_id": "0193f1b0-0005-7000-8000-000000000005",
+        "profile_id": "default",
+        "device_id": "iphone-dad",
+        "event_type": "review_completed",
+        "logical_date": "2026-12-23",
+        "created_at": 1766482000000,
+        "payload": {
+          "track_id": "track-aa-69",
+          "prev_step_index": 0,
+          "prev_due_date": "2026-12-23",
+          "new_step_index": 1,
+          "next_due_date": "2026-12-24",
+          "trigger": "manual_check"
+        }
+      },
+      {
+        "schema_version": "1.0.0",
+        "event_id": "0193f1b0-0006-7000-8000-000000000006",
+        "profile_id": "default",
+        "device_id": "iphone-dad",
+        "event_type": "review_reverted",
+        "logical_date": "2026-12-23",
+        "created_at": 1766482050000,
+        "payload": {
+          "track_id": "track-aa-69",
+          "target_event_id": "0193f1b0-0005-7000-8000-000000000005",
+          "restored_step_index": 0,
+          "restored_due_date": "2026-12-23",
+          "restored_last_completed_date": null
+        }
+      },
+      {
+        "schema_version": "1.0.0",
+        "event_id": "0193f1b0-0007-7000-8000-000000000007",
+        "profile_id": "default",
+        "device_id": "iphone-dad",
+        "event_type": "series_visibility_changed",
+        "logical_date": "2026-12-23",
+        "created_at": 1766482100000,
+        "payload": {
+          "series_id": "s1-peppa",
+          "hidden": true
+        }
+      },
+      {
+        "schema_version": "1.0.0",
+        "event_id": "0193f1b0-0008-7000-8000-000000000008",
+        "profile_id": "default",
+        "device_id": "iphone-dad",
+        "event_type": "stage_goal_updated",
+        "logical_date": "2026-12-23",
+        "created_at": 1766482200000,
+        "payload": {
+          "stage_id": "stage-1",
+          "target_hours_min": 180
+        }
+      }
+    ],
+    "expected": {
+      "daily_stats_2026_12_23": {
+        "audio_sec": 0,
+        "manual_min": 15,
+        "qualified": true
+      },
+      "active_companion_record_count": 1,
+      "review_schedule_track_aa_69": {
+        "step_index": 0,
+        "next_due_date": "2026-12-23"
+      },
+      "hidden_series_ids": ["s1-peppa"],
+      "stage_1_target_hours_min": 180
+    }
+  }
+}

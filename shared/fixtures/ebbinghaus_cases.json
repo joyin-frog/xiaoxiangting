@@ -1,0 +1,59 @@
+{
+  "description": "Golden test fixtures for Ebbinghaus review scheduling, overdue priority, >2x demotion, and 25m/8-book cap.",
+  "intervals_days": [1, 1, 2, 3, 8, 15],
+  "on_time_progression": {
+    "marked_read_date": "2026-12-01",
+    "expected_due_dates": [
+      { "step_index": 0, "due_date": "2026-12-02", "label": "D+1" },
+      { "step_index": 1, "due_date": "2026-12-03", "label": "D+2" },
+      { "step_index": 2, "due_date": "2026-12-05", "label": "D+4" },
+      { "step_index": 3, "due_date": "2026-12-08", "label": "D+7" },
+      { "step_index": 4, "due_date": "2026-12-16", "label": "D+15" },
+      { "step_index": 5, "due_date": "2026-12-31", "label": "D+30" }
+    ]
+  },
+  "overdue_priority_and_demotion": {
+    "today": "2026-12-20",
+    "candidates": [
+      { "track_id": "t-step2-overdue-1d", "step_index": 2, "next_due_date": "2026-12-19", "duration_sec": 180 },
+      { "track_id": "t-d1-new", "step_index": 0, "next_due_date": "2026-12-20", "duration_sec": 180 },
+      { "track_id": "t-step2-overdue-7d", "step_index": 2, "next_due_date": "2026-12-13", "duration_sec": 180 },
+      { "track_id": "t-step4-due-today", "step_index": 4, "next_due_date": "2026-12-20", "duration_sec": 180 }
+    ],
+    "expected_queue_order": [
+      "t-d1-new",
+      "t-step2-overdue-7d",
+      "t-step2-overdue-1d",
+      "t-step4-due-today"
+    ],
+    "expected_demotion_on_severe_overdue": {
+      "track_id": "t-step2-overdue-7d",
+      "reason": "overdueDays (7) > INTERVALS[2] * 2 (4)",
+      "demoted_step_index": 1
+    }
+  },
+  "soft_cap_case": {
+    "max_books": 8,
+    "max_minutes": 25,
+    "input_books": [
+      { "track_id": "b1", "duration_sec": 240 },
+      { "track_id": "b2", "duration_sec": 240 },
+      { "track_id": "b3", "duration_sec": 240 },
+      { "track_id": "b4", "duration_sec": 240 },
+      { "track_id": "b5", "duration_sec": 240 },
+      { "track_id": "b6", "duration_sec": 240 },
+      { "track_id": "b7", "duration_sec": 240 },
+      { "track_id": "b8", "duration_sec": 240 },
+      { "track_id": "b9", "duration_sec": 240 }
+    ],
+    "expected_selected_count": 6,
+    "expected_deferred_count": 3,
+    "note": "6 books * 4m = 24m <= 25m; 7th book pushes total to 28m > 25m so truncated at 6."
+  },
+  "effective_playback_completion": {
+    "duration_sec": 300,
+    "listened_segments": [[0, 10], [290, 300]],
+    "expected_effective_sec": 20,
+    "expected_completed": false
+  }
+}

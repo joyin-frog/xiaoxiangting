@@ -1,0 +1,94 @@
+{
+  "description": "Golden test fixtures for NAS WebDAV directory scanning, word-boundary matching, and rename relinking.",
+  "matching_cases": [
+    {
+      "id": "wow-bronze-mp3-folder",
+      "relative_path": "/英语学习/03 Wow English 动画/03.Wow English（1-9级完整版）配套音频.MP3/06.棕色Wow!Bronze（8-9岁）.mp3/023.Wow!Bronze – Unit 9 story_9_1a.mp3",
+      "is_collection": false,
+      "expected": {
+        "stage_id": "stage-extra",
+        "ignored": false
+      },
+      "note": "Directory names end in .MP3/.mp3; Bronze S6 routes to stage-extra without false-matching S1-3."
+    },
+    {
+      "id": "wow-mp3-collection-itself",
+      "relative_path": "/英语学习/03 Wow English 动画/03.Wow English（1-9级完整版）配套音频.MP3/",
+      "is_collection": true,
+      "expected": {
+        "ignored": true,
+        "reason": "webdav_collection_not_audio"
+      }
+    },
+    {
+      "id": "raz-aa-leading-prefix",
+      "relative_path": "/英语学习/01 RAZ 主线/AA 整本回听 MP3/AA-69 At the Lake.mp3",
+      "is_collection": false,
+      "expected": {
+        "stage_id": "stage-2",
+        "series_id_prefix": "s2-raz",
+        "ignored": false
+      },
+      "note": "RAZ in parent folder, AA in child folder and filename leading prefix."
+    },
+    {
+      "id": "false-positive-sport-crazy-winnie",
+      "relative_path": "/英语学习/99 杂项故事/Crazy Sport Report/Winnie the Pooh L10 - Red & Blue.mp3",
+      "is_collection": false,
+      "expected": {
+        "stage_id": "stage-extra",
+        "ignored": false
+      },
+      "note": "Must NOT match ort (sport/report), raz (crazy), winnie (Winnie the Pooh), l1 (L10), or Wow S1-3 (Red & Blue in filename)."
+    },
+    {
+      "id": "auxiliary-track-filtered",
+      "relative_path": "/英语学习/01 RAZ 主线/AA 整本回听 MP3/AA-27 White 伴奏版.mp3",
+      "is_collection": false,
+      "expected": {
+        "ignored": true,
+        "reason": "auxiliary_track_keyword"
+      }
+    },
+    {
+      "id": "manual-folder-binding-wins",
+      "relative_path": "/英语学习/自定义目录/睡前音频/01_story.mp3",
+      "is_collection": false,
+      "folder_bindings": [
+        {
+          "folder_path": "/英语学习/自定义目录/睡前音频",
+          "stage_id": "stage-1",
+          "series_id": "s1-bada",
+          "category_key": "storybook"
+        }
+      ],
+      "expected": {
+        "stage_id": "stage-1",
+        "series_id": "s1-bada",
+        "ignored": false
+      }
+    }
+  ],
+  "rename_relink_case": {
+    "existing_track": {
+      "id": "0193f1a0-0001-7000-8000-000000000001",
+      "relative_path": "/英语学习/01 RAZ 主线/AA 整本回听 MP3/AA-69 At the Lake.mp3",
+      "file_fingerprint": "aa-69 at the lake.mp3:4123456",
+      "file_size_bytes": 4123456,
+      "is_favorite": true,
+      "is_read": true
+    },
+    "rescanned_file": {
+      "relative_path": "/英语学习/RAZ/Level_AA/AA-69 At the Lake.mp3",
+      "file_fingerprint": "aa-69 at the lake.mp3:4123456",
+      "file_size_bytes": 4123456
+    },
+    "expected": {
+      "preserved_id": "0193f1a0-0001-7000-8000-000000000001",
+      "updated_relative_path": "/英语学习/RAZ/Level_AA/AA-69 At the Lake.mp3",
+      "is_favorite": true,
+      "is_read": true,
+      "is_missing": false
+    }
+  }
+}
