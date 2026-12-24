@@ -79,7 +79,7 @@ public struct FocusPlayerView: View {
                     outputModePill(mode: .xiaomusic, icon: "hifispeaker.fill", label: "小爱")
                 }
                 .padding(3)
-                .appLiquidGlass(in: Capsule(), interactive: true, isNight: palette.isNight)
+                .appLiquidGlass(in: Capsule(), isNight: palette.isNight)
             }
 
             HStack {
@@ -91,14 +91,12 @@ public struct FocusPlayerView: View {
                     }
                 } label: {
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: 14.5, weight: .semibold))
                         .foregroundStyle(palette.textSecondary)
-                        .frame(width: 36, height: 36)
+                        .frame(width: 40, height: 40)
                         .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(SpringPressButtonStyle())
+                .appGlassButtonStyle()
                 .accessibilityLabel("收起播放器")
 
                 Spacer()
@@ -111,20 +109,19 @@ public struct FocusPlayerView: View {
                         Image(systemName: "ellipsis")
                             .font(.system(size: 15, weight: .bold))
                             .foregroundStyle(palette.textSecondary)
-                            .frame(width: 36, height: 36)
-                            .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
+                            .frame(width: 40, height: 40)
 
                         if hasActiveMod {
                             Circle()
                                 .fill(palette.accent)
                                 .frame(width: 7, height: 7)
-                                .offset(x: -5, y: 5)
+                                .offset(x: -7, y: 7)
                         }
                     }
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
+                    .frame(width: 40, height: 40)
+                    .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
                 }
-                .buttonStyle(SpringPressButtonStyle())
+                .appGlassButtonStyle()
                 .accessibilityLabel("定时关闭与语速设置")
             }
         }

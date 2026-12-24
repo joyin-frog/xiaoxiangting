@@ -167,12 +167,12 @@ public struct TodayView: View {
                             .font(.system(size: 9.5, weight: .bold))
                             .foregroundStyle(palette.textSecondary)
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
+                    .padding(.horizontal, 13)
+                    .padding(.vertical, 8)
                     .appLiquidGlass(in: Capsule(), interactive: true, isNight: palette.isNight)
                     .shadow(color: palette.shadowColor, radius: 6, y: 2)
                 }
-                .buttonStyle(SpringPressButtonStyle())
+                .appGlassButtonStyle()
 
                 Spacer()
 
@@ -188,12 +188,12 @@ public struct TodayView: View {
                             .monospacedDigit()
                             .foregroundStyle(palette.streakText)
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
+                    .padding(.horizontal, 13)
+                    .padding(.vertical, 8)
                     .appLiquidGlass(in: Capsule(), interactive: true, tint: Color(hex: "#F59E0B", alpha: 0.18), isNight: palette.isNight)
                     .shadow(color: Color(hex: "#F59E0B", alpha: 0.08), radius: 6, y: 2)
                 }
-                .buttonStyle(SpringPressButtonStyle())
+                .appGlassButtonStyle()
             }
 
             // Hero Odometer Metric (Left) + Dynamic Mascot (Right)

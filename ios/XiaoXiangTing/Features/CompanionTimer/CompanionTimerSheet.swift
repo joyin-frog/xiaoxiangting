@@ -91,21 +91,19 @@ public struct CompanionTimerSheet: View {
             palette.canvas.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                // Top Header Bar (44pt HIG touch targets + smooth matchedGeometryEffect segmented switch)
+                // Top Header Bar (Native Liquid Glass circle button + smooth matchedGeometryEffect segmented switch)
                 HStack {
                     Button {
                         Haptics.light()
                         vm.companionOverlayMode = nil
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.system(size: 14.5, weight: .semibold))
                             .foregroundStyle(palette.textSecondary)
-                            .frame(width: 36, height: 36)
-                            .background(Circle().fill(palette.cardNeutral))
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
+                            .frame(width: 40, height: 40)
+                            .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
                     }
-                    .buttonStyle(SpringPressButtonStyle())
+                    .appGlassButtonStyle()
                     .accessibilityLabel("关闭")
 
                     Spacer()
@@ -145,10 +143,10 @@ public struct CompanionTimerSheet: View {
 
                     Spacer()
 
-                    Color.clear.frame(width: 44, height: 44)
+                    Color.clear.frame(width: 40, height: 40)
                 }
-                .padding(.horizontal, AppSpacing.pageHorizontal - 4)
-                .padding(.top, 10)
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .padding(.top, 12)
                 .padding(.bottom, 8)
 
                 ScrollView(showsIndicators: false) {
@@ -756,12 +754,12 @@ public struct CompanionTimerSheet: View {
                             vm.minimizeCompanionTimer()
                         } label: {
                             Image(systemName: "chevron.down")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.system(size: 14.5, weight: .semibold))
                                 .foregroundStyle(palette.isNight ? Color.white.opacity(0.92) : Color(hex: "#475569"))
-                                .frame(width: 36, height: 36)
+                                .frame(width: 40, height: 40)
                                 .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
                         }
-                        .buttonStyle(SpringPressButtonStyle())
+                        .appGlassButtonStyle()
                         .accessibilityLabel("收起计时")
 
                         Spacer(minLength: 4)
@@ -1085,15 +1083,12 @@ public struct CompanionTimerSheet: View {
                         vm.companionOverlayMode = .running
                     } label: {
                         Image(systemName: "chevron.left")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.system(size: 14.5, weight: .semibold))
                             .foregroundStyle(palette.textSecondary)
-                            .frame(width: 36, height: 36)
-                            .background(
-                                Circle()
-                                    .fill(palette.cardNeutral)
-                            )
+                            .frame(width: 40, height: 40)
+                            .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
                     }
-                    .buttonStyle(SpringPressButtonStyle())
+                    .appGlassButtonStyle()
                     .accessibilityLabel("返回计时")
 
                     Spacer()
