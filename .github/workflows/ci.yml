@@ -11,40 +11,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  validate-contracts:
-    name: Validate JSON & Info.plist
+  ios-ci:
+    name: Validate, Test & Build (iOS)
     runs-on: macos-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Validate shared JSON contracts & fixtures
+      - name: Validate shared JSON contracts & plists
         run: |
           for file in shared/*.json shared/fixtures/*.json ios/XiaoXiangTing/Resources/*.json; do
             echo "Checking $file"
             python3 -m json.tool "$file" > /dev/null
           done
+          plutil -lint ios/XiaoXiangTing/Resources/Info.plist ios/XiaoXiangTing/Resources/XiaoXiangTing.entitlements
 
-      - name: Validate Info.plist
-        run: plutil -lint ios/XiaoXiangTing/Resources/Info.plist
-
-  core-tests:
-    name: XiaoXiangTingCore Tests
-    runs-on: macos-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Run Swift Package tests
+      - name: Run XiaoXiangTingCore Swift Package tests
         working-directory: ios/XiaoXiangTingCore
         run: swift test
-
-  ios-build:
-    name: iOS Simulator Build
-    runs-on: macos-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
 
       - name: Show Xcode version
         run: xcodebuild -version
