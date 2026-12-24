@@ -340,7 +340,10 @@ public final class AppViewModel {
         let store = Self.openPersistentEventStore()
         self.eventStore = store
 
-        let loadedSettings = (try? store.loadSettings()) ?? AppSettings()
+        var loadedSettings = (try? store.loadSettings()) ?? AppSettings()
+        if !Self.isICloudSyncFeatureEnabled && loadedSettings.syncMode == .iCloud {
+            loadedSettings.syncMode = .localOnly
+        }
         self.settings = loadedSettings
 
         let keychain = KeychainStore()
@@ -357,7 +360,7 @@ public final class AppViewModel {
         self.eventSyncService = EventSyncService(eventStore: store, deviceId: loadedSettings.deviceId)
         let icloudSvc = ICloudEventSyncService(eventStore: store, deviceId: loadedSettings.deviceId)
         self.iCloudSyncService = icloudSvc
-        self.iCloudAvailability = icloudSvc.availability()
+        self.iCloudAvailability = Self.isICloudSyncFeatureEnabled ? icloudSvc.availability() : .unavailable(reason: "")
         self.baiduPanClient = BaiduPanClient()
 
         let localLibMgr = try? LocalLibraryManager()
@@ -1950,17 +1953,38 @@ public final class AppViewModel {
         xiaoMusicTestSucceeded = nil
     }
 
+    /// Personal Development Teams do not support the iCloud capability.
+    /// Flip to `true` and set `CODE_SIGN_ENTITLEMENTS = XiaoXiangTing/Resources/XiaoXiangTing.entitlements`
+    /// in the Xcode target when signing with a paid Apple Developer Program team.
+    public static let isICloudSyncFeatureEnabled: Bool = false
+
+    public var availableSyncModes: [SyncMode] {
+        Self.isICloudSyncFeatureEnabled ? SyncMode.allCases : SyncMode.allCases.filter { $0 != .iCloud }
+    }
+
+    public var effectiveSyncMode: SyncMode {
+        if !Self.isICloudSyncFeatureEnabled && settings.syncMode == .iCloud {
+            return .localOnly
+        }
+        return settings.syncMode
+    }
+
     public func refreshICloudAvailability() {
+        guard Self.isICloudSyncFeatureEnabled else {
+            iCloudAvailability = .unavailable(reason: "")
+            return
+        }
         iCloudAvailability = iCloudSyncService.availability()
     }
 
     public func setSyncMode(_ mode: SyncMode) {
         Haptics.selection()
-        settings.syncMode = mode
-        settings.webdavSyncEnabled = (mode == .webdav)
+        let resolvedMode = (!Self.isICloudSyncFeatureEnabled && mode == .iCloud) ? .localOnly : mode
+        settings.syncMode = resolvedMode
+        settings.webdavSyncEnabled = (resolvedMode == .webdav)
         persistSettings()
         refreshICloudAvailability()
-        if mode != .localOnly {
+        if resolvedMode != .localOnly {
             scheduleAutoSyncIfEnabled(delayNanoseconds: 0)
         } else {
             autoSyncTask?.cancel()
@@ -1976,7 +2000,7 @@ public final class AppViewModel {
             settings.syncMode = .localOnly
         }
         persistSettings()
-        if settings.syncMode != .localOnly {
+        if effectiveSyncMode != .localOnly {
             scheduleAutoSyncIfEnabled(delayNanoseconds: 0)
         } else {
             autoSyncTask?.cancel()
@@ -1990,13 +2014,13 @@ public final class AppViewModel {
     }
 
     public func scheduleAutoSyncIfEnabled(delayNanoseconds: UInt64 = 2_000_000_000) {
-        switch settings.syncMode {
+        switch effectiveSyncMode {
         case .localOnly:
             autoSyncTask?.cancel()
             autoSyncTask = nil
             return
         case .iCloud:
-            break
+            guard Self.isICloudSyncFeatureEnabled else { return }
         case .webdav:
             guard hasNASConfigured else { return }
         }
@@ -2435,13 +2459,17 @@ public final class AppViewModel {
     public func syncEventsNow(silent: Bool = false) async {
         guard !isSyncing else { return }
         refreshICloudAvailability()
-        switch settings.syncMode {
+        switch effectiveSyncMode {
         case .localOnly:
             if !silent {
-                showToast("当前为仅本机保存，可在「多端同步」中开启 iCloud 或家庭云盘同步")
+                let msg = Self.isICloudSyncFeatureEnabled
+                    ? "当前为仅本机保存，可在「多端同步」中开启 iCloud 或家庭云盘同步"
+                    : "当前为仅本机保存，可在「多端同步」中开启家庭云盘同步"
+                showToast(msg)
             }
             return
         case .iCloud:
+            guard Self.isICloudSyncFeatureEnabled else { return }
             if silent && !iCloudAvailability.isAvailable {
                 return
             }
