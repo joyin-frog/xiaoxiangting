@@ -1,0 +1,16 @@
+import SwiftUI
+import XiaoXiangTingCore
+
+@main
+public struct XiaoXiangTingApp: App {
+    @State private var vm = AppViewModel()
+
+    public init() {}
+
+    public var body: some Scene {
+        WindowGroup {
+            RootTabView(vm: vm)
+                .preferredColorScheme(vm.currentMood == .night ? .dark : .light)
+        }
+    }
+}
