@@ -1,0 +1,1056 @@
+{
+  "schemaVersion": "1.1.0",
+  "roadmapName": "常规素材 2.0",
+  "updatedAt": "2026-12-23",
+  "matchingContract": {
+    "matchScope": "seriesAndLevelMatchDirectorySegmentsOnly; filenameUsedOnlyForLeadingLevelPrefix",
+    "wordBoundaryRequiredForLatin": true,
+    "conflictResolutionOrder": [
+      "manualFolderBinding",
+      "seriesAndLevelMatched",
+      "seriesOnlyMatched",
+      "lowestStageOrder"
+    ],
+    "filenameLeadingLevelPrefixRegex": "^(?:\\d+[._\\-\\s]*)?([a-z]{1,2}|l\\d+\\+?|s\\d+)(?=[\\s_\\-–—]|\\d|$)"
+  },
+  "globalScannerRules": {
+    "supportedAudioExtensions": [".mp3", ".m4a", ".aac", ".flac", ".wav", ".ogg", ".opus"],
+    "ignoreDirectoryWithAudioExt": true,
+    "normalizeUnicodeDashes": ["–", "—", "－", "―"],
+    "excludeFilenameKeywords": ["伴奏", "慢速", "跟读", "纯音乐", "朗读版", "bgm", "instrumental", "slow"],
+    "ignoreHiddenPrefixes": [".", "._", "@eaDir", "#recycle"]
+  },
+  "categoryStyles": {
+    "animation": {
+      "label": "动画",
+      "iconKey": "tv",
+      "iconAsset": "icons/tv.png",
+      "lightTile": "#EBF4FF",
+      "darkTile": "#1B2E4E",
+      "lightText": "#1D4ED8",
+      "darkText": "#93C5FD",
+      "gradientFrom": "#5B9BFF",
+      "gradientTo": "#2563EB"
+    },
+    "storybook": {
+      "label": "绘本",
+      "iconKey": "storybook",
+      "iconAsset": "icons/icon_storybook_1024.png",
+      "lightTile": "#FFF4E8",
+      "darkTile": "#2E251F",
+      "lightText": "#B45309",
+      "darkText": "#FCD34D",
+      "gradientFrom": "#FBC16E",
+      "gradientTo": "#F59E0B"
+    },
+    "graded": {
+      "label": "分级",
+      "iconKey": "books",
+      "iconAsset": "icons/books.png",
+      "lightTile": "#F2F0FF",
+      "darkTile": "#232445",
+      "lightText": "#4F46E5",
+      "darkText": "#C7D2FE",
+      "gradientFrom": "#A5B4FC",
+      "gradientTo": "#6E7DF4"
+    },
+    "app": {
+      "label": "融合 APP",
+      "iconKey": "tablet",
+      "iconAsset": "icons/icon_tablet_1024.png",
+      "lightTile": "#EBF9F2",
+      "darkTile": "#162F2B",
+      "lightText": "#0F766E",
+      "darkText": "#6EE7B7",
+      "gradientFrom": "#6BD8B0",
+      "gradientTo": "#2BB383"
+    },
+    "explore": {
+      "label": "趣味拓展",
+      "iconKey": "explore",
+      "iconAsset": "icons/icon_explore_1024.png",
+      "lightTile": "#EAF7FE",
+      "darkTile": "#182D42",
+      "lightText": "#0369A1",
+      "darkText": "#7DD3FC",
+      "gradientFrom": "#7DD3FC",
+      "gradientTo": "#38A3E8"
+    }
+  },
+  "stages": [
+    {
+      "id": "stage-1",
+      "order": 1,
+      "name": "常规 1",
+      "vocabRange": "200-300 词",
+      "targetHoursMin": 60,
+      "targetHoursMax": 80,
+      "phaseTarget": "Phase 5",
+      "isBrowseOnly": false,
+      "theme": {
+        "name": "晨空蓝",
+        "dot": "#2563EB",
+        "lightBg": "#EAF3FF",
+        "lightText": "#1D4ED8",
+        "darkBg": "rgba(37,99,235,0.24)",
+        "darkText": "#93C5FD",
+        "from": "#5B9BFF",
+        "to": "#2563EB"
+      },
+      "series": [
+        {
+          "id": "r1-wow-s1-3",
+          "name": "Wow English S1-3",
+          "categoryKey": "animation",
+          "categoryLabel": "动画",
+          "externalOnly": false,
+          "subLevels": ["01 黄色", "02 蓝色", "03 红色"],
+          "matchRule": {
+            "dirRegex": "(wow\\s*english|wow!)",
+            "levelRegex": "(0?1\\.?\\s*黄色|0?2\\.?\\s*蓝色|0?3\\.?\\s*红色|wow!\\s*(yellow|blue|red)|(?:^|[^a-z0-9])s[1-3](?![0-9]))"
+          }
+        },
+        {
+          "id": "r1-muzzy-1-6",
+          "name": "Muzzy 1-6 集",
+          "categoryKey": "animation",
+          "categoryLabel": "动画",
+          "externalOnly": false,
+          "subLevels": ["全部"],
+          "matchRule": {
+            "dirRegex": "(?:^|[^a-z])muzzy(?:$|[^a-z])",
+            "levelRegex": "(?:^|[\\s/_\\-（(])(0?[1-6])(?:$|[\\s/_\\-）)集.])"
+          }
+        },
+        {
+          "id": "r1-guli-1",
+          "name": "古力小超人（古力 1）",
+          "categoryKey": "storybook",
+          "categoryLabel": "绘本",
+          "externalOnly": false,
+          "subLevels": ["全部"],
+          "matchRule": { "dirRegex": "(古力小超人|古力\\s*1(?![0-9]))" }
+        },
+        {
+          "id": "r1-guli-2",
+          "name": "古力和朋友们（古力 2）",
+          "categoryKey": "storybook",
+          "categoryLabel": "绘本",
+          "externalOnly": false,
+          "subLevels": ["全部"],
+          "matchRule": { "dirRegex": "(古力和朋友|古力\\s*2(?![0-9]))" }
+        },
+        {
+          "id": "r1-badanamu",
+          "name": "巴塔木口语书（24本）",
+          "categoryKey": "storybook",
+          "categoryLabel": "绘本",
+          "externalOnly": false,
+          "subLevels": ["全部"],
+          "matchRule": { "dirRegex": "(巴塔木|(?:^|[^a-z])(badanamu|bada\\s*talk)(?:$|[^a-z]))" }
+        },
+        {
+          "id": "r1-guli-qplay",
+          "name": "古力 Qplay 奇闻妙想国",
+          "categoryKey": "storybook",
+          "categoryLabel": "绘本",
+          "externalOnly": false,
+          "subLevels": ["全部"],
+          "matchRule": { "dirRegex": "(奇闻妙想国|(?:^|[^a-z])qplay(?:$|[^a-z]))" }
+        },
+        {
+          "id": "r1-pearson-star-1",
+          "name": "培生启明星 1",
+          "categoryKey": "graded",
+          "categoryLabel": "分级",
+          "externalOnly": false,
+          "subLevels": ["Level 1"],
+          "matchRule": {
+            "dirRegex": "(培生启明星|启明星|pearson\\s*star)",
+            "levelRegex": "(?:^|[^a-z0-9])(l1|level\\s*1|1)(?![0-9])"
+          }
+        },
+        {
+          "id": "r1-pearson-vocab-1-2",
+          "name": "培生词汇妙趣屋 1-2",
+          "categoryKey": "graded",
+          "categoryLabel": "分级",
+          "externalOnly": false,
+          "subLevels": ["1", "2"],
+          "matchRule": {
+            "dirRegex": "(词汇妙趣屋|妙趣屋)",
+            "levelRegex": "(?:^|[^a-z0-9])(l[12]|level\\s*[12]|[12])(?![0-9])"
+          }
+        },
+        {
+          "id": "r1-super-hammy-ab",
+          "name": "Super Hammy A-B",
+          "categoryKey": "graded",
+          "categoryLabel": "分级",
+          "externalOnly": false,
+          "subLevels": ["A", "B"],
+          "matchRule": {
+            "dirRegex": "(super\\s*hammy|(?:^|[^a-z])hammy(?:$|[^a-z]))",
+            "levelRegex": "(?:^|[\\s/_\\-（(])([ab])(?:$|[\\s/_\\-）)\\d])"
+          }
+        },
+        {
+          "id": "r1-buddy-ab",
+          "name": "Buddy Reader A-B",
+          "categoryKey": "graded",
+          "categoryLabel": "分级",
+          "externalOnly": false,
+          "subLevels": ["A", "B"],
+          "matchRule": {
+            "dirRegex": "buddy\\s*reader",
+            "levelRegex": "(?:^|[\\s/_\\-（(])([ab])(?:$|[\\s/_\\-）)\\d])"
+          }
+        },
+        {
+          "id": "r1-bigcat-1",
+          "name": "大猫 1（虚构）",
+          "categoryKey": "graded",
+          "categoryLabel": "辅助分级",
+          "externalOnly": false,
+          "subLevels": ["Level 1"],
+          "matchRule": {
+            "dirRegex": "(大猫|big\\s*cat|(?:^|[^a-z])collins(?:$|[^a-z]))",
+            "levelRegex": "(?:^|[^a-z0-9])(l1|level\\s*1|pink|1)(?![0-9])"
+          }
+        },
+        {
+          "id": "r1-raz-aa-a",
+          "name": "RAZ AA-A（虚构）",
+          "categoryKey": "graded",
+          "categoryLabel": "辅助分级",
+          "externalOnly": false,
+          "subLevels": ["AA", "A"],
+          "matchRule": {
+            "dirRegex": "((?:^|[^a-z])raz(?:$|[^a-z])|reading\\s*a-z)",
+            "levelRegex": "(?:^|[\\s/_\\-（(])(aa|a)(?:$|[\\s/_\\-）)\\d])"
+          }
+        },
+        {
+          "id": "r1-tsinghua-anim",
+          "name": "清华幼儿英语启蒙动画",
+          "categoryKey": "animation",
+          "categoryLabel": "动画拓展",
+          "externalOnly": false,
+          "subLevels": ["全部"],
+          "matchRule": { "dirRegex": "(清华幼儿|清华启蒙)" }
+        },
+        {
+          "id": "r1-bookworm-1",
+          "name": "小书虫 1",
+          "categoryKey": "explore",
+          "categoryLabel": "趣味拓展",
+          "externalOnly": false,
+          "subLevels": ["Level 1"],
+          "matchRule": {
+            "dirRegex": "小书虫",
+            "levelRegex": "(?:^|[^a-z0-9])(l1|level\\s*1|1)(?![0-9])"
+          }
+        },
+        {
+          "id": "r1-youqu-1-4",
+          "name": "小小优趣 Phase 1-4",
+          "categoryKey": "app",
+          "categoryLabel": "融合 APP",
+          "externalOnly": true,
+          "subLevels": ["Phase 1-4"],
+          "matchRule": { "dirRegex": "小小优趣" }
+        }
+      ]
+    },
+    {
+      "id": "stage-2",
+      "order": 2,
+      "name": "常规 2",
+      "vocabRange": "300-500 词",
+      "targetHoursMin": 60,
+      "targetHoursMax": 80,
+      "phaseTarget": "Phase 8",
+      "isBrowseOnly": false,
+      "theme": {
+        "name": "暖杏橙",
+        "dot": "#F59E0B",
+        "lightBg": "#FFF3E4",
+        "lightText": "#B45309",
+        "darkBg": "rgba(217,119,6,0.22)",
+        "darkText": "#FCD34D",
+        "from": "#FBC16E",
+        "to": "#F59E0B"
+      },
+      "series": [
+        {
+          "id": "r2-wow-s4-5",
+          "name": "Wow English S4-5",
+          "categoryKey": "animation",
+          "categoryLabel": "动画",
+          "externalOnly": false,
+          "subLevels": ["04 绿色", "05 橘色"],
+          "matchRule": {
+            "dirRegex": "(wow\\s*english|wow!)",
+            "levelRegex": "(0?4\\.?\\s*绿色|0?5\\.?\\s*橘色|wow!\\s*(green|orange)|(?:^|[^a-z0-9])s[45](?![0-9]))"
+          }
+        },
+        {
+          "id": "r2-muzzy-7-12",
+          "name": "Muzzy 7-12 集",
+          "categoryKey": "animation",
+          "categoryLabel": "动画",
+          "externalOnly": false,
+          "subLevels": ["全部"],
+          "matchRule": {
+            "dirRegex": "(?:^|[^a-z])muzzy(?:$|[^a-z])",
+            "levelRegex": "(?:^|[\\s/_\\-（(])(0?[7-9]|1[0-2])(?:$|[\\s/_\\-）)集.])"
+          }
+        },
+        {
+          "id": "r2-wplay",
+          "name": "WPlay 词汇妙趣国",
+          "categoryKey": "storybook",
+          "categoryLabel": "绘本",
+          "externalOnly": false,
+          "subLevels": ["全部"],
+          "matchRule": { "dirRegex": "(词汇妙趣国|(?:^|[^a-z])wplay(?:$|[^a-z]))" }
+        },
+        {
+          "id": "r2-ort-1-2",
+          "name": "牛津树 1-2",
+          "categoryKey": "graded",
+          "categoryLabel": "分级",
+          "externalOnly": false,
+          "subLevels": ["L1", "L1+", "L2"],
+          "matchRule": {
+            "dirRegex": "(牛津树|牛津阅读树|oxford\\s*reading|(?:^|[^a-z])ort(?:$|[^a-z]))",
+            "levelRegex": "(?:^|[^a-z0-9])(l1\\+?|l2|level\\s*[12]|stage\\s*[12]|[12]\\+?)(?![0-9])"
+          }
+        },
+        {
+          "id": "r2-pearson-star-2",
+          "name": "培生启明星 2",
+          "categoryKey": "graded",
+          "categoryLabel": "分级",
+          "externalOnly": false,
+          "subLevels": ["Level 2"],
+          "matchRule": {
+            "dirRegex": "(培生启明星|启明星|pearson\\s*star)",
+            "levelRegex": "(?:^|[^a-z0-9])(l2|level\\s*2|2)(?![0-9])"
+          }
+        },
+        {
+          "id": "r2-pearson-vocab-3",
+          "name": "培生词汇妙趣屋 3",
+          "categoryKey": "graded",
+          "categoryLabel": "分级",
+          "externalOnly": false,
+          "subLevels": ["3"],
+          "matchRule": {
+            "dirRegex": "(词汇妙趣屋|妙趣屋)",
+            "levelRegex": "(?:^|[^a-z0-9])(l3|level\\s*3|3)(?![0-9])"
+          }
+        },
+        {
+          "id": "r2-super-hammy-cd",
+          "name": "Super Hammy C-D",
+          "categoryKey": "graded",
+          "categoryLabel": "分级",
+          "externalOnly": false,
+          "subLevels": ["C", "D"],
+          "matchRule": {
+            "dirRegex": "(super\\s*hammy|(?:^|[^a-z])hammy(?:$|[^a-z]))",
+            "levelRegex": "(?:^|[\\s/_\\-（(])([cd])(?:$|[\\s/_\\-）)\\d])"
+          }
+        },
+        {
+          "id": "r2-buddy-cd",
+          "name": "Buddy Reader C-D",
+          "categoryKey": "graded",
+          "categoryLabel": "分级",
+          "externalOnly": false,
+          "subLevels": ["C", "D"],
+          "matchRule": {
+            "dirRegex": "buddy\\s*reader",
+            "levelRegex": "(?:^|[\\s/_\\-（(])([cd])(?:$|[\\s/_\\-）)\\d])"
+          }
+        },
+        {
+          "id": "r2-bigcat-2",
+          "name": "大猫 2（虚构）",
+          "categoryKey": "graded",
+          "categoryLabel": "辅助分级",
+          "externalOnly": false,
+          "subLevels": ["Level 2"],
+          "matchRule": {
+            "dirRegex": "(大猫|big\\s*cat|(?:^|[^a-z])collins(?:$|[^a-z]))",
+            "levelRegex": "(?:^|[^a-z0-9])(l2|level\\s*2|2)(?![0-9])"
+          }
+        },
+        {
+          "id": "r2-raz-b",
+          "name": "RAZ B（虚构）",
+          "categoryKey": "graded",
+          "categoryLabel": "辅助分级",
+          "externalOnly": false,
+          "subLevels": ["B"],
+          "matchRule": {
+            "dirRegex": "((?:^|[^a-z])raz(?:$|[^a-z])|reading\\s*a-z)",
+            "levelRegex": "(?:^|[\\s/_\\-（(])(b)(?:$|[\\s/_\\-）)\\d])"
+          }
+        },
+        {
+          "id": "r2-animal-kingdom",
+          "name": "动物王国大冒险",
+          "categoryKey": "animation",
+          "categoryLabel": "动画拓展",
+          "externalOnly": false,
+          "subLevels": ["全部"],
+          "matchRule": { "dirRegex": "动物王国大冒险" }
+        },
+        {
+          "id": "r2-twirlywoos",
+          "name": "趣趣知知鸟",
+          "categoryKey": "animation",
+          "categoryLabel": "动画拓展",
+          "externalOnly": false,
+          "subLevels": ["全部"],
+          "matchRule": { "dirRegex": "(趣趣知知鸟|(?:^|[^a-z])twirlywoos(?:$|[^a-z]))" }
+        },
+        {
+          "id": "r2-bookworm-2",
+          "name": "小书虫 2",
+          "categoryKey": "explore",
+          "categoryLabel": "趣味拓展",
+          "externalOnly": false,
+          "subLevels": ["Level 2"],
+          "matchRule": {
+            "dirRegex": "小书虫",
+            "levelRegex": "(?:^|[^a-z0-9])(l2|level\\s*2|2)(?![0-9])"
+          }
+        },
+        {
+          "id": "r2-youqu-5-7",
+          "name": "小小优趣 Phase 5-7",
+          "categoryKey": "app",
+          "categoryLabel": "融合 APP",
+          "externalOnly": true,
+          "subLevels": ["Phase 5-7"],
+          "matchRule": { "dirRegex": "小小优趣" }
+        }
+      ]
+    },
+    {
+      "id": "stage-3",
+      "order": 3,
+      "name": "常规 3",
+      "vocabRange": "500-800 词",
+      "targetHoursMin": 60,
+      "targetHoursMax": 80,
+      "phaseTarget": "Phase 12",
+      "isBrowseOnly": false,
+      "theme": {
+        "name": "薄荷绿",
+        "dot": "#10B981",
+        "lightBg": "#E8F8F0",
+        "lightText": "#0F766E",
+        "darkBg": "rgba(5,150,105,0.22)",
+        "darkText": "#6EE7B7",
+        "from": "#6BD8B0",
+        "to": "#2BB383"
+      },
+      "series": [
+        {
+          "id": "r3-littlefox-l1",
+          "name": "Little Fox L1（绿森林 / The Blobs）",
+          "categoryKey": "animation",
+          "categoryLabel": "动画",
+          "externalOnly": false,
+          "subLevels": ["绿森林", "The Blobs"],
+          "matchRule": {
+            "dirRegex": "(little\\s*fox|小狐狸)",
+            "levelRegex": "(绿森林|(?:^|[^a-z])blobs(?:$|[^a-z])|green\\s*forest)"
+          }
+        },
+        {
+          "id": "r3-sss-songs",
+          "name": "3S 动画儿歌（L1-3）",
+          "categoryKey": "explore",
+          "categoryLabel": "动画儿歌",
+          "externalOnly": false,
+          "subLevels": ["L1-3"],
+          "matchRule": { "dirRegex": "(super\\s*simple|(?:^|[^a-z0-9])(3s|sss)(?:$|[^a-z0-9]))" }
+        },
+        {
+          "id": "r3-biscuit",
+          "name": "饼干狗（Biscuit）",
+          "categoryKey": "storybook",
+          "categoryLabel": "绘本",
+          "externalOnly": false,
+          "subLevels": ["全部"],
+          "matchRule": { "dirRegex": "(饼干狗|(?:^|[^a-z])biscuit(?:$|[^a-z]))" }
+        },
+        {
+          "id": "r3-elephant-piggie-easy",
+          "name": "小猪小象（简单部分）",
+          "categoryKey": "storybook",
+          "categoryLabel": "绘本",
+          "externalOnly": false,
+          "subLevels": ["简单"],
+          "matchRule": { "dirRegex": "(小猪小象|elephant\\s*(and|&)\\s*piggie)" }
+        },
+        {
+          "id": "r3-ort-3",
+          "name": "牛津树 3",
+          "categoryKey": "graded",
+          "categoryLabel": "分级",
+          "externalOnly": false,
+          "subLevels": ["L3"],
+          "matchRule": {
+            "dirRegex": "(牛津树|牛津阅读树|oxford\\s*reading|(?:^|[^a-z])ort(?:$|[^a-z]))",
+            "levelRegex": "(?:^|[^a-z0-9])(l3|level\\s*3|stage\\s*3|3)(?![0-9])"
+          }
+        },
+        {
+          "id": "r3-pearson-star-3",
+          "name": "培生启明星 3",
+          "categoryKey": "graded",
+          "categoryLabel": "分级",
+          "externalOnly": false,
+          "subLevels": ["Level 3"],
+          "matchRule": {
+            "dirRegex": "(培生启明星|启明星|pearson\\s*star)",
+            "levelRegex": "(?:^|[^a-z0-9])(l3|level\\s*3|3)(?![0-9])"
+          }
+        },
+        {
+          "id": "r3-bigcat-3",
+          "name": "大猫 3（虚构）",
+          "categoryKey": "graded",
+          "categoryLabel": "分级",
+          "externalOnly": false,
+          "subLevels": ["Level 3"],
+          "matchRule": {
+            "dirRegex": "(大猫|big\\s*cat|(?:^|[^a-z])collins(?:$|[^a-z]))",
+            "levelRegex": "(?:^|[^a-z0-9])(l3|level\\s*3|3)(?![0-9])"
+          }
+        },
+        {
+          "id": "r3-raz-cd",
+          "name": "RAZ C-D（虚构）",
+          "categoryKey": "graded",
+          "categoryLabel": "辅助分级",
+          "externalOnly": false,
+          "subLevels": ["C", "D"],
+          "matchRule": {
+            "dirRegex": "((?:^|[^a-z])raz(?:$|[^a-z])|reading\\s*a-z)",
+            "levelRegex": "(?:^|[\\s/_\\-（(])([cd])(?:$|[\\s/_\\-）)\\d])"
+          }
+        },
+        {
+          "id": "r3-penelope",
+          "name": "蓝色小考拉 / 小鼠波波 / 小羊提米",
+          "categoryKey": "animation",
+          "categoryLabel": "动画拓展",
+          "externalOnly": false,
+          "subLevels": ["全部"],
+          "matchRule": { "dirRegex": "(小考拉|小鼠波波|小羊提米|(?:^|[^a-z])(penelope|maisy|timmy)(?:$|[^a-z]))" }
+        },
+        {
+          "id": "r3-explore-bundle",
+          "name": "小书虫 3 / 培生儿童 L3 / 橡子系列",
+          "categoryKey": "explore",
+          "categoryLabel": "趣味拓展",
+          "externalOnly": false,
+          "subLevels": ["全部"],
+          "matchRule": { "dirRegex": "(小书虫\\s*3(?![0-9])|培生儿童|培生400句|best\\s*buddies|橡子)" }
+        },
+        {
+          "id": "r3-youqu-8-9",
+          "name": "小小优趣 Phase 8-9",
+          "categoryKey": "app",
+          "categoryLabel": "融合 APP",
+          "externalOnly": true,
+          "subLevels": ["Phase 8-9"],
+          "matchRule": { "dirRegex": "小小优趣" }
+        }
+      ]
+    },
+    {
+      "id": "stage-4",
+      "order": 4,
+      "name": "常规 4",
+      "vocabRange": "800-1000 词",
+      "targetHoursMin": 60,
+      "targetHoursMax": 60,
+      "phaseTarget": "Phase 14",
+      "isBrowseOnly": false,
+      "theme": {
+        "name": "淡雾紫",
+        "dot": "#6366F1",
+        "lightBg": "#F1EEFF",
+        "lightText": "#4F46E5",
+        "darkBg": "rgba(99,102,241,0.24)",
+        "darkText": "#C7D2FE",
+        "from": "#A5B4FC",
+        "to": "#6E7DF4"
+      },
+      "series": [
+        {
+          "id": "r4-littlefox-l1-more",
+          "name": "Little Fox L1（Bat / Dino / Tire）",
+          "categoryKey": "animation",
+          "categoryLabel": "动画",
+          "externalOnly": false,
+          "subLevels": ["Bat", "Dino", "Tire"],
+          "matchRule": {
+            "dirRegex": "(little\\s*fox|小狐狸)",
+            "levelRegex": "((?:^|[^a-z0-9])(bat|dino|tire|l1|level\\s*1)(?![a-z0-9]))"
+          }
+        },
+        {
+          "id": "r4-pip-posy",
+          "name": "波西与皮普（Pip and Posy）",
+          "categoryKey": "storybook",
+          "categoryLabel": "绘本",
+          "externalOnly": false,
+          "subLevels": ["全部"],
+          "matchRule": { "dirRegex": "(波西与皮普|pip\\s*(and|&)\\s*posy)" }
+        },
+        {
+          "id": "r4-peppa-sight-1-3",
+          "name": "佩奇高频词绘本 L1-3",
+          "categoryKey": "storybook",
+          "categoryLabel": "绘本",
+          "externalOnly": false,
+          "subLevels": ["L1-3"],
+          "matchRule": { "dirRegex": "(佩奇高频词|peppa\\s*sight)" }
+        },
+        {
+          "id": "r4-ort-4",
+          "name": "牛津树 4",
+          "categoryKey": "graded",
+          "categoryLabel": "分级",
+          "externalOnly": false,
+          "subLevels": ["L4"],
+          "matchRule": {
+            "dirRegex": "(牛津树|牛津阅读树|oxford\\s*reading|(?:^|[^a-z])ort(?:$|[^a-z]))",
+            "levelRegex": "(?:^|[^a-z0-9])(l4|level\\s*4|stage\\s*4|4)(?![0-9])"
+          }
+        },
+        {
+          "id": "r4-pearson-star-4",
+          "name": "培生启明星 4",
+          "categoryKey": "graded",
+          "categoryLabel": "分级",
+          "externalOnly": false,
+          "subLevels": ["Level 4"],
+          "matchRule": {
+            "dirRegex": "(培生启明星|启明星|pearson\\s*star)",
+            "levelRegex": "(?:^|[^a-z0-9])(l4|level\\s*4|4)(?![0-9])"
+          }
+        },
+        {
+          "id": "r4-bigcat-4",
+          "name": "大猫 4（虚构）",
+          "categoryKey": "graded",
+          "categoryLabel": "分级",
+          "externalOnly": false,
+          "subLevels": ["Level 4"],
+          "matchRule": {
+            "dirRegex": "(大猫|big\\s*cat|(?:^|[^a-z])collins(?:$|[^a-z]))",
+            "levelRegex": "(?:^|[^a-z0-9])(l4|level\\s*4|4)(?![0-9])"
+          }
+        },
+        {
+          "id": "r4-raz-ef",
+          "name": "RAZ E-F（虚构）",
+          "categoryKey": "graded",
+          "categoryLabel": "辅助分级",
+          "externalOnly": false,
+          "subLevels": ["E", "F"],
+          "matchRule": {
+            "dirRegex": "((?:^|[^a-z])raz(?:$|[^a-z])|reading\\s*a-z)",
+            "levelRegex": "(?:^|[\\s/_\\-（(])([ef])(?:$|[\\s/_\\-）)\\d])"
+          }
+        },
+        {
+          "id": "r4-duggee",
+          "name": "嗨！道奇（Hey Duggee）",
+          "categoryKey": "animation",
+          "categoryLabel": "动画拓展",
+          "externalOnly": false,
+          "subLevels": ["全部"],
+          "matchRule": { "dirRegex": "(道奇|hey\\s*duggee|(?:^|[^a-z])duggee(?:$|[^a-z]))" }
+        },
+        {
+          "id": "r4-explore-4",
+          "name": "银盒号 L1-3 / 快乐瓢虫 L1 / 小书虫 4",
+          "categoryKey": "explore",
+          "categoryLabel": "趣味拓展",
+          "externalOnly": false,
+          "subLevels": ["全部"],
+          "matchRule": { "dirRegex": "(银盒号|快乐瓢虫|i\\s*can\\s*read|小书虫\\s*4(?![0-9]))" }
+        },
+        {
+          "id": "r4-youqu-10-11",
+          "name": "小小优趣 Phase 10-11",
+          "categoryKey": "app",
+          "categoryLabel": "融合 APP",
+          "externalOnly": true,
+          "subLevels": ["Phase 10-11"],
+          "matchRule": { "dirRegex": "小小优趣" }
+        }
+      ]
+    },
+    {
+      "id": "stage-5",
+      "order": 5,
+      "name": "常规 5",
+      "vocabRange": "1000-1200 词",
+      "targetHoursMin": 60,
+      "targetHoursMax": 60,
+      "phaseTarget": "Phase 16",
+      "isBrowseOnly": false,
+      "theme": {
+        "name": "晴空青",
+        "dot": "#0284C7",
+        "lightBg": "#E7F6FE",
+        "lightText": "#0369A1",
+        "darkBg": "rgba(2,132,199,0.24)",
+        "darkText": "#7DD3FC",
+        "from": "#7DD3FC",
+        "to": "#38A3E8"
+      },
+      "series": [
+        {
+          "id": "r5-littlefox-l2",
+          "name": "Little Fox L2（Bird / 彼得兔 / 马克笔）",
+          "categoryKey": "animation",
+          "categoryLabel": "动画",
+          "externalOnly": false,
+          "subLevels": ["L2"],
+          "matchRule": {
+            "dirRegex": "(little\\s*fox|小狐狸)",
+            "levelRegex": "(彼得兔|马克笔|(?:^|[^a-z0-9])(l2|level\\s*2|bird)(?![a-z0-9]))"
+          }
+        },
+        {
+          "id": "r5-pete-the-cat",
+          "name": "皮特猫 / 小毛人（My First）",
+          "categoryKey": "storybook",
+          "categoryLabel": "绘本",
+          "externalOnly": false,
+          "subLevels": ["全部"],
+          "matchRule": { "dirRegex": "(皮特猫|pete\\s*the\\s*cat|小毛人|little\\s*critter)" }
+        },
+        {
+          "id": "r5-ort-5",
+          "name": "牛津树 5",
+          "categoryKey": "graded",
+          "categoryLabel": "分级",
+          "externalOnly": false,
+          "subLevels": ["L5"],
+          "matchRule": {
+            "dirRegex": "(牛津树|牛津阅读树|oxford\\s*reading|(?:^|[^a-z])ort(?:$|[^a-z]))",
+            "levelRegex": "(?:^|[^a-z0-9])(l5|level\\s*5|stage\\s*5|5)(?![0-9])"
+          }
+        },
+        {
+          "id": "r5-pearson-star-5",
+          "name": "培生启明星 5",
+          "categoryKey": "graded",
+          "categoryLabel": "分级",
+          "externalOnly": false,
+          "subLevels": ["Level 5"],
+          "matchRule": {
+            "dirRegex": "(培生启明星|启明星|pearson\\s*star)",
+            "levelRegex": "(?:^|[^a-z0-9])(l5|level\\s*5|5)(?![0-9])"
+          }
+        },
+        {
+          "id": "r5-bigcat-5",
+          "name": "大猫 5（虚构）",
+          "categoryKey": "graded",
+          "categoryLabel": "分级",
+          "externalOnly": false,
+          "subLevels": ["Level 5"],
+          "matchRule": {
+            "dirRegex": "(大猫|big\\s*cat|(?:^|[^a-z])collins(?:$|[^a-z]))",
+            "levelRegex": "(?:^|[^a-z0-9])(l5|level\\s*5|5)(?![0-9])"
+          }
+        },
+        {
+          "id": "r5-raz-gh",
+          "name": "RAZ G-H（虚构）",
+          "categoryKey": "graded",
+          "categoryLabel": "辅助分级",
+          "externalOnly": false,
+          "subLevels": ["G", "H"],
+          "matchRule": {
+            "dirRegex": "((?:^|[^a-z])raz(?:$|[^a-z])|reading\\s*a-z)",
+            "levelRegex": "(?:^|[\\s/_\\-（(])([gh])(?:$|[\\s/_\\-）)\\d])"
+          }
+        },
+        {
+          "id": "r5-peppa-s1-2",
+          "name": "小猪佩奇 S1-2",
+          "categoryKey": "animation",
+          "categoryLabel": "动画拓展",
+          "externalOnly": false,
+          "subLevels": ["S1", "S2"],
+          "matchRule": {
+            "dirRegex": "(小猪佩奇|peppa\\s*pig|(?:^|[^a-z])peppa(?:$|[^a-z]))",
+            "levelRegex": "(第[12一二]季|(?:^|[^a-z0-9])(s[12]|season\\s*[12])(?![0-9]))"
+          }
+        },
+        {
+          "id": "r5-adventure-island",
+          "name": "丽声冒险岛 1-3 / 脏脏书科普",
+          "categoryKey": "explore",
+          "categoryLabel": "趣味拓展",
+          "externalOnly": false,
+          "subLevels": ["全部"],
+          "matchRule": { "dirRegex": "(丽声冒险岛|脏脏书|淘气兔子)" }
+        },
+        {
+          "id": "r5-youqu-12",
+          "name": "小小优趣 Phase 12",
+          "categoryKey": "app",
+          "categoryLabel": "融合 APP",
+          "externalOnly": true,
+          "subLevels": ["Phase 12"],
+          "matchRule": { "dirRegex": "小小优趣" }
+        }
+      ]
+    },
+    {
+      "id": "stage-6",
+      "order": 6,
+      "name": "常规 6",
+      "vocabRange": "1200-1500 词",
+      "targetHoursMin": 60,
+      "targetHoursMax": 60,
+      "phaseTarget": "Phase 18",
+      "isBrowseOnly": false,
+      "theme": {
+        "name": "浅樱粉",
+        "dot": "#DB2777",
+        "lightBg": "#FFF0F5",
+        "lightText": "#BE185D",
+        "darkBg": "rgba(219,39,119,0.22)",
+        "darkText": "#F9A8D4",
+        "from": "#F7A8C4",
+        "to": "#E67A9E"
+      },
+      "series": [
+        {
+          "id": "r6-peppa-s3",
+          "name": "小猪佩奇 S3",
+          "categoryKey": "animation",
+          "categoryLabel": "动画",
+          "externalOnly": false,
+          "subLevels": ["S3"],
+          "matchRule": {
+            "dirRegex": "(小猪佩奇|peppa\\s*pig|(?:^|[^a-z])peppa(?:$|[^a-z]))",
+            "levelRegex": "(第[3三]季|(?:^|[^a-z0-9])(s3|season\\s*3)(?![0-9]))"
+          }
+        },
+        {
+          "id": "r6-syd-hoff",
+          "name": "汪培珽一段 Syd Hoff 系列",
+          "categoryKey": "storybook",
+          "categoryLabel": "绘本",
+          "externalOnly": false,
+          "subLevels": ["全部"],
+          "matchRule": { "dirRegex": "(汪培珽|syd\\s*hoff)" }
+        },
+        {
+          "id": "r6-science-light",
+          "name": "水先生 / Baby Why / Baby All / 心智麦田科普",
+          "categoryKey": "explore",
+          "categoryLabel": "科普拓展",
+          "externalOnly": false,
+          "subLevels": ["全部"],
+          "matchRule": { "dirRegex": "(水先生|baby\\s*why|baby\\s*all|心智麦田)" }
+        },
+        {
+          "id": "r6-ort-6",
+          "name": "牛津树 6",
+          "categoryKey": "graded",
+          "categoryLabel": "分级",
+          "externalOnly": false,
+          "subLevels": ["L6"],
+          "matchRule": {
+            "dirRegex": "(牛津树|牛津阅读树|oxford\\s*reading|(?:^|[^a-z])ort(?:$|[^a-z]))",
+            "levelRegex": "(?:^|[^a-z0-9])(l6|level\\s*6|stage\\s*6|6)(?![0-9])"
+          }
+        },
+        {
+          "id": "r6-pearson-star-6",
+          "name": "培生启明星 6",
+          "categoryKey": "graded",
+          "categoryLabel": "分级",
+          "externalOnly": false,
+          "subLevels": ["Level 6"],
+          "matchRule": {
+            "dirRegex": "(培生启明星|启明星|pearson\\s*star)",
+            "levelRegex": "(?:^|[^a-z0-9])(l6|level\\s*6|6)(?![0-9])"
+          }
+        },
+        {
+          "id": "r6-raz-ij",
+          "name": "RAZ I-J（虚构）",
+          "categoryKey": "graded",
+          "categoryLabel": "辅助分级",
+          "externalOnly": false,
+          "subLevels": ["I", "J"],
+          "matchRule": {
+            "dirRegex": "((?:^|[^a-z])raz(?:$|[^a-z])|reading\\s*a-z)",
+            "levelRegex": "(?:^|[\\s/_\\-（(])([ij])(?:$|[\\s/_\\-）)\\d])"
+          }
+        },
+        {
+          "id": "r6-littlefox-l3",
+          "name": "Little Fox L3 经典故事",
+          "categoryKey": "animation",
+          "categoryLabel": "动画拓展",
+          "externalOnly": false,
+          "subLevels": ["L3"],
+          "matchRule": {
+            "dirRegex": "(little\\s*fox|小狐狸)",
+            "levelRegex": "(?:^|[^a-z0-9])(l3|level\\s*3)(?![0-9])"
+          }
+        },
+        {
+          "id": "r6-youqu-13",
+          "name": "小小优趣 Phase 13",
+          "categoryKey": "app",
+          "categoryLabel": "融合 APP",
+          "externalOnly": true,
+          "subLevels": ["Phase 13"],
+          "matchRule": { "dirRegex": "小小优趣" }
+        }
+      ]
+    },
+    {
+      "id": "stage-bridge",
+      "order": 7,
+      "name": "准桥梁",
+      "vocabRange": "1500-2000 词",
+      "targetHoursMin": 80,
+      "targetHoursMax": 100,
+      "phaseTarget": "过渡桥梁书",
+      "isBrowseOnly": false,
+      "theme": {
+        "name": "琥珀金",
+        "dot": "#D97706",
+        "lightBg": "#FEF6E4",
+        "lightText": "#92400E",
+        "darkBg": "rgba(180,83,9,0.24)",
+        "darkText": "#FDE68A",
+        "from": "#FCD34D",
+        "to": "#D97706"
+      },
+      "series": [
+        {
+          "id": "r7-peppa-s4-5",
+          "name": "小猪佩奇 S4-5（裸听）",
+          "categoryKey": "animation",
+          "categoryLabel": "动画",
+          "externalOnly": false,
+          "subLevels": ["S4", "S5"],
+          "matchRule": {
+            "dirRegex": "(小猪佩奇|peppa\\s*pig|(?:^|[^a-z])peppa(?:$|[^a-z]))",
+            "levelRegex": "(第[45四五]季|(?:^|[^a-z0-9])(s[45]|season\\s*[45])(?![0-9]))"
+          }
+        },
+        {
+          "id": "r7-bridge-storybooks",
+          "name": "大红狗 / 青蛙蟾蜍 / 女巫温妮 / 胖龙蓝蓝",
+          "categoryKey": "storybook",
+          "categoryLabel": "绘本",
+          "externalOnly": false,
+          "subLevels": ["全部"],
+          "matchRule": { "dirRegex": "(大红狗|青蛙蟾蜍|女巫温妮|胖龙蓝蓝|winnie\\s*the\\s*witch|frog\\s*(and|&)\\s*toad|(?:^|[^a-z])clifford(?:$|[^a-z]))" }
+        },
+        {
+          "id": "r7-magic-school-bus",
+          "name": "神奇校车红蓝盒（20册）",
+          "categoryKey": "explore",
+          "categoryLabel": "科普拓展",
+          "externalOnly": false,
+          "subLevels": ["全部"],
+          "matchRule": { "dirRegex": "(神奇校车|magic\\s*school\\s*bus)" }
+        },
+        {
+          "id": "r7-ort-7-9",
+          "name": "牛津树 7-9",
+          "categoryKey": "graded",
+          "categoryLabel": "分级",
+          "externalOnly": false,
+          "subLevels": ["L7", "L8", "L9"],
+          "matchRule": {
+            "dirRegex": "(牛津树|牛津阅读树|oxford\\s*reading|(?:^|[^a-z])ort(?:$|[^a-z]))",
+            "levelRegex": "(?:^|[^a-z0-9])(l[7-9]|level\\s*[7-9]|stage\\s*[7-9]|[7-9])(?![0-9])"
+          }
+        },
+        {
+          "id": "r7-raz-km",
+          "name": "RAZ K-M（虚构）",
+          "categoryKey": "graded",
+          "categoryLabel": "辅助分级",
+          "externalOnly": false,
+          "subLevels": ["K", "L", "M"],
+          "matchRule": {
+            "dirRegex": "((?:^|[^a-z])raz(?:$|[^a-z])|reading\\s*a-z)",
+            "levelRegex": "(?:^|[\\s/_\\-（(])([klm])(?:$|[\\s/_\\-）)\\d])"
+          }
+        },
+        {
+          "id": "r7-caillou-bluey",
+          "name": "卡由 / 本霍莉 / 64动物街 / 布鲁伊",
+          "categoryKey": "animation",
+          "categoryLabel": "动画拓展",
+          "externalOnly": false,
+          "subLevels": ["全部"],
+          "matchRule": { "dirRegex": "(卡由|本霍莉|64动物街|布鲁伊|ben\\s*(and|&)\\s*holly|(?:^|[^a-z])(caillou|bluey)(?:$|[^a-z]))" }
+        }
+      ]
+    },
+    {
+      "id": "stage-extra",
+      "order": 8,
+      "name": "其他拓展",
+      "vocabRange": "自由浏览分类",
+      "targetHoursMin": null,
+      "targetHoursMax": null,
+      "phaseTarget": "时长计入播放当时的激活阶段",
+      "isBrowseOnly": true,
+      "theme": {
+        "name": "冰川蓝",
+        "dot": "#38A3E8",
+        "lightBg": "#EAF7FE",
+        "lightText": "#0369A1",
+        "darkBg": "rgba(56,163,232,0.22)",
+        "darkText": "#7DD3FC",
+        "from": "#7DD3FC",
+        "to": "#38A3E8"
+      },
+      "series": [
+        {
+          "id": "extra-wow-s6-9",
+          "name": "Wow English S6-9（棕/银/金/第9季）",
+          "categoryKey": "animation",
+          "categoryLabel": "动画拓展",
+          "externalOnly": false,
+          "subLevels": ["06 棕色", "07 银色", "08 金色", "09 第9季"],
+          "matchRule": {
+            "dirRegex": "(wow\\s*english|wow!)",
+            "levelRegex": "(0?6\\.?\\s*棕色|0?7\\.?\\s*银色|0?8\\.?\\s*金色|0?9\\.?\\s*第9季|wow!\\s*(bronze|silver|gold)|season\\s*[6-9]|(?:^|[^a-z0-9])s[6-9](?![0-9]))"
+          }
+        }
+      ]
+    }
+  ]
+}

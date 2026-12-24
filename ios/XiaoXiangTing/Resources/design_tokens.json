@@ -1,0 +1,187 @@
+{
+  "schema_version": "1.1.0",
+  "theme_name": "Morning Sky Theatre",
+  "navigation": {
+    "homeTab": "today",
+    "dockLayout": "dual_floating_5slot_stopwatch",
+    "dockSlots": ["today", "focus", "stopwatch", "search", "mine"]
+  },
+  "moods": {
+    "morning": {
+      "label": "早安晴空",
+      "schedule": "05:00-13:59",
+      "canvas": "#FFFFFF",
+      "skyGradient": ["#DDEEFF", "#EFF7FF", "#FFFFFF"],
+      "sunGlow": "rgba(255, 252, 228, 0.78)",
+      "cloud": "rgba(255, 255, 255, 0.56)",
+      "accent": "#2563EB",
+      "accentGradient": ["#4F8BFF", "#2563EB"],
+      "accentSoft": "#E8F2FF",
+      "cardNeutral": "#F4F7FC",
+      "glassDock": "rgba(255, 255, 255, 0.82)",
+      "borderHairline": "rgba(0, 0, 0, 0.05)",
+      "textPrimary": "#111216",
+      "textSecondary": "#64748B",
+      "textMuted": "#CBD5E1"
+    },
+    "afternoon": {
+      "label": "午后暖阳",
+      "schedule": "14:00-18:59",
+      "canvas": "#FFFAF4",
+      "skyGradient": ["#FFE6C7", "#FFF4E6", "#FFFCF8"],
+      "sunGlow": "rgba(255, 241, 180, 0.92)",
+      "cloud": "rgba(255, 255, 255, 0.62)",
+      "accent": "#EA580C",
+      "accentGradient": ["#FB923C", "#EA580C"],
+      "accentSoft": "#FFF1E4",
+      "cardNeutral": "#FFF5EB",
+      "glassDock": "rgba(255, 250, 244, 0.84)",
+      "borderHairline": "rgba(170, 96, 20, 0.08)",
+      "textPrimary": "#111216",
+      "textSecondary": "#786452",
+      "textMuted": "#D6C5B5"
+    },
+    "night": {
+      "label": "晚安星空",
+      "schedule": "19:00-04:59",
+      "canvas": "#0D1426",
+      "skyGradient": ["#101A3B", "#1A2852", "#0D1426"],
+      "sunGlow": "rgba(253, 230, 138, 0.22)",
+      "cloud": "rgba(148, 163, 184, 0.08)",
+      "accent": "#60A5FA",
+      "accentGradient": ["#3B82F6", "#2563EB"],
+      "accentSoft": "rgba(59, 130, 246, 0.18)",
+      "cardNeutral": "#162238",
+      "glassDock": "rgba(18, 29, 51, 0.84)",
+      "borderHairline": "rgba(255, 255, 255, 0.07)",
+      "textPrimary": "#FFFFFF",
+      "textSecondary": "rgba(255, 255, 255, 0.58)",
+      "textMuted": "rgba(255, 255, 255, 0.22)"
+    }
+  },
+  "surface": {
+    "canvas": { "light": "#FFFFFF", "afternoon": "#FFFAF4", "dark": "#0D1426" },
+    "focusGradient": {
+      "light": ["#DDEEFF", "#EFF7FF", "#FFFFFF"],
+      "afternoon": ["#FFE6C7", "#FFF4E6", "#FFFCF8"],
+      "dark": ["#101A3B", "#1A2852", "#0D1426"]
+    },
+    "skyHero": {
+      "light": ["#E2F0FF", "#EEF6FF", "#F8FBFF"],
+      "afternoon": ["#FFE9CE", "#FFF5EA", "#FFFCF8"],
+      "dark": ["#1B3159", "#142340"]
+    },
+    "cardNeutral": { "light": "#F4F7FC", "afternoon": "#FFF5EB", "dark": "#162238" },
+    "glassDock": { "light": "rgba(255, 255, 255, 0.82)", "afternoon": "rgba(255, 250, 244, 0.84)", "dark": "rgba(18, 29, 51, 0.84)" },
+    "androidDockSolid": { "light": "rgba(255, 255, 255, 0.92)", "afternoon": "rgba(255, 250, 244, 0.94)", "dark": "rgba(18, 29, 51, 0.94)" }
+  },
+  "border": {
+    "hairline": { "light": "rgba(0, 0, 0, 0.05)", "afternoon": "rgba(170, 96, 20, 0.08)", "dark": "rgba(255, 255, 255, 0.07)" }
+  },
+  "text": {
+    "primary": { "light": "#111216", "afternoon": "#111216", "dark": "#FFFFFF" },
+    "secondary": { "light": "#64748B", "afternoon": "#786452", "dark": "rgba(255, 255, 255, 0.58)" },
+    "muted": { "light": "#CBD5E1", "afternoon": "#D6C5B5", "dark": "rgba(255, 255, 255, 0.22)" }
+  },
+  "brand": {
+    "primary": { "light": "#2563EB", "afternoon": "#EA580C", "dark": "#60A5FA" },
+    "primarySoft": { "light": "#E8F2FF", "afternoon": "#FFF1E4", "dark": "rgba(59, 130, 246, 0.18)" },
+    "timerAmber": ["#FBBF24", "#EA580C"]
+  },
+  "status": {
+    "qualified": { "light": "#15803D", "lightBg": "#DDF7E8", "dark": "#34D399", "darkBg": "#152B33" },
+    "streak": { "light": "#B45309", "lightBg": "#FFF5E6", "dark": "#FCD34D", "darkBg": "#2E251F" },
+    "destructive": { "light": "#EF4444", "dark": "#F87171" }
+  },
+  "typography": {
+    "weights": {
+      "hero": 700,
+      "heading": 700,
+      "label": 600,
+      "body": 500
+    },
+    "scale": {
+      "heroMetric": { "size": 52, "weight": 700, "lineHeight": 1.0 },
+      "displayClock": { "size": 42, "weight": 700, "lineHeight": 1.0 },
+      "pageTitle": { "size": 26, "weight": 700, "lineHeight": 1.1 },
+      "metricCard": { "size": 24, "weight": 700, "lineHeight": 1.05 },
+      "trackTitle": { "size": 20, "weight": 700, "lineHeight": 1.2 },
+      "sectionTitle": { "size": 16, "weight": 700, "lineHeight": 1.3 },
+      "bodyCard": { "size": 14, "weight": 600, "lineHeight": 1.35 },
+      "bodyMeta": { "size": 12, "weight": 500, "lineHeight": 1.4 },
+      "labelMicro": { "size": 10.5, "weight": 600, "lineHeight": 1.2 }
+    }
+  },
+  "categories": {
+    "animation": {
+      "label": "动画",
+      "icon": "tv.png",
+      "tileLight": "#EBF4FF",
+      "tileDark": "#1B2E4E",
+      "accentLight": "#1D4ED8",
+      "accentDark": "#93C5FD",
+      "gradient": ["#5B9BFF", "#2563EB"]
+    },
+    "storybook": {
+      "label": "故事绘本",
+      "icon": "icon_storybook_1024.png",
+      "tileLight": "#FFF4E8",
+      "tileDark": "#2E251F",
+      "accentLight": "#B45309",
+      "accentDark": "#FCD34D",
+      "gradient": ["#FBC16E", "#F59E0B"]
+    },
+    "graded": {
+      "label": "分级阅读",
+      "icon": "books.png",
+      "tileLight": "#F2F0FF",
+      "tileDark": "#232445",
+      "accentLight": "#4F46E5",
+      "accentDark": "#C7D2FE",
+      "gradient": ["#A5B4FC", "#6E7DF4"]
+    },
+    "app": {
+      "label": "融合 APP",
+      "icon": "icon_tablet_1024.png",
+      "tileLight": "#EBF9F2",
+      "tileDark": "#162F2B",
+      "accentLight": "#0F766E",
+      "accentDark": "#6EE7B7",
+      "gradient": ["#6BD8B0", "#2BB383"]
+    },
+    "explore": {
+      "label": "趣味 / 科普 / 拓展",
+      "icon": "icon_explore_1024.png",
+      "tileLight": "#EAF7FE",
+      "tileDark": "#182D42",
+      "accentLight": "#0369A1",
+      "accentDark": "#7DD3FC",
+      "gradient": ["#7DD3FC", "#38A3E8"]
+    }
+  },
+  "stages": {
+    "stage-1": { "name": "常规 1", "accent": "#2563EB", "pillLight": "#EAF3FF", "textLight": "#1D4ED8", "pillDark": "rgba(37,99,235,0.24)", "textDark": "#93C5FD" },
+    "stage-2": { "name": "常规 2", "accent": "#F59E0B", "pillLight": "#FFF3E4", "textLight": "#B45309", "pillDark": "rgba(217,119,6,0.22)", "textDark": "#FCD34D" },
+    "stage-3": { "name": "常规 3", "accent": "#10B981", "pillLight": "#E8F8F0", "textLight": "#0F766E", "pillDark": "rgba(5,150,105,0.22)", "textDark": "#6EE7B7" },
+    "stage-4": { "name": "常规 4", "accent": "#6366F1", "pillLight": "#F1EEFF", "textLight": "#4F46E5", "pillDark": "rgba(99,102,241,0.24)", "textDark": "#C7D2FE" },
+    "stage-5": { "name": "常规 5", "accent": "#0284C7", "pillLight": "#E7F6FE", "textLight": "#0369A1", "pillDark": "rgba(2,132,199,0.24)", "textDark": "#7DD3FC" },
+    "stage-6": { "name": "常规 6", "accent": "#DB2777", "pillLight": "#FFF0F5", "textLight": "#BE185D", "pillDark": "rgba(219,39,119,0.22)", "textDark": "#F9A8D4" },
+    "stage-bridge": { "name": "准桥梁", "accent": "#D97706", "pillLight": "#FEF6E4", "textLight": "#92400E", "pillDark": "rgba(180,83,9,0.24)", "textDark": "#FDE68A" }
+  },
+  "radius": {
+    "hero": 28,
+    "bridge": 26,
+    "card": 24,
+    "tile": 22,
+    "strip": 16,
+    "pill": 999
+  },
+  "spacing": {
+    "unit": 4,
+    "pageHorizontal": 20,
+    "sectionGap": 16,
+    "gridGutter": 12,
+    "bottomScrollClearance": 140,
+    "collapsedDockHeight": 48
+  }
+}

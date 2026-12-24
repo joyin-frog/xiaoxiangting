@@ -1,0 +1,494 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 60;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		14B1C5BA6450B79E5EB9D307 /* RouteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BAD90CBBBB599D9FE0BA88C /* RouteView.swift */; };
+		2AF651D57EE66544102D48E5 /* SkyBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84B820E6213813E2390BE6FE /* SkyBackdrop.swift */; };
+		2F814BB320DA65B9A00A3DE4 /* MineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 219124DE238C95FC6CBE6D8C /* MineView.swift */; };
+		427D090600C36B1F17F7494B /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2011CDB3E5600DCDB27DCBAE /* Theme.swift */; };
+		54E1B593A737BCA703E9094F /* roadmap_seed.json in Resources */ = {isa = PBXBuildFile; fileRef = DFE404B3E64053986E0C2156 /* roadmap_seed.json */; };
+		5BAE5C7CFB3AF18D21E58DC9 /* CompanionTimerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E0799B1422C429AD08B0041 /* CompanionTimerSheet.swift */; };
+		62919C673C6F1A61FB306FB2 /* SharePosterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 095B0FA805EFF869F39A5063 /* SharePosterView.swift */; };
+		633804695C31F546F01E5BC5 /* CalendarStatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A67E49C532669AA98E58ED8 /* CalendarStatsView.swift */; };
+		80554A01E3F849F790595FB4 /* design_tokens.json in Resources */ = {isa = PBXBuildFile; fileRef = 1EA70C6FE8851C1FE2E78004 /* design_tokens.json */; };
+		80EAD79983D67E8FD12473DB /* XiaoXiangTingApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05E8D7A70B73102448C86646 /* XiaoXiangTingApp.swift */; };
+		89D161D517252C4FE67BFAAA /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A87475E6EC430CCD31EA7B /* OnboardingView.swift */; };
+		94304FC235A8BDB58497AD67 /* OfflineCacheView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 400D055AACDB78F0E59E8BBF /* OfflineCacheView.swift */; };
+		984F54934284FC4DA0E2941B /* FocusPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F1CC2E9BEAD1EED4756EBC9 /* FocusPlayerView.swift */; };
+		ACF35BF1E284B389BBEBD3B8 /* RootTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0CB392FE0FE25FCC46960CF /* RootTabView.swift */; };
+		D805631D305553967886D7D9 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31813F3690E87A831C40BD37 /* TodayView.swift */; };
+		E3EA3404003A6CC1B067909E /* SharedComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D917D12889641B3BE547C67 /* SharedComponents.swift */; };
+		EB576D3441C0C5210B283CA3 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0D6EFF7BC7BAD0BA3D93EE2A /* Assets.xcassets */; };
+		EB9DDF99ED24442DA48AD6BE /* XiaoXiangTingCore in Frameworks */ = {isa = PBXBuildFile; productRef = 7739C04F7812AFAA33A30788 /* XiaoXiangTingCore */; };
+		F4F9C6C083DC67B05A27C1AD /* AppViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 968B9AE1D81D34149C4CC63B /* AppViewModel.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		05E8D7A70B73102448C86646 /* XiaoXiangTingApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = XiaoXiangTingApp.swift; path = XiaoXiangTing/App/XiaoXiangTingApp.swift; sourceTree = SOURCE_ROOT; };
+		095B0FA805EFF869F39A5063 /* SharePosterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SharePosterView.swift; path = XiaoXiangTing/Features/Stats/SharePosterView.swift; sourceTree = SOURCE_ROOT; };
+		0A67E49C532669AA98E58ED8 /* CalendarStatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CalendarStatsView.swift; path = XiaoXiangTing/Features/Stats/CalendarStatsView.swift; sourceTree = SOURCE_ROOT; };
+		0BAD90CBBBB599D9FE0BA88C /* RouteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RouteView.swift; path = XiaoXiangTing/Features/Route/RouteView.swift; sourceTree = SOURCE_ROOT; };
+		0D6EFF7BC7BAD0BA3D93EE2A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = XiaoXiangTing/Resources/Assets.xcassets; sourceTree = SOURCE_ROOT; };
+		1EA70C6FE8851C1FE2E78004 /* design_tokens.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = design_tokens.json; path = XiaoXiangTing/Resources/design_tokens.json; sourceTree = SOURCE_ROOT; };
+		2011CDB3E5600DCDB27DCBAE /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Theme.swift; path = XiaoXiangTing/DesignSystem/Theme.swift; sourceTree = SOURCE_ROOT; };
+		219124DE238C95FC6CBE6D8C /* MineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MineView.swift; path = XiaoXiangTing/Features/Mine/MineView.swift; sourceTree = SOURCE_ROOT; };
+		31813F3690E87A831C40BD37 /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TodayView.swift; path = XiaoXiangTing/Features/Today/TodayView.swift; sourceTree = SOURCE_ROOT; };
+		400D055AACDB78F0E59E8BBF /* OfflineCacheView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OfflineCacheView.swift; path = XiaoXiangTing/Features/Mine/OfflineCacheView.swift; sourceTree = SOURCE_ROOT; };
+		4D917D12889641B3BE547C67 /* SharedComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SharedComponents.swift; path = XiaoXiangTing/DesignSystem/SharedComponents.swift; sourceTree = SOURCE_ROOT; };
+		5E0799B1422C429AD08B0041 /* CompanionTimerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CompanionTimerSheet.swift; path = XiaoXiangTing/Features/CompanionTimer/CompanionTimerSheet.swift; sourceTree = SOURCE_ROOT; };
+		5F1CC2E9BEAD1EED4756EBC9 /* FocusPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FocusPlayerView.swift; path = XiaoXiangTing/Features/Focus/FocusPlayerView.swift; sourceTree = SOURCE_ROOT; };
+		84B820E6213813E2390BE6FE /* SkyBackdrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SkyBackdrop.swift; path = XiaoXiangTing/DesignSystem/SkyBackdrop.swift; sourceTree = SOURCE_ROOT; };
+		869F714F8FBE68161CB0825A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = XiaoXiangTing/Resources/Info.plist; sourceTree = SOURCE_ROOT; };
+		968B9AE1D81D34149C4CC63B /* AppViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppViewModel.swift; path = XiaoXiangTing/App/AppViewModel.swift; sourceTree = SOURCE_ROOT; };
+		96BB2F70DFAFECE405D40AE7 /* XiaoXiangTing.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = XiaoXiangTing.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D7A87475E6EC430CCD31EA7B /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OnboardingView.swift; path = XiaoXiangTing/Features/Onboarding/OnboardingView.swift; sourceTree = SOURCE_ROOT; };
+		DFE404B3E64053986E0C2156 /* roadmap_seed.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = roadmap_seed.json; path = XiaoXiangTing/Resources/roadmap_seed.json; sourceTree = SOURCE_ROOT; };
+		E0CB392FE0FE25FCC46960CF /* RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RootTabView.swift; path = XiaoXiangTing/App/RootTabView.swift; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		CF5BDB0BEAFE176F9629192A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EB9DDF99ED24442DA48AD6BE /* XiaoXiangTingCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		01BCEA50B93E203391BE9E47 /* XiaoXiangTing */ = {
+			isa = PBXGroup;
+			children = (
+				1C48CE29E4E135EE62951B22 /* App */,
+				490CD259D3EED38A828CDE6E /* DesignSystem */,
+				1F26A8704D8CDB03D5D3D4BB /* Features */,
+				A024F06580C79B7582C3806A /* Resources */,
+			);
+			name = XiaoXiangTing;
+			sourceTree = "<group>";
+		};
+		03EBCBE6148AB313727A5174 /* Focus */ = {
+			isa = PBXGroup;
+			children = (
+				5F1CC2E9BEAD1EED4756EBC9 /* FocusPlayerView.swift */,
+			);
+			name = Focus;
+			sourceTree = "<group>";
+		};
+		1C48CE29E4E135EE62951B22 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				05E8D7A70B73102448C86646 /* XiaoXiangTingApp.swift */,
+				968B9AE1D81D34149C4CC63B /* AppViewModel.swift */,
+				E0CB392FE0FE25FCC46960CF /* RootTabView.swift */,
+			);
+			name = App;
+			sourceTree = "<group>";
+		};
+		1F26A8704D8CDB03D5D3D4BB /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				3BF44E8269DC59BEDCE7E9BB /* Onboarding */,
+				A125BB0C7A626692060F7E80 /* Today */,
+				03EBCBE6148AB313727A5174 /* Focus */,
+				8A7EE572D33755F8750C3374 /* Route */,
+				4879D4F88F424FA1FB0995FD /* CompanionTimer */,
+				4FA8923D5C3C0D09D1B05C25 /* Stats */,
+				89D97FB81163E632C8B01FB1 /* Mine */,
+			);
+			name = Features;
+			sourceTree = "<group>";
+		};
+		3BF44E8269DC59BEDCE7E9BB /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				D7A87475E6EC430CCD31EA7B /* OnboardingView.swift */,
+			);
+			name = Onboarding;
+			sourceTree = "<group>";
+		};
+		4879D4F88F424FA1FB0995FD /* CompanionTimer */ = {
+			isa = PBXGroup;
+			children = (
+				5E0799B1422C429AD08B0041 /* CompanionTimerSheet.swift */,
+			);
+			name = CompanionTimer;
+			sourceTree = "<group>";
+		};
+		490CD259D3EED38A828CDE6E /* DesignSystem */ = {
+			isa = PBXGroup;
+			children = (
+				2011CDB3E5600DCDB27DCBAE /* Theme.swift */,
+				84B820E6213813E2390BE6FE /* SkyBackdrop.swift */,
+				4D917D12889641B3BE547C67 /* SharedComponents.swift */,
+			);
+			name = DesignSystem;
+			sourceTree = "<group>";
+		};
+		4FA8923D5C3C0D09D1B05C25 /* Stats */ = {
+			isa = PBXGroup;
+			children = (
+				0A67E49C532669AA98E58ED8 /* CalendarStatsView.swift */,
+				095B0FA805EFF869F39A5063 /* SharePosterView.swift */,
+			);
+			name = Stats;
+			sourceTree = "<group>";
+		};
+		5151B46607EBC8890D8DFCC2 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				96BB2F70DFAFECE405D40AE7 /* XiaoXiangTing.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		89D97FB81163E632C8B01FB1 /* Mine */ = {
+			isa = PBXGroup;
+			children = (
+				219124DE238C95FC6CBE6D8C /* MineView.swift */,
+				400D055AACDB78F0E59E8BBF /* OfflineCacheView.swift */,
+			);
+			name = Mine;
+			sourceTree = "<group>";
+		};
+		8A7EE572D33755F8750C3374 /* Route */ = {
+			isa = PBXGroup;
+			children = (
+				0BAD90CBBBB599D9FE0BA88C /* RouteView.swift */,
+			);
+			name = Route;
+			sourceTree = "<group>";
+		};
+		A024F06580C79B7582C3806A /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				0D6EFF7BC7BAD0BA3D93EE2A /* Assets.xcassets */,
+				DFE404B3E64053986E0C2156 /* roadmap_seed.json */,
+				1EA70C6FE8851C1FE2E78004 /* design_tokens.json */,
+				869F714F8FBE68161CB0825A /* Info.plist */,
+			);
+			name = Resources;
+			sourceTree = "<group>";
+		};
+		A125BB0C7A626692060F7E80 /* Today */ = {
+			isa = PBXGroup;
+			children = (
+				31813F3690E87A831C40BD37 /* TodayView.swift */,
+			);
+			name = Today;
+			sourceTree = "<group>";
+		};
+		ADCF10F76EBF2A74473E9DC4 = {
+			isa = PBXGroup;
+			children = (
+				01BCEA50B93E203391BE9E47 /* XiaoXiangTing */,
+				5151B46607EBC8890D8DFCC2 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		AB21670964CD28B31446D6ED /* XiaoXiangTing */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7ADE71700E9404B10E13B577 /* Build configuration list for PBXNativeTarget "XiaoXiangTing" */;
+			buildPhases = (
+				1CDF2F71A52B082132B04DFF /* Sources */,
+				CF5BDB0BEAFE176F9629192A /* Frameworks */,
+				C02F1309AF4906C92F1EAD44 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = XiaoXiangTing;
+			packageProductDependencies = (
+				7739C04F7812AFAA33A30788 /* XiaoXiangTingCore */,
+			);
+			productName = XiaoXiangTing;
+			productReference = 96BB2F70DFAFECE405D40AE7 /* XiaoXiangTing.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		F64EB5AD1DC8CFD267AB3459 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					AB21670964CD28B31446D6ED = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = 12D04D787E90C9B967248BFD /* Build configuration list for PBXProject "XiaoXiangTing" */;
+			compatibilityVersion = "Xcode 15.0";
+			developmentRegion = zh_CN;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				zh_CN,
+				en,
+				Base,
+			);
+			mainGroup = ADCF10F76EBF2A74473E9DC4;
+			packageReferences = (
+				8A5CB719940F3C3CBAFDCAD3 /* XCLocalSwiftPackageReference "XiaoXiangTingCore" */,
+			);
+			productRefGroup = 5151B46607EBC8890D8DFCC2 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				AB21670964CD28B31446D6ED /* XiaoXiangTing */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		C02F1309AF4906C92F1EAD44 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EB576D3441C0C5210B283CA3 /* Assets.xcassets in Resources */,
+				54E1B593A737BCA703E9094F /* roadmap_seed.json in Resources */,
+				80554A01E3F849F790595FB4 /* design_tokens.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		1CDF2F71A52B082132B04DFF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				80EAD79983D67E8FD12473DB /* XiaoXiangTingApp.swift in Sources */,
+				F4F9C6C083DC67B05A27C1AD /* AppViewModel.swift in Sources */,
+				ACF35BF1E284B389BBEBD3B8 /* RootTabView.swift in Sources */,
+				427D090600C36B1F17F7494B /* Theme.swift in Sources */,
+				2AF651D57EE66544102D48E5 /* SkyBackdrop.swift in Sources */,
+				E3EA3404003A6CC1B067909E /* SharedComponents.swift in Sources */,
+				89D161D517252C4FE67BFAAA /* OnboardingView.swift in Sources */,
+				D805631D305553967886D7D9 /* TodayView.swift in Sources */,
+				984F54934284FC4DA0E2941B /* FocusPlayerView.swift in Sources */,
+				14B1C5BA6450B79E5EB9D307 /* RouteView.swift in Sources */,
+				5BAE5C7CFB3AF18D21E58DC9 /* CompanionTimerSheet.swift in Sources */,
+				633804695C31F546F01E5BC5 /* CalendarStatsView.swift in Sources */,
+				62919C673C6F1A61FB306FB2 /* SharePosterView.swift in Sources */,
+				2F814BB320DA65B9A00A3DE4 /* MineView.swift in Sources */,
+				94304FC235A8BDB58497AD67 /* OfflineCacheView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		1E0DDAF384B911BF23BC77ED /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_ASSET_PATHS = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = XiaoXiangTing/Resources/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.xiaoxiangting.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		877A6BA951A2EA0025A2ABE8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = BR362PV6U8;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		959134B361DD7E21ADEA3164 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = BR362PV6U8;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		A1EFC270D4D6011185E1BD4D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_ASSET_PATHS = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = XiaoXiangTing/Resources/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.xiaoxiangting.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		12D04D787E90C9B967248BFD /* Build configuration list for PBXProject "XiaoXiangTing" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				877A6BA951A2EA0025A2ABE8 /* Debug */,
+				959134B361DD7E21ADEA3164 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7ADE71700E9404B10E13B577 /* Build configuration list for PBXNativeTarget "XiaoXiangTing" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1E0DDAF384B911BF23BC77ED /* Debug */,
+				A1EFC270D4D6011185E1BD4D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		8A5CB719940F3C3CBAFDCAD3 /* XCLocalSwiftPackageReference "XiaoXiangTingCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = XiaoXiangTingCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		7739C04F7812AFAA33A30788 /* XiaoXiangTingCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8A5CB719940F3C3CBAFDCAD3 /* XCLocalSwiftPackageReference "XiaoXiangTingCore" */;
+			productName = XiaoXiangTingCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = F64EB5AD1DC8CFD267AB3459 /* Project object */;
+}
