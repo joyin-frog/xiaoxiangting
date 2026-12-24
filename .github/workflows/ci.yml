@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-contracts:
+    name: Validate JSON & Info.plist
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate shared JSON contracts & fixtures
+        run: |
+          for file in shared/*.json shared/fixtures/*.json ios/XiaoXiangTing/Resources/*.json; do
+            echo "Checking $file"
+            python3 -m json.tool "$file" > /dev/null
+          done
+
+      - name: Validate Info.plist
+        run: plutil -lint ios/XiaoXiangTing/Resources/Info.plist
+
+  core-tests:
+    name: XiaoXiangTingCore Tests
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run Swift Package tests
+        working-directory: ios/XiaoXiangTingCore
+        run: swift test
+
+  ios-build:
+    name: iOS Simulator Build
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build XiaoXiangTing for Simulator (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ios/XiaoXiangTing.xcodeproj \
+            -scheme XiaoXiangTing \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build

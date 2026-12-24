@@ -1,5 +1,10 @@
 # 小象听（XiaoXiangTing）
 
+[![CI](https://github.com/joyin-frog/xiaoxiangting/actions/workflows/ci.yml/badge.svg)](https://github.com/joyin-frog/xiaoxiangting/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/joyin-frog/xiaoxiangting)](https://github.com/joyin-frog/xiaoxiangting/releases)
+[![Platform](https://img.shields.io/badge/platform-iOS%2017%2B%20%7C%20iOS%2026%20Liquid%20Glass-2563EB.svg)](#)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 围绕「常规素材 2.0」7 阶段启蒙路线、直连家庭 NAS（WebDAV）并可选联动小爱音箱（XiaoMusic）的纯客户端儿童英语熏听与计时记录 App。本期主线为 **SwiftUI（iOS 17+，iPhone 竖屏；iOS 26+ 启用原生 Liquid Glass）**，零第三方 SwiftPM 依赖（原生 `SQLite3` WAL），并通过 `shared/` 为未来 **Android（Jetpack Compose）** 保持数据与资产互通。
 
 ## 文档权威与阅读顺序
@@ -35,3 +40,8 @@
   cd ios/XiaoXiangTingCore && swift test
   ```
 - **注**：若更新启动屏图标后模拟器仍显示旧图，长按删除模拟器内 App 再重新 `Cmd + R` 安装即可刷新系统 LaunchScreen 缓存。
+
+## 参与贡献与开源协议
+
+- 提交 Issue / PR 请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)（仓库已配置 GitHub Actions 自动检查、PR 模板与 Bug/Feature 表单）。
+- 本项目基于 [MIT License](LICENSE) 开源。

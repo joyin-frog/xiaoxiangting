@@ -1,0 +1,40 @@
+name: 问题反馈 (Bug Report)
+description: 反馈界面错位、崩溃、音频或 WebDAV/小爱联动异常
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: 问题描述
+      description: 简洁描述遇到了什么问题
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开「今日」页
+        2. 点击……
+        3. 出现……
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期行为
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 环境信息
+      placeholder: "例如：iPhone 17 Pro / iOS 26.3 / App v1.0.0"
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: 截图或日志（可选）
+      description: 请勿粘贴包含真实 NAS 密码或私有域名的信息
