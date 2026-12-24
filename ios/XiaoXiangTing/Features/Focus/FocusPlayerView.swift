@@ -5,6 +5,7 @@ public struct FocusPlayerView: View {
     @Bindable public var vm: AppViewModel
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var outputModeNamespace
     @State private var showMoreSheet = false
     @State private var showQueueSheet = false
     @State private var haloBreath = false
@@ -94,6 +95,8 @@ public struct FocusPlayerView: View {
                         .foregroundStyle(palette.textSecondary)
                         .frame(width: 36, height: 36)
                         .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(SpringPressButtonStyle())
                 .accessibilityLabel("收起播放器")
@@ -118,6 +121,8 @@ public struct FocusPlayerView: View {
                                 .offset(x: -5, y: 5)
                         }
                     }
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(SpringPressButtonStyle())
                 .accessibilityLabel("定时关闭与语速设置")
@@ -130,22 +135,29 @@ public struct FocusPlayerView: View {
     private func outputModePill(mode: DeviceMode, icon: String, label: String) -> some View {
         let active = vm.deviceMode == mode
         return Button {
-            vm.setDeviceMode(mode)
+            withAnimation(reduceMotion ? AppSpring.xswap : AppSpring.settle) {
+                vm.setDeviceMode(mode)
+            }
         } label: {
-            HStack(spacing: 4) {
+            HStack(spacing: 5) {
                 Image(systemName: icon)
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(.system(size: 11.5, weight: .semibold))
                 Text(label)
-                    .font(.system(size: 11.5, weight: .bold))
+                    .font(.system(size: 12.5, weight: .bold))
             }
             .foregroundStyle(active ? .white : palette.textSecondary)
-            .padding(.horizontal, 13)
-            .padding(.vertical, 6)
-            .background(
-                Capsule().fill(active ? (palette.isNight ? palette.accent : Color(hex: "#111216")) : Color.clear)
-            )
+            .padding(.horizontal, 14)
+            .frame(minHeight: 34)
+            .background {
+                if active {
+                    Capsule()
+                        .fill(palette.isNight ? palette.accent : Color(hex: "#111216"))
+                        .matchedGeometryEffect(id: "outputModePill", in: outputModeNamespace)
+                }
+            }
+            .contentShape(Capsule())
         }
-        .buttonStyle(SpringPressButtonStyle())
+        .buttonStyle(.plain)
     }
 
     // MARK: - Center xswap 3-State Blue Elephant Soundfield Stage & Rolling Title
@@ -358,26 +370,43 @@ public struct FocusPlayerView: View {
 
             // Golden 5-Button Row: Loop · Prev · Play/Pause · Next · Up-Next Queue
             HStack {
-                // 1. Loop Mode
+                // 1. Loop Mode (Apple Music style: muted repeat -> accent repeat 3x -> accent repeat.1)
                 Button {
-                    vm.cycleLoopMode()
+                    withAnimation(reduceMotion ? AppSpring.xswap : AppSpring.settle) {
+                        vm.cycleLoopMode()
+                    }
                 } label: {
-                    ZStack(alignment: .topTrailing) {
-                        Image(systemName: loopSymbolName)
-                            .font(.system(size: 19, weight: .semibold))
-                            .foregroundStyle(loopActive ? palette.accent : palette.textSecondary)
+                    ZStack {
+                        Circle()
+                            .fill(loopActive ? palette.accentSoft : Color.clear)
                             .frame(width: 42, height: 42)
-                            .background(Circle().fill(loopActive ? palette.accentSoft : Color.clear))
 
-                        if vm.loopMode == .repeat3 {
-                            Text("3")
-                                .font(.system(size: 8.5, weight: .bold, design: .rounded))
-                                .foregroundStyle(.white)
-                                .frame(width: 15, height: 15)
-                                .background(Circle().fill(palette.accent))
-                                .offset(x: 1, y: -1)
+                        ZStack(alignment: .topTrailing) {
+                            Image(systemName: loopSymbolName)
+                                .font(.system(size: 19, weight: .semibold))
+                                .foregroundStyle(loopActive ? palette.accent : palette.textSecondary)
+                                .contentTransition(.symbolEffect(.replace))
+
+                            if vm.loopMode == .repeat3 {
+                                Text("3")
+                                    .font(.system(size: 8.5, weight: .heavy, design: .rounded))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 13, height: 13)
+                                    .background(
+                                        Circle()
+                                            .fill(palette.accent)
+                                            .overlay(
+                                                Circle().strokeBorder(palette.accentSoft, lineWidth: 1.5)
+                                            )
+                                    )
+                                    .offset(x: 5, y: -5)
+                                    .transition(.scale(scale: 0.4).combined(with: .opacity))
+                            }
                         }
                     }
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+                    .animation(reduceMotion ? AppSpring.xswap : AppSpring.settle, value: vm.loopMode)
                 }
                 .buttonStyle(SpringPressButtonStyle())
                 .accessibilityLabel("循环模式：\(vm.loopMode.displayName)")
@@ -399,13 +428,16 @@ public struct FocusPlayerView: View {
 
                 Spacer()
 
-                // 3. Play / Pause Hero Circle (60pt)
+                // 3. Play / Pause Hero Circle (60pt + smooth SF Symbol replace)
                 Button {
                     Haptics.medium()
-                    vm.togglePlayPause()
+                    withAnimation(reduceMotion ? AppSpring.xswap : AppSpring.settle) {
+                        vm.togglePlayPause()
+                    }
                 } label: {
                     Image(systemName: vm.isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 24, weight: .bold))
+                        .contentTransition(.symbolEffect(.replace))
                         .offset(x: vm.isPlaying ? 0 : 2)
                         .foregroundStyle(palette.isNight ? Color(hex: "#0D1426") : .white)
                         .frame(width: 60, height: 60)
@@ -473,7 +505,7 @@ public struct FocusPlayerView: View {
 
     private var loopSymbolName: String {
         switch vm.loopMode {
-        case .order: return "text.line.first.and.arrowtriangle.forward"
+        case .order: return "repeat"
         case .repeat3: return "repeat"
         case .repeat1: return "repeat.1"
         }

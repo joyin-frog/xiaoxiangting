@@ -216,6 +216,9 @@ public final class AppViewModel {
     @ObservationIgnored public let keychainStore: KeychainStore
     @ObservationIgnored public let endpointResolver: EndpointResolver
     @ObservationIgnored public let eventSyncService: EventSyncService
+    @ObservationIgnored public let iCloudSyncService: ICloudEventSyncService
+    @ObservationIgnored public let baiduPanClient: BaiduPanClient
+    @ObservationIgnored public let localLibraryManager: LocalLibraryManager?
     @ObservationIgnored public let offlineCacheManager: OfflineCacheManager?
     @ObservationIgnored public let audioPlayerEngine: AudioPlayerEngine
 
@@ -288,15 +291,27 @@ public final class AppViewModel {
     public var isCachingTodayQueue: Bool = false
     public var todayQueueCacheProgress: (completed: Int, total: Int) = (0, 0)
 
-    // MARK: WebDAV / Onboarding / Sync State
+    // MARK: Audio Sources / Onboarding / Sync State
     public var webdavPassword: String = ""
+    public var baiduPanAccessToken: String = ""
     public var isTestingConnection: Bool = false
     public var connectionTestMessage: String? = nil
     public var connectionTestSucceeded: Bool? = nil
+    public var xiaoMusicTestMessage: String? = nil
+    public var xiaoMusicTestSucceeded: Bool? = nil
+    public var isImportingLocalAudio: Bool = false
+    public var localImportStatusText: String = ""
     public var isScanningLibrary: Bool = false
     public var scanProgressFolders: Int = 0
     public var scanProgressTracks: Int = 0
     public var scanStatusText: String = ""
+    public var isScanningBaiduPan: Bool = false
+    public var baiduPanScanStatusText: String = ""
+    public var baiduPanBrowsingPath: String = "/"
+    public var baiduPanBrowsingItems: [BaiduPanFileItem] = []
+    public var isLoadingBaiduPanDir: Bool = false
+    public var baiduPanErrorMessage: String? = nil
+    public var iCloudAvailability: ICloudSyncAvailability = .unavailable(reason: "")
     public var lastSyncAt: Date? = nil
     public var isSyncing: Bool = false
     public var syncErrorLog: [String] = []
@@ -310,6 +325,7 @@ public final class AppViewModel {
     @ObservationIgnored private var moodTickerTask: Task<Void, Never>? = nil
     @ObservationIgnored private var endpointListenerTask: Task<Void, Never>? = nil
     @ObservationIgnored private var toastDismissTask: Task<Void, Never>? = nil
+    @ObservationIgnored private var autoSyncTask: Task<Void, Never>? = nil
     @ObservationIgnored private var sleepTimerDeadline: Date? = nil
     @ObservationIgnored private var repeat3Remaining: Int = 0
     @ObservationIgnored private var demoEffectiveTracker = EffectivePlaybackTracker()
@@ -331,12 +347,22 @@ public final class AppViewModel {
         self.keychainStore = keychain
         let savedPassword = (try? keychain.readWebDAVPassword()) ?? ""
         self.webdavPassword = savedPassword
+        let savedBaiduToken = (try? keychain.readBaiduPanAccessToken()) ?? ""
+        self.baiduPanAccessToken = savedBaiduToken
 
         let endpointConfig = EndpointConfiguration(settings: loadedSettings, password: savedPassword.isEmpty ? nil : savedPassword)
         let resolver = EndpointResolver(configuration: endpointConfig)
         self.endpointResolver = resolver
 
         self.eventSyncService = EventSyncService(eventStore: store, deviceId: loadedSettings.deviceId)
+        let icloudSvc = ICloudEventSyncService(eventStore: store, deviceId: loadedSettings.deviceId)
+        self.iCloudSyncService = icloudSvc
+        self.iCloudAvailability = icloudSvc.availability()
+        self.baiduPanClient = BaiduPanClient()
+
+        let localLibMgr = try? LocalLibraryManager()
+        self.localLibraryManager = localLibMgr
+
         let cacheMgr = try? OfflineCacheManager(eventStore: store, quotaBytes: loadedSettings.cacheQuotaBytes)
         self.offlineCacheManager = cacheMgr
 
@@ -346,6 +372,7 @@ public final class AppViewModel {
             autoCacheWhilePlaying: loadedSettings.autoCacheWhilePlaying,
             rolloverHour: loadedSettings.rolloverHour
         )
+        engine.localLibraryManager = localLibMgr
         self.audioPlayerEngine = engine
 
         self.todayLogicalDate = LogicalClock.logicalDate(from: Date(), rolloverHour: loadedSettings.rolloverHour)
@@ -353,21 +380,37 @@ public final class AppViewModel {
         self.showOnboarding = !loadedSettings.onboardingCompleted
 
         let hasNASConfigured = (loadedSettings.webdavLanBaseURL?.isEmpty == false) || (loadedSettings.webdavWanBaseURL?.isEmpty == false)
-        let existingTracks = (try? store.allTracks()) ?? []
+        var existingTracks = (try? store.allTracks()) ?? []
         let existingEvents = (try? store.allEvents()) ?? []
 
-        if !hasNASConfigured && existingTracks.isEmpty && existingEvents.isEmpty {
+        // Repair any legacy demo tracks that were previously defaulted to `.webdav` when no WebDAV is configured
+        if !hasNASConfigured {
+            let demoIds: Set<String> = ["w1-01", "w1-02", "w1-03", "w1-04", "g1-01", "g1-02", "g1-03", "bd-01", "bd-02", "sh-01", "sh-02", "sh-03", "rz-01", "rz-02", "mz-01"]
+            let misclassified = existingTracks.filter { demoIds.contains($0.id) && $0.sourceKind == .webdav }
+            if !misclassified.isEmpty {
+                let fixed = misclassified.map { tr -> TrackRecord in
+                    var copy = tr
+                    copy.sourceKind = .demo
+                    return copy
+                }
+                try? store.upsertTracks(fixed)
+                existingTracks = (try? store.allTracks()) ?? existingTracks
+            }
+        }
+
+        if !hasNASConfigured && !loadedSettings.baiduPanConnected && !loadedSettings.companionOnlyMode && existingTracks.isEmpty && existingEvents.isEmpty {
             self.isDemoMode = true
             self.seedDemoExperienceIntoStore()
         } else {
-            self.isDemoMode = !hasNASConfigured
+            let hasRealTracks = existingTracks.contains { $0.sourceKind != .demo }
+            self.isDemoMode = !hasRealTracks && !hasNASConfigured && !loadedSettings.baiduPanConnected && !loadedSettings.companionOnlyMode
         }
 
         self.refreshFromStore()
         self.currentTrackId = self.todayQueue.first?.id ?? self.tracks.first?.id
         if let first = self.currentTrack {
             self.durationSec = Double(max(1, first.durationSec))
-            self.currentSec = self.isDemoMode ? min(42, self.durationSec * 0.15) : 0
+            self.currentSec = (first.sourceKind == .demo) ? min(42, self.durationSec * 0.15) : 0
         }
 
         self.configureAudioEngineCallbacks()
@@ -411,6 +454,7 @@ public final class AppViewModel {
         )
         _ = try? eventStore.appendEvent(event)
         refreshFromStore()
+        scheduleAutoSyncIfEnabled()
         return event
     }
 
@@ -428,8 +472,25 @@ public final class AppViewModel {
                 isResumeToggle: false
             )
         }
+        audioPlayerEngine.externalStreamResolver = { [weak self] track in
+            guard let self else { throw BaiduPanError.missingAccessToken }
+            let token = await MainActor.run { self.baiduPanAccessToken }
+            guard let fsIdStr = track.remoteFileId, let fsId = UInt64(fsIdStr) else {
+                throw BaiduPanError.downloadLinkUnavailable
+            }
+            return try await self.baiduPanClient.resolveDownloadLink(fsId: fsId, accessToken: token)
+        }
+        audioPlayerEngine.externalCacheDownloader = { [weak self] track, destURL in
+            guard let self else { throw BaiduPanError.missingAccessToken }
+            let token = await MainActor.run { self.baiduPanAccessToken }
+            guard let fsIdStr = track.remoteFileId, let fsId = UInt64(fsIdStr) else {
+                throw BaiduPanError.downloadLinkUnavailable
+            }
+            return try await self.baiduPanClient.downloadFile(fsId: fsId, accessToken: token, to: destURL)
+        }
         audioPlayerEngine.onStateChanged = { [weak self] snap in
-            guard let self, !self.isDemoMode else { return }
+            guard let self else { return }
+            if self.currentTrack?.sourceKind == .demo { return }
             self.isPlaying = snap.isPlaying
             if let track = snap.currentTrack {
                 self.currentTrackId = track.id
@@ -514,12 +575,38 @@ public final class AppViewModel {
         roadmap.stage(id: id)
     }
 
+    /// Dynamic series synthesized for unmatched imported / cloud folders under `stage-extra`.
+    private var dynamicExtraSeries: [RoadmapSeries] {
+        let staticIds = Set(roadmap.allSeries.map(\.id))
+        var grouped: [String: [TrackRecord]] = [:]
+        for tr in tracks where !tr.isMissing && !staticIds.contains(tr.seriesId) {
+            grouped[tr.seriesId, default: []].append(tr)
+        }
+        return grouped.keys.sorted().compactMap { sid in
+            guard let sample = grouped[sid]?.first else { return nil }
+            let folderName = sample.folderPath
+                .split(separator: "/")
+                .last
+                .map(String.init) ?? "自建音频"
+            let cleanName = (folderName.isEmpty || folderName == "本地导入") ? "手机导入音频" : folderName
+            return RoadmapSeries(
+                id: sid,
+                name: cleanName,
+                categoryKey: sample.categoryKey,
+                categoryLabel: sample.categoryKey.displayName,
+                externalOnly: false,
+                subLevels: ["全部"],
+                matchRule: SeriesMatchRule(dirRegex: "")
+            )
+        }
+    }
+
     public func series(id: String) -> RoadmapSeries? {
-        roadmap.series(id: id)
+        roadmap.series(id: id) ?? dynamicExtraSeries.first(where: { $0.id == id })
     }
 
     public func seriesName(for seriesId: String) -> String {
-        roadmap.series(id: seriesId)?.name ?? seriesId
+        series(id: seriesId)?.name ?? seriesId
     }
 
     public func targetHours(for stageId: String) -> Int {
@@ -541,11 +628,15 @@ public final class AppViewModel {
 
     public func visibleSeries(forStage stageId: String) -> [RoadmapSeries] {
         guard let stage = roadmap.stage(id: stageId) else { return [] }
-        return stage.series.filter { !isSeriesHidden($0.id) }
+        var list = stage.series
+        if stageId == "stage-extra" {
+            list.append(contentsOf: dynamicExtraSeries)
+        }
+        return list.filter { !isSeriesHidden($0.id) }
     }
 
     public var hiddenSeriesList: [RoadmapSeries] {
-        roadmap.allSeries.filter { isSeriesHidden($0.id) }
+        (roadmap.allSeries + dynamicExtraSeries).filter { isSeriesHidden($0.id) }
     }
 
     public func isSeriesHidden(_ seriesId: String) -> Bool {
@@ -909,7 +1000,8 @@ public final class AppViewModel {
             return
         }
 
-        if isDemoMode {
+        let isCurrentTrackDemo = (currentTrack?.sourceKind == .demo)
+        if isCurrentTrackDemo {
             if let track = currentTrack {
                 if currentTrackId != track.id {
                     startPlaybackUnchecked(track: track, source: todayQueuePendingCount > 0 ? .daily : .free, switchToFocus: false)
@@ -929,7 +1021,7 @@ public final class AppViewModel {
     }
 
     public func pauseAudio() {
-        if isDemoMode {
+        if currentTrack?.sourceKind == .demo {
             demoEffectiveTracker.pause(at: currentSec)
             isPlaying = false
             demoPlaybackTickerTask?.cancel()
@@ -956,7 +1048,7 @@ public final class AppViewModel {
     public func seekAudio(to seconds: Double) {
         let clamped = min(max(0, seconds), max(1, durationSec))
         currentSec = clamped
-        if isDemoMode {
+        if currentTrack?.sourceKind == .demo {
             demoEffectiveTracker.seek(to: clamped, isPlaying: isPlaying)
             effectiveRanges = demoEffectiveTracker.evaluate().mergedSegments.map { $0.start...$0.end }
         } else {
@@ -1002,7 +1094,8 @@ public final class AppViewModel {
     }
 
     private func startPlaybackUnchecked(track: TrackRecord, source: PlaybackSourceType, switchToFocus: Bool) {
-        if !isDemoMode && networkMode == .offline && !track.isCachedLocally && offlineCacheEntries[track.id] == nil {
+        let needsNetwork = (track.sourceKind == .webdav || track.sourceKind == .baiduPan)
+        if needsNetwork && track.sourceKind == .webdav && networkMode == .offline && !track.isCachedLocally && offlineCacheEntries[track.id] == nil {
             showToast("当前离线，该曲目尚未缓存")
             return
         }
@@ -1022,8 +1115,8 @@ public final class AppViewModel {
             isDockCollapsed = false
         }
 
-        // XiaoMusic remote push mode
-        if deviceMode == .xiaomusic && settings.xiaoMusicEnabled,
+        // XiaoMusic remote push mode (for WebDAV tracks)
+        if deviceMode == .xiaomusic && settings.xiaoMusicEnabled && track.sourceKind == .webdav,
            let rawBase = settings.xiaoMusicBaseURL,
            let xmURL = URL(string: rawBase) {
             Task { [weak self] in
@@ -1043,19 +1136,23 @@ public final class AppViewModel {
                             _ = try? self.eventStore.appendEvent(evt)
                         }
                         self.refreshFromStore()
+                        self.scheduleAutoSyncIfEnabled()
                         return
                     }
                 }
-                self.showToast("小爱推送暂不可达，已切回本机预览")
+                self.showToast("小爱推送暂不可达，已切回本机播放")
             }
         }
 
-        if isDemoMode {
+        if track.sourceKind == .demo {
+            audioPlayerEngine.pause()
             isPlaying = true
             demoEffectiveTracker.reset(durationSec: durationSec)
             demoEffectiveTracker.beginPlayback(at: 0)
             startDemoPlaybackTicker()
         } else {
+            demoPlaybackTickerTask?.cancel()
+            demoPlaybackTickerTask = nil
             let sName = seriesName(for: track.seriesId)
             Task { [weak self] in
                 guard let self else { return }
@@ -1098,7 +1195,7 @@ public final class AppViewModel {
     private func startDemoPlaybackTicker() {
         demoPlaybackTickerTask?.cancel()
         demoPlaybackTickerTask = Task { @MainActor [weak self] in
-            while let self, !Task.isCancelled, self.isPlaying, self.isDemoMode {
+            while let self, !Task.isCancelled, self.isPlaying, self.currentTrack?.sourceKind == .demo {
                 try? await Task.sleep(nanoseconds: 500_000_000)
                 guard !Task.isCancelled, self.isPlaying else { break }
 
@@ -1572,17 +1669,32 @@ public final class AppViewModel {
         isCachingTodayQueue = true
         todayQueueCacheProgress = (0, queueTracks.count)
 
-        if !isDemoMode,
-           let mgr = offlineCacheManager,
-           let client = await endpointResolver.makeActiveWebDAVClient() {
-            _ = await mgr.cacheTodayQueue(queueTracks, using: client) { [weak self] prog in
-                Task { @MainActor in
-                    self?.todayQueueCacheProgress = (prog.completedCount, prog.totalCount)
+        let webdavClient = await endpointResolver.makeActiveWebDAVClient()
+        let token = baiduPanAccessToken
+        var completed = 0
+
+        for track in queueTracks {
+            switch track.sourceKind {
+            case .local:
+                // Permanently stored in local sandbox; already offline-ready
+                completed += 1
+            case .baiduPan:
+                if let mgr = offlineCacheManager,
+                   let fsIdStr = track.remoteFileId,
+                   let fsId = UInt64(fsIdStr),
+                   !token.isEmpty {
+                    _ = try? await mgr.cacheTrackFromExternalDownload(track, pinLevel: .queue) { destURL in
+                        try await self.baiduPanClient.downloadFile(fsId: fsId, accessToken: token, to: destURL)
+                    }
                 }
-            }
-        } else {
-            for (index, track) in queueTracks.enumerated() {
-                try? await Task.sleep(nanoseconds: 160_000_000)
+                completed += 1
+            case .webdav:
+                if let mgr = offlineCacheManager, let client = webdavClient {
+                    _ = try? await mgr.cacheTrack(track, using: client, pinLevel: .queue)
+                }
+                completed += 1
+            case .demo:
+                try? await Task.sleep(nanoseconds: 140_000_000)
                 let entry = OfflineCacheEntry(
                     trackId: track.id,
                     localFilename: "\(track.id).mp3",
@@ -1592,8 +1704,9 @@ public final class AppViewModel {
                     createdAt: Self.nowMs()
                 )
                 try? eventStore.upsertCacheEntry(entry)
-                todayQueueCacheProgress = (index + 1, queueTracks.count)
+                completed += 1
             }
+            todayQueueCacheProgress = (completed, queueTracks.count)
         }
 
         refreshFromStore()
@@ -1607,12 +1720,27 @@ public final class AppViewModel {
             showToast("该系列暂无可缓存音频")
             return
         }
-        if !isDemoMode,
-           let mgr = offlineCacheManager,
-           let client = await endpointResolver.makeActiveWebDAVClient() {
-            _ = await mgr.cacheSeries(seriesTracks, using: client)
-        } else {
-            for track in seriesTracks {
+        let webdavClient = await endpointResolver.makeActiveWebDAVClient()
+        let token = baiduPanAccessToken
+
+        for track in seriesTracks {
+            switch track.sourceKind {
+            case .local:
+                continue
+            case .baiduPan:
+                if let mgr = offlineCacheManager,
+                   let fsIdStr = track.remoteFileId,
+                   let fsId = UInt64(fsIdStr),
+                   !token.isEmpty {
+                    _ = try? await mgr.cacheTrackFromExternalDownload(track, pinLevel: .series) { destURL in
+                        try await self.baiduPanClient.downloadFile(fsId: fsId, accessToken: token, to: destURL)
+                    }
+                }
+            case .webdav:
+                if let mgr = offlineCacheManager, let client = webdavClient {
+                    _ = try? await mgr.cacheTrack(track, using: client, pinLevel: .series)
+                }
+            case .demo:
                 let entry = OfflineCacheEntry(
                     trackId: track.id,
                     localFilename: "\(track.id).mp3",
@@ -1695,7 +1823,97 @@ public final class AppViewModel {
         scrollAnchorOffset = lastScrollOffset
     }
 
-    // MARK: - Appearance, WebDAV, Onboarding, XiaoMusic & Maintenance
+    // MARK: - Multi-Source Audio Library Summary & Helpers
+
+    public var hasNASConfigured: Bool {
+        (settings.webdavLanBaseURL?.isEmpty == false) || (settings.webdavWanBaseURL?.isEmpty == false)
+    }
+
+    public var localTrackCount: Int {
+        tracks.filter { $0.sourceKind == .local && !$0.isMissing }.count
+    }
+
+    public var baiduPanTrackCount: Int {
+        tracks.filter { $0.sourceKind == .baiduPan && !$0.isMissing }.count
+    }
+
+    public var webdavTrackCount: Int {
+        tracks.filter { $0.sourceKind == .webdav && !$0.isMissing }.count
+    }
+
+    public var demoTrackCount: Int {
+        tracks.filter { $0.sourceKind == .demo && !$0.isMissing }.count
+    }
+
+    public var hasRealAudioLibrary: Bool {
+        localTrackCount + baiduPanTrackCount + webdavTrackCount > 0
+    }
+
+    public var hasAnyCloudSource: Bool {
+        hasNASConfigured || settings.baiduPanConnected
+    }
+
+    public var localLibraryBytes: Int64 {
+        localLibraryManager?.totalStorageBytes() ?? 0
+    }
+
+    public var activeSourcesSummary: String {
+        var parts: [String] = []
+        if localTrackCount > 0 { parts.append("手机本地 \(localTrackCount) 首") }
+        if baiduPanTrackCount > 0 {
+            parts.append("百度网盘 \(baiduPanTrackCount) 首")
+        } else if settings.baiduPanConnected {
+            parts.append("百度网盘已连")
+        }
+        if webdavTrackCount > 0 {
+            parts.append("家庭云盘 \(webdavTrackCount) 首")
+        } else if hasNASConfigured {
+            parts.append("家庭云盘（\(networkMode.displayName)）")
+        }
+        if !parts.isEmpty {
+            return parts.joined(separator: " · ")
+        }
+        if settings.companionOnlyMode && demoTrackCount == 0 {
+            return "仅记录陪读"
+        }
+        if demoTrackCount > 0 {
+            return "示例曲库"
+        }
+        return "暂未添加音频"
+    }
+
+    public var mineSettingsStatusLabel: String? {
+        if hasNASConfigured && networkMode == .offline {
+            return "云盘离线"
+        }
+        if localTrackCount > 0 && !hasAnyCloudSource {
+            return "本机 \(localTrackCount) 首"
+        }
+        if settings.baiduPanConnected && !hasNASConfigured {
+            return "百度网盘"
+        }
+        if hasNASConfigured {
+            return "云盘\(networkMode.displayName)"
+        }
+        return nil
+    }
+
+    public var configuredNASHostDisplay: String? {
+        let primary = settings.webdavLanBaseURL ?? settings.webdavWanBaseURL
+        guard let raw = primary, !raw.isEmpty else { return nil }
+        if let comps = URLComponents(string: raw), let host = comps.host {
+            if let port = comps.port {
+                return "\(host):\(port)"
+            }
+            return host
+        }
+        return raw
+    }
+
+    public var appVersionDisplay: String {
+        let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        return "v\(short)"
+    }
 
     public func setAppearancePreference(_ pref: AppearancePreference) {
         Haptics.selection()
@@ -1709,9 +1927,353 @@ public final class AppViewModel {
         persistSettings()
     }
 
+    public func updateReviewRules(maxMinutes: Int, maxBooks: Int, rolloverHour: Int) {
+        let clampedMin = max(5, min(120, maxMinutes))
+        let clampedBooks = max(1, min(30, maxBooks))
+        let clampedHour = max(0, min(6, rolloverHour))
+        settings.maxDailyReviewMinutes = clampedMin
+        settings.maxDailyReviewBooks = clampedBooks
+        settings.rolloverHour = clampedHour
+        audioPlayerEngine.rolloverHour = clampedHour
+        todayLogicalDate = LogicalClock.logicalDate(from: Date(), rolloverHour: clampedHour)
+        persistSettings()
+        Haptics.success()
+    }
+
+    public func clearConnectionTestState() {
+        connectionTestMessage = nil
+        connectionTestSucceeded = nil
+    }
+
+    public func clearXiaoMusicTestState() {
+        xiaoMusicTestMessage = nil
+        xiaoMusicTestSucceeded = nil
+    }
+
+    public func refreshICloudAvailability() {
+        iCloudAvailability = iCloudSyncService.availability()
+    }
+
+    public func setSyncMode(_ mode: SyncMode) {
+        Haptics.selection()
+        settings.syncMode = mode
+        settings.webdavSyncEnabled = (mode == .webdav)
+        persistSettings()
+        refreshICloudAvailability()
+        if mode != .localOnly {
+            scheduleAutoSyncIfEnabled(delayNanoseconds: 0)
+        } else {
+            autoSyncTask?.cancel()
+            autoSyncTask = nil
+        }
+    }
+
     public func setWebDAVSyncEnabled(_ enabled: Bool) {
         settings.webdavSyncEnabled = enabled
+        if enabled {
+            settings.syncMode = .webdav
+        } else if settings.syncMode == .webdav {
+            settings.syncMode = .localOnly
+        }
         persistSettings()
+        if settings.syncMode != .localOnly {
+            scheduleAutoSyncIfEnabled(delayNanoseconds: 0)
+        } else {
+            autoSyncTask?.cancel()
+            autoSyncTask = nil
+        }
+    }
+
+    public func handleSceneDidBecomeActive() {
+        refreshICloudAvailability()
+        scheduleAutoSyncIfEnabled(delayNanoseconds: 0)
+    }
+
+    public func scheduleAutoSyncIfEnabled(delayNanoseconds: UInt64 = 2_000_000_000) {
+        switch settings.syncMode {
+        case .localOnly:
+            autoSyncTask?.cancel()
+            autoSyncTask = nil
+            return
+        case .iCloud:
+            break
+        case .webdav:
+            guard hasNASConfigured else { return }
+        }
+
+        autoSyncTask?.cancel()
+        autoSyncTask = Task { @MainActor [weak self] in
+            if delayNanoseconds > 0 {
+                try? await Task.sleep(nanoseconds: delayNanoseconds)
+            }
+            guard let self, !Task.isCancelled else { return }
+            await self.syncEventsNow(silent: true)
+        }
+    }
+
+    // MARK: - Local Audio Import (Copy to Sandbox + Open-In Handler)
+
+    public func handleIncomingURL(_ url: URL) async {
+        if url.scheme?.lowercased() == "xiaoxiangting" {
+            if url.host?.lowercased() == "oauth" && url.path.lowercased().contains("baidu") {
+                await completeBaiduPanOAuth(callbackURL: url)
+            }
+            return
+        }
+        if url.isFileURL {
+            await importLocalAudioURLs([url], defaultFolderName: "分享导入音频")
+        }
+    }
+
+    @discardableResult
+    public func importLocalAudioURLs(_ urls: [URL], defaultFolderName: String = "手机导入音频") async -> LocalImportResult {
+        guard !urls.isEmpty, let mgr = localLibraryManager else {
+            return LocalImportResult()
+        }
+        isImportingLocalAudio = true
+        localImportStatusText = "正在拷贝音频到本机曲库并自动归类…"
+
+        let existing = (try? eventStore.allTracks(includeMissing: true)) ?? []
+        let result = await mgr.importURLs(
+            urls,
+            matcher: nasMatcher,
+            existingTracks: existing,
+            folderBindings: folderBindings,
+            defaultFolderName: defaultFolderName
+        )
+
+        if !result.importedTracks.isEmpty {
+            // Retire built-in demo tracks once the user adds their first real audio
+            try? eventStore.deleteTracks(sourceKind: .demo)
+            try? eventStore.upsertTracks(result.importedTracks)
+            isDemoMode = false
+            settings.companionOnlyMode = false
+            persistSettings()
+            refreshFromStore()
+            if currentTrack == nil || currentTrack?.sourceKind == .demo {
+                currentTrackId = result.importedTracks.first?.id
+                if let first = currentTrack {
+                    durationSec = Double(max(1, first.durationSec))
+                    currentSec = 0
+                }
+            }
+            Haptics.success()
+            let msg = result.skippedCount > 0
+                ? "已导入 \(result.importedTracks.count) 首音频（跳过 \(result.skippedCount) 首非音频/重复）"
+                : "已成功导入 \(result.importedTracks.count) 首音频到曲库"
+            localImportStatusText = msg
+            showToast(msg)
+        } else {
+            let msg = result.failedCount > 0
+                ? "未能导入选中的文件，请确认文件已下载到本机"
+                : "未发现新的音频文件（支持 MP3 / M4A 等常见格式）"
+            localImportStatusText = msg
+            showToast(msg)
+        }
+
+        isImportingLocalAudio = false
+        return result
+    }
+
+    public func clearLocalImportedAudio() {
+        if currentTrack?.sourceKind == .local {
+            pauseAudio()
+        }
+        let localTracks = tracks.filter { $0.sourceKind == .local }
+        for tr in localTracks {
+            if let filename = tr.localLibraryPath {
+                localLibraryManager?.deleteLocalFile(relativeFilename: filename)
+            }
+        }
+        try? eventStore.deleteTracks(sourceKind: .local)
+        refreshFromStore()
+        Haptics.medium()
+        showToast("已清空本机导入音频（历史听读统计保留）")
+    }
+
+    public func enterCompanionOnlyMode() {
+        settings.companionOnlyMode = true
+        settings.onboardingCompleted = true
+        showOnboarding = false
+        selectedTab = .today
+        if !hasRealAudioLibrary {
+            pauseAudio()
+            try? eventStore.deleteTracks(sourceKind: .demo)
+            isDemoMode = false
+            refreshFromStore()
+        }
+        persistSettings()
+    }
+
+    public func restoreDemoLibrary() {
+        settings.companionOnlyMode = false
+        if demoTrackCount == 0 {
+            seedDemoTracksOnly()
+        }
+        isDemoMode = !hasRealAudioLibrary
+        persistSettings()
+        refreshFromStore()
+        if currentTrack == nil {
+            currentTrackId = tracks.first?.id
+        }
+        Haptics.success()
+        showToast("已恢复内置示例体验曲库")
+    }
+
+    // MARK: - Baidu Pan Official OAuth, Browsing & Scanning
+
+    public func saveBaiduPanAppKey(_ appKey: String) {
+        let trimmed = appKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        settings.baiduPanAppKey = trimmed.isEmpty ? nil : trimmed
+        persistSettings()
+    }
+
+    public func completeBaiduPanOAuth(callbackURL: URL) async {
+        baiduPanErrorMessage = nil
+        do {
+            let oauth = try BaiduPanClient.parseOAuthCallback(url: callbackURL)
+            _ = await connectBaiduPanWithToken(oauth.accessToken)
+        } catch {
+            baiduPanErrorMessage = error.localizedDescription
+            showToast(error.localizedDescription)
+        }
+    }
+
+    @discardableResult
+    public func connectBaiduPanWithToken(_ rawToken: String) async -> Bool {
+        let token = rawToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !token.isEmpty else {
+            baiduPanErrorMessage = "请提供有效的百度网盘授权凭证"
+            return false
+        }
+        baiduPanErrorMessage = nil
+        do {
+            let user = try await baiduPanClient.fetchUserInfo(accessToken: token)
+            baiduPanAccessToken = token
+            try? keychainStore.saveBaiduPanAccessToken(token)
+            settings.baiduPanConnected = true
+            settings.baiduPanUserName = user.displayName
+            settings.baiduPanIsVIP = user.isVIP
+            settings.companionOnlyMode = false
+            persistSettings()
+            Haptics.success()
+            showToast("已连接百度网盘：\(user.displayName)")
+            await browseBaiduPanDirectory("/")
+            return true
+        } catch {
+            baiduPanErrorMessage = error.localizedDescription
+            showToast(error.localizedDescription)
+            return false
+        }
+    }
+
+    public func browseBaiduPanDirectory(_ path: String) async {
+        guard !baiduPanAccessToken.isEmpty else {
+            baiduPanErrorMessage = BaiduPanError.missingAccessToken.localizedDescription
+            return
+        }
+        isLoadingBaiduPanDir = true
+        baiduPanErrorMessage = nil
+        let target = NASMatcher.normalizePath(path)
+        do {
+            let items = try await baiduPanClient.listDirectory(path: target, accessToken: baiduPanAccessToken)
+            baiduPanBrowsingPath = target
+            baiduPanBrowsingItems = items.sorted { lhs, rhs in
+                if lhs.isDir != rhs.isDir { return lhs.isDir && !rhs.isDir }
+                return lhs.serverFilename.localizedStandardCompare(rhs.serverFilename) == .orderedAscending
+            }
+        } catch {
+            baiduPanErrorMessage = error.localizedDescription
+        }
+        isLoadingBaiduPanDir = false
+    }
+
+    public func selectBaiduPanRootPath(_ path: String) {
+        let normalized = NASMatcher.normalizePath(path)
+        settings.baiduPanRootPath = normalized
+        persistSettings()
+        Haptics.selection()
+    }
+
+    public func scanBaiduPanLibrary() async {
+        guard settings.baiduPanConnected && !baiduPanAccessToken.isEmpty else {
+            baiduPanErrorMessage = BaiduPanError.missingAccessToken.localizedDescription
+            return
+        }
+        isScanningBaiduPan = true
+        baiduPanErrorMessage = nil
+        baiduPanScanStatusText = "正在读取百度网盘目录 \(settings.baiduPanRootPath)…"
+
+        do {
+            let files = try await baiduPanClient.scanAudioRecursively(
+                rootPath: settings.baiduPanRootPath,
+                accessToken: baiduPanAccessToken
+            ) { [weak self] count in
+                Task { @MainActor in
+                    self?.baiduPanScanStatusText = "已扫描百度网盘，发现 \(count) 个文件…"
+                }
+            }
+            let existing = (try? eventStore.allTracks(includeMissing: true)) ?? []
+            let reconciled = BaiduPanClient.reconcileScan(
+                existingTracks: existing,
+                baiduItems: files,
+                matcher: nasMatcher,
+                folderBindings: folderBindings
+            )
+            let hasActiveScannedTracks = reconciled.tracks.contains { !$0.isMissing }
+            if hasActiveScannedTracks {
+                try? eventStore.deleteTracks(sourceKind: .demo)
+            }
+            if !reconciled.tracks.isEmpty {
+                try? eventStore.upsertTracks(reconciled.tracks)
+            }
+            refreshFromStore()
+            isDemoMode = !hasRealAudioLibrary && demoTrackCount > 0
+            if hasRealAudioLibrary {
+                settings.companionOnlyMode = false
+                persistSettings()
+            }
+            isScanningBaiduPan = false
+            baiduPanScanStatusText = "百度网盘更新完成，共识别 \(baiduPanTrackCount) 首音频"
+            Haptics.success()
+            showToast(baiduPanScanStatusText)
+        } catch {
+            syncErrorLog.insert("百度网盘扫库失败：\(error.localizedDescription)", at: 0)
+            isScanningBaiduPan = false
+            baiduPanErrorMessage = error.localizedDescription
+            baiduPanScanStatusText = "扫描遇到问题：\(error.localizedDescription)"
+            showToast("百度网盘扫描失败")
+        }
+    }
+
+    public func disconnectBaiduPan(removeTracks: Bool = true) {
+        if currentTrack?.sourceKind == .baiduPan {
+            pauseAudio()
+        }
+        baiduPanAccessToken = ""
+        try? keychainStore.deleteBaiduPanAccessToken()
+        try? keychainStore.deleteBaiduPanRefreshToken()
+        settings.baiduPanConnected = false
+        settings.baiduPanUserName = nil
+        settings.baiduPanIsVIP = false
+        baiduPanBrowsingItems = []
+        baiduPanErrorMessage = nil
+        if removeTracks {
+            try? eventStore.deleteTracks(sourceKind: .baiduPan)
+        }
+        persistSettings()
+        refreshFromStore()
+        Haptics.medium()
+        showToast("已断开百度网盘")
+    }
+
+    public func refreshAllAudioSources() async {
+        if settings.baiduPanConnected {
+            await scanBaiduPanLibrary()
+        }
+        if hasNASConfigured {
+            await scanNASLibrary()
+        }
     }
 
     public func saveWebDAVConfig(lanURL: String, wanURL: String, rootPath: String, username: String, password: String) {
@@ -1727,6 +2289,9 @@ public final class AppViewModel {
         webdavPassword = password
         if !password.isEmpty {
             try? keychainStore.saveWebDAVPassword(password)
+        }
+        if lan.isEmpty && wan.isEmpty {
+            isDemoMode = true
         }
         persistSettings()
 
@@ -1781,7 +2346,7 @@ public final class AppViewModel {
         isScanningLibrary = true
         scanProgressFolders = 0
         scanProgressTracks = 0
-        scanStatusText = "正在扫描家庭 NAS 英文启蒙目录…"
+        scanStatusText = "正在扫描家庭云盘音频目录…"
 
         if let client = await endpointResolver.makeActiveWebDAVClient() {
             do {
@@ -1792,21 +2357,37 @@ public final class AppViewModel {
                         self?.scanStatusText = "已扫描 \(folders) 个目录（\(currentPath)），发现 \(files) 个文件…"
                     }
                 }
-                let existing = (try? eventStore.allTracks(includeMissing: true)) ?? []
-                let reconciled = nasMatcher.reconcileScan(
+                let existing = ((try? eventStore.allTracks(includeMissing: true)) ?? [])
+                    .filter { $0.sourceKind == .webdav }
+                var reconciled = nasMatcher.reconcileScan(
                     existingTracks: existing,
                     scannedItems: fileItems,
                     folderBindings: folderBindings
                 )
-                try? eventStore.upsertTracks(reconciled.tracks)
-                isDemoMode = false
+                reconciled.tracks = reconciled.tracks.map { tr in
+                    var copy = tr
+                    copy.sourceKind = .webdav
+                    return copy
+                }
+                let hasActiveScannedTracks = reconciled.tracks.contains { !$0.isMissing }
+                if hasActiveScannedTracks {
+                    try? eventStore.deleteTracks(sourceKind: .demo)
+                }
+                if !reconciled.tracks.isEmpty {
+                    try? eventStore.upsertTracks(reconciled.tracks)
+                }
                 refreshFromStore()
+                isDemoMode = !hasRealAudioLibrary && demoTrackCount > 0
+                if hasRealAudioLibrary {
+                    settings.companionOnlyMode = false
+                    persistSettings()
+                }
                 isScanningLibrary = false
-                scanStatusText = "扫库完成，共识别 \(tracks.count) 首精选音频（新增 \(reconciled.newlyAddedCount) 首）"
+                scanStatusText = "家庭云盘更新完成，共识别 \(webdavTrackCount) 首音频（新增 \(reconciled.newlyAddedCount) 首）"
                 Haptics.success()
                 return
             } catch {
-                syncErrorLog.insert("扫库失败：\(error.localizedDescription)", at: 0)
+                syncErrorLog.insert("云盘扫库失败：\(error.localizedDescription)", at: 0)
                 isScanningLibrary = false
                 scanStatusText = "扫库遇到问题：\(error.localizedDescription)（已保留现有曲库）"
                 showToast("扫库失败，已保留本地索引")
@@ -1814,7 +2395,7 @@ public final class AppViewModel {
             }
         }
 
-        // Demo progressive scan when no real NAS endpoint is reachable
+        // Demo progressive scan when no real WebDAV endpoint is reachable
         let checkpoints: [(Int, Int, String)] = [
             (4, 18, "发现动画：Wow English S1-3"),
             (9, 46, "发现绘本：古力小超人 / 巴塔木"),
@@ -1829,7 +2410,7 @@ public final class AppViewModel {
         }
 
         isScanningLibrary = false
-        scanStatusText = "体验曲库已就绪，共 \(tracks.count) 首精选音频"
+        scanStatusText = "曲库已就绪，共 \(tracks.count) 首精选音频"
         Haptics.success()
     }
 
@@ -1851,23 +2432,56 @@ public final class AppViewModel {
         showOnboarding = true
     }
 
-    public func syncEventsNow() async {
-        guard settings.webdavSyncEnabled else { return }
-        isSyncing = true
-        do {
-            let res = try await eventSyncService.sync(using: endpointResolver)
-            lastSyncAt = res.syncedAt
-            refreshFromStore()
-            isSyncing = false
-            Haptics.success()
-        } catch {
-            isSyncing = false
-            if isDemoMode {
-                lastSyncAt = Date()
-                showToast("当前为本地体验模式，已保存在本地 SQLite")
-            } else {
-                syncErrorLog.insert(error.localizedDescription, at: 0)
-                showToast("同步暂不可用：\(error.localizedDescription)")
+    public func syncEventsNow(silent: Bool = false) async {
+        guard !isSyncing else { return }
+        refreshICloudAvailability()
+        switch settings.syncMode {
+        case .localOnly:
+            if !silent {
+                showToast("当前为仅本机保存，可在「多端同步」中开启 iCloud 或家庭云盘同步")
+            }
+            return
+        case .iCloud:
+            if silent && !iCloudAvailability.isAvailable {
+                return
+            }
+            isSyncing = true
+            do {
+                let res = try await iCloudSyncService.sync()
+                lastSyncAt = res.syncedAt
+                refreshFromStore()
+                isSyncing = false
+                if !silent {
+                    Haptics.success()
+                    showToast("iCloud 同步完成")
+                }
+            } catch {
+                isSyncing = false
+                syncErrorLog.insert("iCloud 同步失败：\(error.localizedDescription)", at: 0)
+                if !silent {
+                    showToast(error.localizedDescription)
+                }
+            }
+        case .webdav:
+            if silent && !hasNASConfigured {
+                return
+            }
+            isSyncing = true
+            do {
+                let res = try await eventSyncService.sync(using: endpointResolver)
+                lastSyncAt = res.syncedAt
+                refreshFromStore()
+                isSyncing = false
+                if !silent {
+                    Haptics.success()
+                    showToast("家庭云盘同步完成")
+                }
+            } catch {
+                isSyncing = false
+                syncErrorLog.insert("云盘同步失败：\(error.localizedDescription)", at: 0)
+                if !silent {
+                    showToast("同步暂不可用：\(error.localizedDescription)")
+                }
             }
         }
     }
@@ -1884,17 +2498,22 @@ public final class AppViewModel {
     }
 
     public func testXiaoMusicConnection() async -> Bool {
+        xiaoMusicTestMessage = nil
+        xiaoMusicTestSucceeded = nil
         guard let raw = settings.xiaoMusicBaseURL, let url = URL(string: raw) else {
-            showToast("请先填写 XiaoMusic 服务地址")
+            xiaoMusicTestSucceeded = false
+            xiaoMusicTestMessage = "请先填写 XiaoMusic 服务地址（如 http://192.168.1.10:8090）"
             return false
         }
         let client = XiaoMusicClient(baseURL: url, deviceId: settings.xiaoMusicDeviceId)
         do {
             let res = try await client.testConnection()
-            showToast(res.message)
+            xiaoMusicTestSucceeded = res.isReachable
+            xiaoMusicTestMessage = res.message
             return res.isReachable
         } catch {
-            showToast(error.localizedDescription)
+            xiaoMusicTestSucceeded = false
+            xiaoMusicTestMessage = error.localizedDescription
             return false
         }
     }
@@ -1902,23 +2521,37 @@ public final class AppViewModel {
     public func rebuildLocalIndexFromEvents() {
         try? eventStore.rebuildProjectionsFromEvents()
         refreshFromStore()
+        let eventCount = (try? eventStore.allEvents().count) ?? 0
         Haptics.success()
+        showToast("已重建本地统计索引（共 \(eventCount) 条记录）")
     }
 
     public func exportDiagnosticsText() -> String {
         let eventCount = (try? eventStore.allEvents().count) ?? 0
+        let recentErrors = syncErrorLog.isEmpty
+            ? "无"
+            : syncErrorLog.prefix(5).enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
         return """
-        XiaoXiangTing Diagnostics
+        XiaoXiangTing Diagnostics (\(appVersionDisplay))
         Device: \(settings.deviceId)
         Profile: \(settings.profileId)
         Active Stage: \(settings.activeStageId)
-        Network Mode: \(networkMode.displayName)
+        Audio Sources: \(activeSourcesSummary)
+        Sync Mode: \(settings.syncMode.displayName)
+        iCloud Ready: \(iCloudAvailability.isAvailable)
+        Baidu Pan: \(settings.baiduPanConnected ? (settings.baiduPanUserName ?? "Connected") : "Off")
+        WebDAV: \(hasNASConfigured ? networkMode.displayName : "Off")
+        Review Rules: \(settings.maxDailyReviewMinutes)m / \(settings.maxDailyReviewBooks) books / \(String(format: "%02d:00", settings.rolloverHour))
+        XiaoMusic: \(settings.xiaoMusicEnabled ? "Enabled" : "Off")
         Events Logged: \(eventCount)
-        Tracks Indexed: \(tracks.count)
+        Tracks: \(tracks.count) (Local: \(localTrackCount), Baidu: \(baiduPanTrackCount), Cloud: \(webdavTrackCount), Demo: \(demoTrackCount))
+        Local Imported Storage: \(formatBytes(localLibraryBytes))
+        Offline Cache: \(offlineCacheEntries.count) (\(formatBytes(cacheStorageBreakdown.totalBytes)))
         Review Schedules: \(reviewSchedules.count)
         Companion Logs: \(activeCompanionLogs.count)
-        Cached Tracks: \(offlineCacheEntries.count) (\(formatBytes(cacheStorageBreakdown.totalBytes)))
-        Demo Mode: \(isDemoMode)
+        Folder Bindings: \(folderBindings.count)
+        Recent Errors:
+        \(recentErrors)
         """
     }
 
@@ -1976,6 +2609,33 @@ public final class AppViewModel {
 
     // MARK: - Realistic Stage 1 ("常规 1") Built-In Experience Seed (Into Real EventStore!)
 
+    private func seedDemoTracksOnly() {
+        let demoTracks: [TrackRecord] = [
+            TrackRecord(id: "w1-01", relativePath: "/常规1/Wow English/01 黄色/01 Hello Maggie.mp3", fileFingerprint: "01 hello maggie.mp3:4820000", fileSizeBytes: 4_820_000, displayTitle: "01 Hello Maggie", stageId: "stage-1", seriesId: "r1-wow-s1-3", categoryKey: .animation, subLevel: "01 黄色", durationSec: 268, isFavorite: true, isRead: true, cachedLocalPath: "w1-01.mp3", sourceKind: .demo),
+            TrackRecord(id: "w1-02", relativePath: "/常规1/Wow English/01 黄色/02 Numbers & Colors.mp3", fileFingerprint: "02 numbers.mp3:4510000", fileSizeBytes: 4_510_000, displayTitle: "02 Numbers & Colors", stageId: "stage-1", seriesId: "r1-wow-s1-3", categoryKey: .animation, subLevel: "01 黄色", durationSec: 254, isFavorite: false, isRead: true, cachedLocalPath: "w1-02.mp3", sourceKind: .demo),
+            TrackRecord(id: "w1-03", relativePath: "/常规1/Wow English/01 黄色/03 At the Lake.mp3", fileFingerprint: "03 at the lake.mp3:5120000", fileSizeBytes: 5_120_000, displayTitle: "03 At the Lake", stageId: "stage-1", seriesId: "r1-wow-s1-3", categoryKey: .animation, subLevel: "01 黄色", durationSec: 282, isFavorite: true, isRead: true, cachedLocalPath: "w1-03.mp3", sourceKind: .demo),
+            TrackRecord(id: "w1-04", relativePath: "/常规1/Wow English/02 蓝色/04 My Family Picnic.mp3", fileFingerprint: "04 family picnic.mp3:4900000", fileSizeBytes: 4_900_000, displayTitle: "04 My Family Picnic", stageId: "stage-1", seriesId: "r1-wow-s1-3", categoryKey: .animation, subLevel: "02 蓝色", durationSec: 275, isFavorite: false, isRead: false, sourceKind: .demo),
+
+            TrackRecord(id: "g1-01", relativePath: "/常规1/古力小超人/01 Good Morning Guli.mp3", fileFingerprint: "01 good morning guli.mp3:3420000", fileSizeBytes: 3_420_000, displayTitle: "Good Morning Guli", stageId: "stage-1", seriesId: "r1-guli-1", categoryKey: .storybook, subLevel: "全部", durationSec: 196, isFavorite: true, isRead: true, cachedLocalPath: "g1-01.mp3", sourceKind: .demo),
+            TrackRecord(id: "g1-02", relativePath: "/常规1/古力小超人/02 Where Is My Hat.mp3", fileFingerprint: "02 where is my hat.mp3:3180000", fileSizeBytes: 3_180_000, displayTitle: "Where Is My Hat?", stageId: "stage-1", seriesId: "r1-guli-1", categoryKey: .storybook, subLevel: "全部", durationSec: 184, isFavorite: false, isRead: true, sourceKind: .demo),
+            TrackRecord(id: "g1-03", relativePath: "/常规1/古力小超人/03 Let's Share Apples.mp3", fileFingerprint: "03 share apples.mp3:3260000", fileSizeBytes: 3_260_000, displayTitle: "Let's Share Apples", stageId: "stage-1", seriesId: "r1-guli-1", categoryKey: .storybook, subLevel: "全部", durationSec: 205, isFavorite: false, isRead: false, sourceKind: .demo),
+
+            TrackRecord(id: "bd-01", relativePath: "/常规1/巴塔木口语书/01 I Like Bananas.mp3", fileFingerprint: "01 bananas.mp3:2980000", fileSizeBytes: 2_980_000, displayTitle: "I Like Bananas", stageId: "stage-1", seriesId: "r1-badanamu", categoryKey: .storybook, subLevel: "全部", durationSec: 162, isFavorite: false, isRead: true, cachedLocalPath: "bd-01.mp3", sourceKind: .demo),
+            TrackRecord(id: "bd-02", relativePath: "/常规1/巴塔木口语书/02 Wash Your Hands.mp3", fileFingerprint: "02 wash hands.mp3:3050000", fileSizeBytes: 3_050_000, displayTitle: "Wash Your Hands", stageId: "stage-1", seriesId: "r1-badanamu", categoryKey: .storybook, subLevel: "全部", durationSec: 170, isFavorite: true, isRead: true, sourceKind: .demo),
+
+            TrackRecord(id: "sh-01", relativePath: "/常规1/Super Hammy/A/A-01 Hammy Goes to School.mp3", fileFingerprint: "a01 hammy.mp3:2650000", fileSizeBytes: 2_650_000, displayTitle: "A-01 Hammy Goes to School", stageId: "stage-1", seriesId: "r1-super-hammy-ab", categoryKey: .graded, subLevel: "A", durationSec: 148, isFavorite: false, isRead: true, cachedLocalPath: "sh-01.mp3", sourceKind: .demo),
+            TrackRecord(id: "sh-02", relativePath: "/常规1/Super Hammy/A/A-02 Big Red Ball.mp3", fileFingerprint: "a02 red ball.mp3:2510000", fileSizeBytes: 2_510_000, displayTitle: "A-02 Big Red Ball", stageId: "stage-1", seriesId: "r1-super-hammy-ab", categoryKey: .graded, subLevel: "A", durationSec: 142, isFavorite: false, isRead: true, sourceKind: .demo),
+            TrackRecord(id: "sh-03", relativePath: "/常规1/Super Hammy/B/B-01 Rainy Day Fun.mp3", fileFingerprint: "b01 rainy day.mp3:2780000", fileSizeBytes: 2_780_000, displayTitle: "B-01 Rainy Day Fun", stageId: "stage-1", seriesId: "r1-super-hammy-ab", categoryKey: .graded, subLevel: "B", durationSec: 155, isFavorite: false, isRead: false, sourceKind: .demo),
+
+            TrackRecord(id: "rz-01", relativePath: "/常规1/RAZ/AA/AA-01 Farm Animals.mp3", fileFingerprint: "aa01 farm.mp3:2100000", fileSizeBytes: 2_100_000, displayTitle: "AA-01 Farm Animals", stageId: "stage-1", seriesId: "r1-raz-aa-a", categoryKey: .graded, subLevel: "AA", durationSec: 126, isFavorite: false, isRead: true, sourceKind: .demo),
+            TrackRecord(id: "rz-02", relativePath: "/常规1/RAZ/A/A-03 My Dog Buddy.mp3", fileFingerprint: "a03 dog buddy.mp3:2340000", fileSizeBytes: 2_340_000, displayTitle: "A-03 My Dog Buddy", stageId: "stage-1", seriesId: "r1-raz-aa-a", categoryKey: .graded, subLevel: "A", durationSec: 138, isFavorite: false, isRead: false, sourceKind: .demo),
+
+            TrackRecord(id: "mz-01", relativePath: "/常规1/Muzzy/01 Big Muzzy.mp3", fileFingerprint: "01 muzzy.mp3:6100000", fileSizeBytes: 6_100_000, displayTitle: "Muzzy Episode 01", stageId: "stage-1", seriesId: "r1-muzzy-1-6", categoryKey: .animation, subLevel: "全部", durationSec: 360, isFavorite: false, isRead: true, sourceKind: .demo)
+        ]
+
+        try? eventStore.upsertTracks(demoTracks)
+    }
+
     private func seedDemoExperienceIntoStore() {
         let today = todayLogicalDate
         let d1 = LogicalClock.addDays(-1, to: today)
@@ -1983,30 +2643,7 @@ public final class AppViewModel {
         let d3 = LogicalClock.addDays(-3, to: today)
         let d4 = LogicalClock.addDays(-4, to: today)
 
-        let demoTracks: [TrackRecord] = [
-            TrackRecord(id: "w1-01", relativePath: "/常规1/Wow English/01 黄色/01 Hello Maggie.mp3", fileFingerprint: "01 hello maggie.mp3:4820000", fileSizeBytes: 4_820_000, displayTitle: "01 Hello Maggie", stageId: "stage-1", seriesId: "r1-wow-s1-3", categoryKey: .animation, subLevel: "01 黄色", durationSec: 268, isFavorite: true, isRead: true, cachedLocalPath: "w1-01.mp3"),
-            TrackRecord(id: "w1-02", relativePath: "/常规1/Wow English/01 黄色/02 Numbers & Colors.mp3", fileFingerprint: "02 numbers.mp3:4510000", fileSizeBytes: 4_510_000, displayTitle: "02 Numbers & Colors", stageId: "stage-1", seriesId: "r1-wow-s1-3", categoryKey: .animation, subLevel: "01 黄色", durationSec: 254, isFavorite: false, isRead: true, cachedLocalPath: "w1-02.mp3"),
-            TrackRecord(id: "w1-03", relativePath: "/常规1/Wow English/01 黄色/03 At the Lake.mp3", fileFingerprint: "03 at the lake.mp3:5120000", fileSizeBytes: 5_120_000, displayTitle: "03 At the Lake", stageId: "stage-1", seriesId: "r1-wow-s1-3", categoryKey: .animation, subLevel: "01 黄色", durationSec: 282, isFavorite: true, isRead: true, cachedLocalPath: "w1-03.mp3"),
-            TrackRecord(id: "w1-04", relativePath: "/常规1/Wow English/02 蓝色/04 My Family Picnic.mp3", fileFingerprint: "04 family picnic.mp3:4900000", fileSizeBytes: 4_900_000, displayTitle: "04 My Family Picnic", stageId: "stage-1", seriesId: "r1-wow-s1-3", categoryKey: .animation, subLevel: "02 蓝色", durationSec: 275, isFavorite: false, isRead: false),
-
-            TrackRecord(id: "g1-01", relativePath: "/常规1/古力小超人/01 Good Morning Guli.mp3", fileFingerprint: "01 good morning guli.mp3:3420000", fileSizeBytes: 3_420_000, displayTitle: "Good Morning Guli", stageId: "stage-1", seriesId: "r1-guli-1", categoryKey: .storybook, subLevel: "全部", durationSec: 196, isFavorite: true, isRead: true, cachedLocalPath: "g1-01.mp3"),
-            TrackRecord(id: "g1-02", relativePath: "/常规1/古力小超人/02 Where Is My Hat.mp3", fileFingerprint: "02 where is my hat.mp3:3180000", fileSizeBytes: 3_180_000, displayTitle: "Where Is My Hat?", stageId: "stage-1", seriesId: "r1-guli-1", categoryKey: .storybook, subLevel: "全部", durationSec: 184, isFavorite: false, isRead: true),
-            TrackRecord(id: "g1-03", relativePath: "/常规1/古力小超人/03 Let's Share Apples.mp3", fileFingerprint: "03 share apples.mp3:3260000", fileSizeBytes: 3_260_000, displayTitle: "Let's Share Apples", stageId: "stage-1", seriesId: "r1-guli-1", categoryKey: .storybook, subLevel: "全部", durationSec: 205, isFavorite: false, isRead: false),
-
-            TrackRecord(id: "bd-01", relativePath: "/常规1/巴塔木口语书/01 I Like Bananas.mp3", fileFingerprint: "01 bananas.mp3:2980000", fileSizeBytes: 2_980_000, displayTitle: "I Like Bananas", stageId: "stage-1", seriesId: "r1-badanamu", categoryKey: .storybook, subLevel: "全部", durationSec: 162, isFavorite: false, isRead: true, cachedLocalPath: "bd-01.mp3"),
-            TrackRecord(id: "bd-02", relativePath: "/常规1/巴塔木口语书/02 Wash Your Hands.mp3", fileFingerprint: "02 wash hands.mp3:3050000", fileSizeBytes: 3_050_000, displayTitle: "Wash Your Hands", stageId: "stage-1", seriesId: "r1-badanamu", categoryKey: .storybook, subLevel: "全部", durationSec: 170, isFavorite: true, isRead: true),
-
-            TrackRecord(id: "sh-01", relativePath: "/常规1/Super Hammy/A/A-01 Hammy Goes to School.mp3", fileFingerprint: "a01 hammy.mp3:2650000", fileSizeBytes: 2_650_000, displayTitle: "A-01 Hammy Goes to School", stageId: "stage-1", seriesId: "r1-super-hammy-ab", categoryKey: .graded, subLevel: "A", durationSec: 148, isFavorite: false, isRead: true, cachedLocalPath: "sh-01.mp3"),
-            TrackRecord(id: "sh-02", relativePath: "/常规1/Super Hammy/A/A-02 Big Red Ball.mp3", fileFingerprint: "a02 red ball.mp3:2510000", fileSizeBytes: 2_510_000, displayTitle: "A-02 Big Red Ball", stageId: "stage-1", seriesId: "r1-super-hammy-ab", categoryKey: .graded, subLevel: "A", durationSec: 142, isFavorite: false, isRead: true),
-            TrackRecord(id: "sh-03", relativePath: "/常规1/Super Hammy/B/B-01 Rainy Day Fun.mp3", fileFingerprint: "b01 rainy day.mp3:2780000", fileSizeBytes: 2_780_000, displayTitle: "B-01 Rainy Day Fun", stageId: "stage-1", seriesId: "r1-super-hammy-ab", categoryKey: .graded, subLevel: "B", durationSec: 155, isFavorite: false, isRead: false),
-
-            TrackRecord(id: "rz-01", relativePath: "/常规1/RAZ/AA/AA-01 Farm Animals.mp3", fileFingerprint: "aa01 farm.mp3:2100000", fileSizeBytes: 2_100_000, displayTitle: "AA-01 Farm Animals", stageId: "stage-1", seriesId: "r1-raz-aa-a", categoryKey: .graded, subLevel: "AA", durationSec: 126, isFavorite: false, isRead: true),
-            TrackRecord(id: "rz-02", relativePath: "/常规1/RAZ/A/A-03 My Dog Buddy.mp3", fileFingerprint: "a03 dog buddy.mp3:2340000", fileSizeBytes: 2_340_000, displayTitle: "A-03 My Dog Buddy", stageId: "stage-1", seriesId: "r1-raz-aa-a", categoryKey: .graded, subLevel: "A", durationSec: 138, isFavorite: false, isRead: false),
-
-            TrackRecord(id: "mz-01", relativePath: "/常规1/Muzzy/01 Big Muzzy.mp3", fileFingerprint: "01 muzzy.mp3:6100000", fileSizeBytes: 6_100_000, displayTitle: "Muzzy Episode 01", stageId: "stage-1", seriesId: "r1-muzzy-1-6", categoryKey: .animation, subLevel: "全部", durationSec: 360, isFavorite: false, isRead: true)
-        ]
-
-        try? eventStore.upsertTracks(demoTracks)
+        seedDemoTracksOnly()
 
         // Seed favorites & read flags via real EventStore events so rebuildProjectionsFromEvents preserves everything!
         let baseTs = Self.nowMs() - 600_000

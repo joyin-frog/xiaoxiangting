@@ -6,6 +6,8 @@ import Security
 public enum KeychainAccount: Sendable, Equatable, Hashable {
     case webdavPassword
     case xiaoMusicPassword
+    case baiduPanAccessToken
+    case baiduPanRefreshToken
     case custom(String)
 
     public var rawKey: String {
@@ -14,6 +16,10 @@ public enum KeychainAccount: Sendable, Equatable, Hashable {
             return "webdav_password"
         case .xiaoMusicPassword:
             return "xiaomusic_password"
+        case .baiduPanAccessToken:
+            return "baidupan_access_token"
+        case .baiduPanRefreshToken:
+            return "baidupan_refresh_token"
         case .custom(let key):
             return key
         }
@@ -85,6 +91,30 @@ public extension CredentialStoring {
 
     func deleteXiaoMusicPassword() throws {
         try delete(for: .xiaoMusicPassword)
+    }
+
+    func saveBaiduPanAccessToken(_ token: String) throws {
+        try save(token, for: .baiduPanAccessToken)
+    }
+
+    func readBaiduPanAccessToken() throws -> String? {
+        try read(for: .baiduPanAccessToken)
+    }
+
+    func deleteBaiduPanAccessToken() throws {
+        try delete(for: .baiduPanAccessToken)
+    }
+
+    func saveBaiduPanRefreshToken(_ token: String) throws {
+        try save(token, for: .baiduPanRefreshToken)
+    }
+
+    func readBaiduPanRefreshToken() throws -> String? {
+        try read(for: .baiduPanRefreshToken)
+    }
+
+    func deleteBaiduPanRefreshToken() throws {
+        try delete(for: .baiduPanRefreshToken)
     }
 }
 

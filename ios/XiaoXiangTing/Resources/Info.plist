@@ -6,6 +6,35 @@
 	<string>zh_CN</string>
 	<key>CFBundleDisplayName</key>
 	<string>小象听</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>英文音频文件</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.audio</string>
+				<string>public.mp3</string>
+				<string>public.mpeg-4-audio</string>
+				<string>com.apple.m4a-audio</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.xiaoxiangting.oauth</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>xiaoxiangting</string>
+			</array>
+		</dict>
+	</array>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<false/>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -30,7 +59,7 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>小象听需要访问局域网，以便连接家庭 NAS（WebDAV）和小爱音箱播放音频。</string>
+	<string>小象听需要访问局域网，以便连接家庭云盘（WebDAV）和小爱音箱播放音频。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>小象听需要相册写入权限，以便将高清熏听成长海报保存到您的照片库。</string>
 	<key>UIApplicationSceneManifest</key>

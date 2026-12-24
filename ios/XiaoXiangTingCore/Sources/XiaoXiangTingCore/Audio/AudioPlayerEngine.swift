@@ -321,9 +321,15 @@ public final class AudioPlayerEngine {
 
     public let cacheManager: OfflineCacheManager?
     public let endpointResolver: EndpointResolver?
+    public var localLibraryManager: LocalLibraryManager?
     public var fallbackWebDAVClient: WebDAVClient?
     public var autoCacheWhilePlaying: Bool
     public var rolloverHour: Int
+
+    /// Optional stream resolver for cloud drives such as Baidu Pan (`(streamURL, httpHeaders)`).
+    public var externalStreamResolver: (@Sendable (TrackRecord) async throws -> (url: URL, headers: [String: String]))?
+    /// Optional downloader for edge-caching cloud drive tracks while streaming.
+    public var externalCacheDownloader: (@Sendable (TrackRecord, URL) async throws -> Int64)?
 
     // MARK: Public State
 
@@ -649,12 +655,60 @@ public final class AudioPlayerEngine {
         autoPlay: Bool,
         resetTracker: Bool
     ) async -> Bool {
+        // 0. Permanent local imported library file (never subject to LRU eviction, always offline-ready!)
+        if track.sourceKind == .local,
+           let relPath = track.localLibraryPath,
+           let localURL = localLibraryManager?.fileURL(forLocalLibraryPath: relPath),
+           FileManager.default.fileExists(atPath: localURL.path) {
+            snapshot.isPlayingFromLocalCache = true
+            let asset = AVURLAsset(url: localURL)
+            attachAndPreparePlayerItem(asset: asset, seekTo: startSec, autoPlay: autoPlay, resetTracker: resetTracker)
+            return true
+        }
+
         // 1. Offline-first: check persistent local cache
         if let localURL = try? cacheManager?.localFileURL(for: track.id, touchAccessTime: true) {
             snapshot.isPlayingFromLocalCache = true
             let asset = AVURLAsset(url: localURL)
             attachAndPreparePlayerItem(asset: asset, seekTo: startSec, autoPlay: autoPlay, resetTracker: resetTracker)
             return true
+        }
+
+        // 1.5. Cloud drive source (e.g. Baidu Pan)
+        if track.sourceKind == .baiduPan {
+            snapshot.isPlayingFromLocalCache = false
+            guard let resolver = externalStreamResolver else {
+                let err = AudioEngineError.missingEndpoint
+                snapshot.status = .failed(err.localizedDescription)
+                notifyStateChanged()
+                onError?(err)
+                return false
+            }
+            do {
+                let resolved = try await resolver(track)
+                var options: [String: Any] = [:]
+                if !resolved.headers.isEmpty {
+                    options["AVURLAssetHTTPHeaderFieldsKey"] = resolved.headers
+                }
+                let asset = AVURLAsset(url: resolved.url, options: options)
+                attachAndPreparePlayerItem(asset: asset, seekTo: startSec, autoPlay: autoPlay, resetTracker: resetTracker)
+
+                if autoCacheWhilePlaying, let cacheManager, let downloader = externalCacheDownloader {
+                    backgroundCacheTask?.cancel()
+                    backgroundCacheTask = Task.detached(priority: .utility) {
+                        _ = try? await cacheManager.cacheTrackFromExternalDownload(track, pinLevel: .auto) { destURL in
+                            try await downloader(track, destURL)
+                        }
+                    }
+                }
+                return true
+            } catch {
+                let err = AudioEngineError.playbackFailed(error.localizedDescription)
+                snapshot.status = .failed(err.localizedDescription)
+                notifyStateChanged()
+                onError?(err)
+                return false
+            }
         }
 
         // 2. Online streaming via resolved WebDAV endpoint

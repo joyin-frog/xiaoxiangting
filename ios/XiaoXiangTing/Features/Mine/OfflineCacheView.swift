@@ -39,6 +39,7 @@ public struct OfflineCacheView: View {
     public let vm: AppViewModel
 
     @Environment(\.dismiss) private var dismiss
+    @Namespace private var quotaNamespace
     @State private var highlightedSegment: StorageSegment? = nil
     @State private var buttonMorphState: CacheButtonMorphState = .idle
     @State private var showClearAllAlert: Bool = false
@@ -142,6 +143,8 @@ public struct OfflineCacheView: View {
                     .foregroundStyle(palette.textSecondary)
                     .frame(width: 36, height: 36)
                     .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(SpringPressButtonStyle())
             .accessibilityLabel("返回")
@@ -163,6 +166,8 @@ public struct OfflineCacheView: View {
                     .foregroundStyle(breakdown.totalBytes > 0 ? palette.destructive : palette.textMuted)
                     .frame(width: 36, height: 36)
                     .appLiquidGlass(in: Circle(), interactive: breakdown.totalBytes > 0, isNight: palette.isNight)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .disabled(breakdown.totalBytes == 0)
             .buttonStyle(SpringPressButtonStyle())
@@ -405,11 +410,11 @@ public struct OfflineCacheView: View {
 
     private var quotaSelectorSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("缓存容量上限（LRU 自动淘汰，优先保护今日队列与固定系列）")
+            Text("缓存容量上限（超限时自动清理，优先保留今日与固定系列）")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(palette.textSecondary)
 
-            HStack(spacing: 8) {
+            HStack(spacing: 4) {
                 ForEach(CacheQuotaOption.allCases) { option in
                     let active = vm.cacheQuota == option
                     Button {
@@ -419,19 +424,28 @@ public struct OfflineCacheView: View {
                         }
                     } label: {
                         Text(option.displayName)
-                            .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                            .font(.system(size: 13, weight: .bold, design: .rounded))
                             .monospacedDigit()
                             .foregroundStyle(active ? .white : palette.textPrimary)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 11)
-                            .background(
-                                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                                    .fill(active ? palette.accent : palette.cardNeutral)
-                            )
+                            .frame(minHeight: 38)
+                            .background {
+                                if active {
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .fill(palette.accent)
+                                        .matchedGeometryEffect(id: "cacheQuotaPill", in: quotaNamespace)
+                                }
+                            }
+                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(SpringPressButtonStyle())
+                    .buttonStyle(.plain)
                 }
             }
+            .padding(4)
+            .background(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(palette.cardNeutral)
+            )
         }
     }
 

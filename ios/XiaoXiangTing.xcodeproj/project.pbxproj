@@ -44,6 +44,7 @@
 		5F1CC2E9BEAD1EED4756EBC9 /* FocusPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FocusPlayerView.swift; path = XiaoXiangTing/Features/Focus/FocusPlayerView.swift; sourceTree = SOURCE_ROOT; };
 		84B820E6213813E2390BE6FE /* SkyBackdrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SkyBackdrop.swift; path = XiaoXiangTing/DesignSystem/SkyBackdrop.swift; sourceTree = SOURCE_ROOT; };
 		869F714F8FBE68161CB0825A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = XiaoXiangTing/Resources/Info.plist; sourceTree = SOURCE_ROOT; };
+		869F71508FBE68161CB0825B /* XiaoXiangTing.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = XiaoXiangTing.entitlements; path = XiaoXiangTing/Resources/XiaoXiangTing.entitlements; sourceTree = SOURCE_ROOT; };
 		968B9AE1D81D34149C4CC63B /* AppViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppViewModel.swift; path = XiaoXiangTing/App/AppViewModel.swift; sourceTree = SOURCE_ROOT; };
 		96BB2F70DFAFECE405D40AE7 /* XiaoXiangTing.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = XiaoXiangTing.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D7A87475E6EC430CCD31EA7B /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OnboardingView.swift; path = XiaoXiangTing/Features/Onboarding/OnboardingView.swift; sourceTree = SOURCE_ROOT; };
@@ -173,6 +174,7 @@
 				DFE404B3E64053986E0C2156 /* roadmap_seed.json */,
 				1EA70C6FE8851C1FE2E78004 /* design_tokens.json */,
 				869F714F8FBE68161CB0825A /* Info.plist */,
+				869F71508FBE68161CB0825B /* XiaoXiangTing.entitlements */,
 			);
 			name = Resources;
 			sourceTree = "<group>";
@@ -297,6 +299,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = XiaoXiangTing/Resources/XiaoXiangTing.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "";
@@ -430,6 +433,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = XiaoXiangTing/Resources/XiaoXiangTing.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "";

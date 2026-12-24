@@ -22,6 +22,7 @@ public struct CompanionTimerSheet: View {
     @State private var finishSearchQuery: String = ""
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var launcherTabNamespace
     @State private var ripplePhase: Bool = false
 
     public init(vm: AppViewModel) {
@@ -90,7 +91,7 @@ public struct CompanionTimerSheet: View {
             palette.canvas.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                // Top Header Bar
+                // Top Header Bar (44pt HIG touch targets + smooth matchedGeometryEffect segmented switch)
                 HStack {
                     Button {
                         Haptics.light()
@@ -101,6 +102,8 @@ public struct CompanionTimerSheet: View {
                             .foregroundStyle(palette.textSecondary)
                             .frame(width: 36, height: 36)
                             .background(Circle().fill(palette.cardNeutral))
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(SpringPressButtonStyle())
                     .accessibilityLabel("关闭")
@@ -112,29 +115,27 @@ public struct CompanionTimerSheet: View {
                             let active = launcherTab == tab
                             Button {
                                 Haptics.selection()
-                                withAnimation(AppSpring.soft) {
+                                withAnimation(AppSpring.settle) {
                                     launcherTab = tab
                                 }
                             } label: {
-                                HStack(spacing: 5) {
-                                    if tab == .timer {
-                                        ClayIconImage(AppAsset.timer, fallbackSymbol: "timer", fallbackColor: active ? palette.accent : palette.textSecondary)
-                                            .frame(width: 15, height: 15)
-                                    } else {
-                                        Image(systemName: "square.and.pencil")
-                                            .font(.system(size: 12, weight: .semibold))
-                                    }
+                                HStack(spacing: 6) {
+                                    Image(systemName: tab == .timer ? "timer" : "square.and.pencil")
+                                        .font(.system(size: 13.5, weight: .semibold))
                                     Text(tab.title)
-                                        .font(.system(size: 12.5, weight: .bold))
+                                        .font(.system(size: 14, weight: .bold))
                                 }
                                 .foregroundStyle(active ? (palette.isNight ? .white : palette.textPrimary) : palette.textSecondary)
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 7)
-                                .background(
-                                    Capsule()
-                                        .fill(active ? (palette.isNight ? palette.accent : Color.white) : Color.clear)
-                                        .shadow(color: active && !palette.isNight ? Color.black.opacity(0.06) : .clear, radius: 4, y: 1)
-                                )
+                                .frame(minWidth: 86, minHeight: 36)
+                                .background {
+                                    if active {
+                                        Capsule()
+                                            .fill(palette.isNight ? palette.accent : Color.white)
+                                            .shadow(color: palette.isNight ? .clear : Color.black.opacity(0.07), radius: 5, y: 1)
+                                            .matchedGeometryEffect(id: "launcherTabPill", in: launcherTabNamespace)
+                                    }
+                                }
+                                .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
                         }
@@ -144,11 +145,11 @@ public struct CompanionTimerSheet: View {
 
                     Spacer()
 
-                    Color.clear.frame(width: 36, height: 36)
+                    Color.clear.frame(width: 44, height: 44)
                 }
-                .padding(.horizontal, AppSpacing.pageHorizontal)
-                .padding(.top, 14)
-                .padding(.bottom, 10)
+                .padding(.horizontal, AppSpacing.pageHorizontal - 4)
+                .padding(.top, 10)
+                .padding(.bottom, 8)
 
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 18) {
@@ -257,9 +258,12 @@ public struct CompanionTimerSheet: View {
                     )
             )
 
-            HStack(spacing: 8) {
-                scopePill(title: "当前", active: !searchAllStages) { searchAllStages = false }
-                scopePill(title: "全部", active: searchAllStages) { searchAllStages = true }
+            if !trimmedQuery.isEmpty {
+                HStack(spacing: 10) {
+                    scopePill(title: "当前阶段", active: !searchAllStages) { searchAllStages = false }
+                    scopePill(title: "全部阶段", active: searchAllStages) { searchAllStages = true }
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
             // Out-of-library custom entry card when user enters text
@@ -1350,13 +1354,15 @@ public struct CompanionTimerSheet: View {
             withAnimation(AppSpring.soft) { action() }
         } label: {
             Text(title)
-                .font(.system(size: 11.5, weight: .semibold))
+                .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(active ? .white : palette.textSecondary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 5)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
                 .background(Capsule().fill(active ? palette.accent : palette.cardNeutral))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SpringPressButtonStyle())
     }
 
     private func timerGridSeriesCards(trimmedQuery: String) -> [CompanionRecommendationItem] {
