@@ -20,7 +20,6 @@ public struct TodayView: View {
 
     private var visibleQueue: [TodayQueueItem] {
         vm.todayQueue.filter { item in
-            if vm.hideDoneInQueue && item.isDone { return false }
             switch vm.todayQueueFilter {
             case .all: return true
             case .new: return item.isNew
@@ -649,40 +648,18 @@ public struct TodayView: View {
                 }
             }
 
-            // Unified Filter Row: 全部 / 新学 / 复习 / 隐藏已听
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    queueFilterPill(title: "全部 · \(allCount)", isSelected: vm.todayQueueFilter == .all) {
-                        vm.todayQueueFilter = .all
-                    }
-                    queueFilterPill(title: "新学 · \(newCount)", isSelected: vm.todayQueueFilter == .new) {
-                        vm.todayQueueFilter = .new
-                    }
-                    queueFilterPill(title: "复习 · \(revCount)", isSelected: vm.todayQueueFilter == .review) {
-                        vm.todayQueueFilter = .review
-                    }
-
-                    Button {
-                        Haptics.selection()
-                        withAnimation(reduceMotion ? AppSpring.xswap : AppSpring.soft) {
-                            vm.hideDoneInQueue.toggle()
-                        }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: vm.hideDoneInQueue ? "eye.slash" : "eye")
-                                .font(.system(size: 11.5, weight: .semibold))
-                            Text("隐藏已听")
-                                .font(.system(size: 12, weight: .semibold))
-                        }
-                        .foregroundStyle(vm.hideDoneInQueue ? palette.accent : palette.textSecondary)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(
-                            Capsule().fill(vm.hideDoneInQueue ? palette.accentSoft : palette.cardNeutral)
-                        )
-                    }
-                    .buttonStyle(SpringPressButtonStyle())
+            // Clean Filter Row: 全部 / 新学 / 复习
+            HStack(spacing: 8) {
+                queueFilterPill(title: "全部 · \(allCount)", isSelected: vm.todayQueueFilter == .all) {
+                    vm.todayQueueFilter = .all
                 }
+                queueFilterPill(title: "新学 · \(newCount)", isSelected: vm.todayQueueFilter == .new) {
+                    vm.todayQueueFilter = .new
+                }
+                queueFilterPill(title: "复习 · \(revCount)", isSelected: vm.todayQueueFilter == .review) {
+                    vm.todayQueueFilter = .review
+                }
+                Spacer(minLength: 0)
             }
 
             // Queue Track Rows
@@ -742,14 +719,16 @@ public struct TodayView: View {
             }
         } label: {
             Text(title)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: 12.5, weight: .semibold))
                 .monospacedDigit()
                 .foregroundStyle(isSelected ? .white : palette.textSecondary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
+                .padding(.horizontal, 13)
+                .padding(.vertical, 8)
                 .background(
                     Capsule().fill(isSelected ? palette.accent : palette.cardNeutral)
                 )
+                .frame(minHeight: 40)
+                .contentShape(Rectangle())
         }
         .buttonStyle(SpringPressButtonStyle())
     }

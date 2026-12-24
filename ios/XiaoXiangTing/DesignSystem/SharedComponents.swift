@@ -979,6 +979,7 @@ public struct DualFloatingDock: View {
                     } label: {
                         Image(systemName: isPlayingAudio ? "pause.fill" : "play.fill")
                             .font(.system(size: 12, weight: .bold))
+                            .contentTransition(.symbolEffect(.replace))
                             .foregroundStyle(palette.isNight ? Color(hex: "#0D1426") : .white)
                             .frame(width: 30, height: 30)
                             .background(Circle().fill(palette.isNight ? Color.white : palette.accent))
@@ -1070,6 +1071,7 @@ public struct DualFloatingDock: View {
                 } label: {
                     Image(systemName: isTimerRunning ? "pause.fill" : "play.fill")
                         .font(.system(size: 11.5, weight: .bold))
+                        .contentTransition(.symbolEffect(.replace))
                         .foregroundStyle(palette.textPrimary)
                         .frame(width: 30, height: 30)
                         .background(
@@ -1178,12 +1180,15 @@ public struct DualFloatingDock: View {
                     } label: {
                         Image(systemName: isTimerRunning ? "pause.fill" : "play.fill")
                             .font(.system(size: 10.5, weight: .bold))
+                            .contentTransition(.symbolEffect(.replace))
                             .foregroundStyle(palette.textPrimary)
                             .frame(width: 28, height: 28)
                             .background(
                                 Circle()
                                     .fill(palette.isNight ? Color.white.opacity(0.12) : Color.black.opacity(0.05))
                             )
+                            .frame(minWidth: 36, minHeight: 40)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(SpringPressButtonStyle())
 
@@ -1241,9 +1246,12 @@ public struct DualFloatingDock: View {
                         } label: {
                             Image(systemName: isPlayingAudio ? "pause.fill" : "play.fill")
                                 .font(.system(size: 11, weight: .bold))
+                                .contentTransition(.symbolEffect(.replace))
                                 .foregroundStyle(palette.isNight ? Color(hex: "#0D1426") : .white)
                                 .frame(width: 28, height: 28)
                                 .background(Circle().fill(palette.isNight ? Color.white : palette.accent))
+                                .frame(minWidth: 36, minHeight: 40)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(SpringPressButtonStyle())
                         .accessibilityLabel(isPlayingAudio ? "暂停" : "播放")

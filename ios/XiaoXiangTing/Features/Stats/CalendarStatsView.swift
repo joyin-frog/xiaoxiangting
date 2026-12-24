@@ -28,6 +28,7 @@ public struct CalendarStatsView: View {
     public let vm: AppViewModel
 
     @Environment(\.dismiss) private var dismiss
+    @Namespace private var statsTabNamespace
     @State private var selectedTab: StatsSubTab
     @State private var selectedRange: StatsTimeRange = .all
     @State private var donutMode: DonutMode = .series
@@ -118,30 +119,34 @@ public struct CalendarStatsView: View {
 
     private var topBar: some View {
         ZStack {
-            HStack(spacing: 3) {
+            HStack(spacing: 4) {
                 ForEach(StatsSubTab.allCases) { tab in
                     let active = selectedTab == tab
                     Button {
                         Haptics.selection()
-                        withAnimation(AppSpring.soft) {
+                        withAnimation(AppSpring.settle) {
                             selectedTab = tab
                         }
                     } label: {
                         Text(tab.title)
-                            .font(.system(size: 12.5, weight: .bold))
+                            .font(.system(size: 13.5, weight: .bold))
                             .foregroundStyle(active ? (palette.isNight ? .white : palette.textPrimary) : palette.textSecondary)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 7)
-                            .background(
-                                Capsule()
-                                    .fill(active ? (palette.isNight ? palette.accent : Color.white) : Color.clear)
-                                    .shadow(color: active && !palette.isNight ? Color.black.opacity(0.06) : .clear, radius: 4, y: 1)
-                            )
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 36)
+                            .background {
+                                if active {
+                                    Capsule()
+                                        .fill(palette.isNight ? palette.accent : Color.white)
+                                        .shadow(color: palette.isNight ? .clear : Color.black.opacity(0.07), radius: 5, y: 1)
+                                        .matchedGeometryEffect(id: "statsTabPill", in: statsTabNamespace)
+                                }
+                            }
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(3)
+            .padding(4)
             .appLiquidGlass(in: Capsule(), interactive: true, isNight: palette.isNight)
 
             HStack {
@@ -154,6 +159,8 @@ public struct CalendarStatsView: View {
                         .foregroundStyle(palette.textSecondary)
                         .frame(width: 36, height: 36)
                         .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(SpringPressButtonStyle())
                 .accessibilityLabel("关闭")
@@ -169,6 +176,8 @@ public struct CalendarStatsView: View {
                         .foregroundStyle(palette.accent)
                         .frame(width: 36, height: 36)
                         .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(SpringPressButtonStyle())
                 .accessibilityLabel("生成成长海报")
@@ -619,29 +628,35 @@ public struct CalendarStatsView: View {
                     Spacer()
                 }
 
-                // Dedicated Controls Row (Zero wrapping on "全部"!)
+                // Dedicated Controls Row (matchedGeometryEffect + comfortable touch targets)
                 HStack(spacing: 8) {
                     HStack(spacing: 2) {
                         ForEach(DonutMode.allCases) { m in
                             let active = donutMode == m
                             Button {
                                 Haptics.selection()
-                                withAnimation(AppSpring.soft) {
+                                withAnimation(AppSpring.settle) {
                                     donutMode = m
                                     selectedDonutCategory = nil
                                     selectedDonutSeriesId = nil
                                 }
                             } label: {
                                 Text(m.title)
-                                    .font(.system(size: 11, weight: .bold))
+                                    .font(.system(size: 12, weight: .bold))
                                     .lineLimit(1)
                                     .fixedSize()
                                     .foregroundStyle(active ? palette.textPrimary : palette.textSecondary)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 5)
-                                    .background(
-                                        Capsule().fill(active ? (palette.isNight ? Color.white.opacity(0.16) : Color.white) : Color.clear)
-                                    )
+                                    .padding(.horizontal, 11)
+                                    .frame(minHeight: 32)
+                                    .background {
+                                        if active {
+                                            Capsule()
+                                                .fill(palette.isNight ? Color.white.opacity(0.16) : Color.white)
+                                                .shadow(color: palette.isNight ? .clear : Color.black.opacity(0.06), radius: 3, y: 1)
+                                                .matchedGeometryEffect(id: "donutModePill", in: statsTabNamespace)
+                                        }
+                                    }
+                                    .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
                         }
@@ -656,20 +671,27 @@ public struct CalendarStatsView: View {
                             let active = selectedRange == r
                             Button {
                                 Haptics.selection()
-                                withAnimation(AppSpring.soft) {
+                                withAnimation(AppSpring.settle) {
                                     selectedRange = r
                                     selectedDonutCategory = nil
                                     selectedDonutSeriesId = nil
                                 }
                             } label: {
                                 Text(r.title)
-                                    .font(.system(size: 11, weight: .bold))
+                                    .font(.system(size: 12, weight: .bold))
                                     .lineLimit(1)
                                     .fixedSize()
                                     .foregroundStyle(active ? .white : palette.textSecondary)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 5)
-                                    .background(Capsule().fill(active ? palette.accent : Color.clear))
+                                    .padding(.horizontal, 11)
+                                    .frame(minHeight: 32)
+                                    .background {
+                                        if active {
+                                            Capsule()
+                                                .fill(palette.accent)
+                                                .matchedGeometryEffect(id: "statsRangePill", in: statsTabNamespace)
+                                        }
+                                    }
+                                    .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
                         }

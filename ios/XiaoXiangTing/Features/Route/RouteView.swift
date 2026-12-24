@@ -22,6 +22,7 @@ public struct RouteView: View {
     public let vm: AppViewModel
 
     @State private var searchQuery: String = ""
+    @Namespace private var scopeNamespace
     @State private var searchScope: RouteSearchScope = .current
     @State private var showStageSwitcher: Bool = false
     @State private var showHiddenSeriesSheet: Bool = false
@@ -49,7 +50,7 @@ public struct RouteView: View {
             }
         }
         guard !trimmedQuery.isEmpty else {
-            return vm.visibleSeries(forStage: activeStage.id).map { ($0, activeStage) }
+            return pool
         }
         return pool.filter { item in
             let haystack = "\(item.0.name) \(item.0.categoryLabel) \(item.1.name)".lowercased()
@@ -86,8 +87,8 @@ public struct RouteView: View {
 
                             VStack(alignment: .leading, spacing: AppSpacing.sectionGap) {
                                 headerSection
-                                searchSection
                                 stageQuickProgressStrip
+                                searchSection
                                 seriesFolderGridSection
 
                                 if !trimmedQuery.isEmpty && !matchedTracks.isEmpty {
@@ -144,30 +145,6 @@ public struct RouteView: View {
                 .font(AppTypography.pageTitle)
                 .foregroundStyle(palette.textPrimary)
 
-            Button {
-                Haptics.selection()
-                showStageSwitcher = true
-            } label: {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(stageStyle.dot)
-                        .frame(width: 7, height: 7)
-                    Text(activeStage.name)
-                        .font(.system(size: 12.5, weight: .semibold))
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 10, weight: .bold))
-                }
-                .foregroundStyle(stageStyle.pillText(isNight: palette.isNight))
-                .padding(.horizontal, 11)
-                .padding(.vertical, 6)
-                .background(
-                    Capsule()
-                        .fill(palette.isNight ? stageStyle.pillDark : Color.white.opacity(0.90))
-                        .shadow(color: palette.shadowColor, radius: 6, y: 2)
-                )
-            }
-            .buttonStyle(SpringPressButtonStyle())
-
             Spacer()
 
             Button {
@@ -183,9 +160,11 @@ public struct RouteView: View {
                             .fill(palette.isNight ? Color.white.opacity(0.10) : Color.white.opacity(0.90))
                             .shadow(color: palette.shadowColor, radius: 6, y: 2)
                     )
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(SpringPressButtonStyle())
-            .accessibilityLabel("阶段目标")
+            .accessibilityLabel("切换阶段与目标")
         }
     }
 
@@ -233,35 +212,47 @@ public struct RouteView: View {
             )
 
             HStack(spacing: 8) {
-                ForEach(RouteSearchScope.allCases) { scope in
-                    let active = searchScope == scope
-                    Button {
-                        Haptics.selection()
-                        withAnimation(AppSpring.soft) {
-                            searchScope = scope
+                HStack(spacing: 2) {
+                    ForEach(RouteSearchScope.allCases) { scope in
+                        let active = searchScope == scope
+                        Button {
+                            Haptics.selection()
+                            withAnimation(AppSpring.settle) {
+                                searchScope = scope
+                            }
+                        } label: {
+                            Text(scope.title)
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(active ? .white : palette.textSecondary)
+                                .padding(.horizontal, 16)
+                                .frame(minHeight: 34)
+                                .background {
+                                    if active {
+                                        Capsule()
+                                            .fill(palette.accent)
+                                            .matchedGeometryEffect(id: "routeScopePill", in: scopeNamespace)
+                                    }
+                                }
+                                .contentShape(Capsule())
                         }
-                    } label: {
-                        Text(scope.title)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(active ? .white : palette.textSecondary)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 6)
-                            .background(
-                                Capsule()
-                                    .fill(active ? palette.accent : palette.cardNeutral)
-                            )
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(SpringPressButtonStyle())
                 }
+                .padding(3)
+                .background(Capsule().fill(palette.cardNeutral))
 
                 Spacer()
 
-                if !activeStage.isBrowseOnly {
+                if searchScope == .all {
+                    Text("共 \(vm.orderedStages.count) 个阶段")
+                        .font(AppTypography.bodyMeta)
+                        .foregroundStyle(palette.textSecondary)
+                } else if !activeStage.isBrowseOnly {
                     Text(activeStage.vocabRange)
                         .font(AppTypography.bodyMeta)
                         .foregroundStyle(palette.textSecondary)
                 } else {
-                    Text("时长计入当前激活阶段")
+                    Text("时长计入当前阶段")
                         .font(AppTypography.labelMicro)
                         .foregroundStyle(palette.textSecondary)
                 }
@@ -273,15 +264,15 @@ public struct RouteView: View {
 
     @ViewBuilder
     private var stageQuickProgressStrip: some View {
-        if !activeStage.isBrowseOnly {
-            let progress = vm.stageProgress(for: activeStage.id)
-            let target = vm.targetHours(for: activeStage.id)
-            let pct = Int((progress.progressRatio * 100).rounded())
+        Button {
+            Haptics.light()
+            showStageSwitcher = true
+        } label: {
+            if !activeStage.isBrowseOnly {
+                let progress = vm.stageProgress(for: activeStage.id)
+                let target = vm.targetHours(for: activeStage.id)
+                let pct = Int((progress.progressRatio * 100).rounded())
 
-            Button {
-                Haptics.light()
-                showStageSwitcher = true
-            } label: {
                 VStack(spacing: 8) {
                     HStack {
                         HStack(spacing: 6) {
@@ -330,18 +321,50 @@ public struct RouteView: View {
                                 .strokeBorder(stageStyle.dot.opacity(palette.isNight ? 0.22 : 0.14), lineWidth: 1)
                         )
                 )
+            } else {
+                HStack(spacing: 8) {
+                    Circle()
+                        .fill(stageStyle.dot)
+                        .frame(width: 8, height: 8)
+                    Text(activeStage.name)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(stageStyle.pillText(isNight: palette.isNight))
+                    Spacer()
+                    Text("时长计入当前阶段")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(palette.textSecondary)
+                }
+                .padding(14)
+                .background(
+                    RoundedRectangle(cornerRadius: AppRadius.row, style: .continuous)
+                        .fill(stageStyle.pillBackground(isNight: palette.isNight))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: AppRadius.row, style: .continuous)
+                                .strokeBorder(stageStyle.dot.opacity(palette.isNight ? 0.22 : 0.14), lineWidth: 1)
+                        )
+                )
             }
-            .buttonStyle(SpringPressButtonStyle(pressedScale: 0.98))
         }
+        .buttonStyle(SpringPressButtonStyle(pressedScale: 0.98))
     }
 
     // MARK: - 2-Column Plan A Semantic Pastel Folders
 
     private var seriesFolderGridSection: some View {
         let items = displayedSeries
+        let sectionHeading: String = {
+            if !trimmedQuery.isEmpty {
+                return "匹配系列（\(items.count)）"
+            }
+            if searchScope == .all {
+                return "全部阶段素材（\(items.count)）"
+            }
+            return "\(activeStage.name) 素材（\(items.count)）"
+        }()
+
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(trimmedQuery.isEmpty ? "\(activeStage.name) 素材（\(items.count)）" : "匹配系列（\(items.count)）")
+                Text(sectionHeading)
                     .font(AppTypography.sectionTitle)
                     .foregroundStyle(palette.textPrimary)
                 Spacer()
@@ -361,17 +384,15 @@ public struct RouteView: View {
                 EmptyStateCard(
                     title: trimmedQuery.isEmpty ? "该阶段暂无可见系列" : "未找到匹配系列",
                     subtitle: trimmedQuery.isEmpty
-                        ? "可能已被隐藏或尚未扫入 NAS 音频，可在下方恢复隐藏系列"
+                        ? "可能已被隐藏或尚未添加音频，可前往设置导入或在下方恢复"
                         : "在「\(searchScope == .current ? activeStage.name : "全部阶段")」中未找到「\(searchQuery)」",
                     mood: vm.currentMood,
                     actionTitle: trimmedQuery.isEmpty
-                        ? (vm.hiddenSeriesList.isEmpty ? "配置家庭 NAS" : "恢复已隐藏系列")
+                        ? (vm.hiddenSeriesList.isEmpty ? nil : "恢复已隐藏系列")
                         : (searchScope == .current ? "改为在全部阶段搜索" : "清空搜索"),
                     onAction: {
                         if trimmedQuery.isEmpty {
-                            if vm.hiddenSeriesList.isEmpty {
-                                vm.reopenOnboarding()
-                            } else {
+                            if !vm.hiddenSeriesList.isEmpty {
                                 showHiddenSeriesSheet = true
                             }
                         } else if searchScope == .current {
@@ -501,7 +522,7 @@ public struct RouteView: View {
             Button {
                 vm.openCompanionLauncher(seriesId: series.id, initialTab: .timer)
             } label: {
-                Label("开启本套陪读计时", systemImage: "timer")
+                Label("开始陪读计时", systemImage: "timer")
             }
 
             if !series.externalOnly && !seriesTracks.isEmpty {
@@ -514,7 +535,7 @@ public struct RouteView: View {
                         }
                     }
                 } label: {
-                    Label(isCached ? "清理本套离线缓存" : "离线缓存本套", systemImage: isCached ? "trash" : "arrow.down.circle")
+                    Label(isCached ? "清理离线缓存" : "离线缓存", systemImage: isCached ? "trash" : "arrow.down.circle")
                 }
             }
 
@@ -523,7 +544,7 @@ public struct RouteView: View {
                     vm.setSeriesHidden(series.id, hidden: true)
                 }
             } label: {
-                Label("隐藏此系列（家里没有）", systemImage: "eye.slash")
+                Label("隐藏此系列", systemImage: "eye.slash")
             }
         }
     }
@@ -752,7 +773,7 @@ public struct SeriesDetailView: View {
     // MARK: - Top Bar (Native Icon-Only Circular Buttons)
 
     private var topNavigationBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 4) {
             Button {
                 Haptics.light()
                 dismiss()
@@ -762,6 +783,8 @@ public struct SeriesDetailView: View {
                     .foregroundStyle(palette.textSecondary)
                     .frame(width: 36, height: 36)
                     .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(SpringPressButtonStyle())
             .accessibilityLabel("返回路线")
@@ -774,7 +797,9 @@ public struct SeriesDetailView: View {
                     guard !isCachingThisSeries else { return }
                     Task {
                         if isCached {
-                            vm.clearSeriesCache(series.id)
+                            withAnimation(AppSpring.settle) {
+                                vm.clearSeriesCache(series.id)
+                            }
                         } else {
                             isCachingThisSeries = true
                             await vm.cacheSeries(series.id)
@@ -789,6 +814,7 @@ public struct SeriesDetailView: View {
                         } else {
                             Image(systemName: isCached ? "checkmark.circle.fill" : "arrow.down.circle")
                                 .font(.system(size: 16, weight: .semibold))
+                                .contentTransition(.symbolEffect(.replace))
                         }
                     }
                     .foregroundStyle(isCached ? palette.qualifiedText : palette.textSecondary)
@@ -799,6 +825,9 @@ public struct SeriesDetailView: View {
                         tint: isCached ? Color(hex: "#10B981", alpha: 0.20) : nil,
                         isNight: palette.isNight
                     )
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+                    .animation(AppSpring.settle, value: isCached)
                 }
                 .buttonStyle(SpringPressButtonStyle())
                 .accessibilityLabel(isCached ? "已离线缓存，点击清理" : "离线缓存本套")
@@ -818,6 +847,8 @@ public struct SeriesDetailView: View {
                         tint: Color(hex: "#F59E0B", alpha: 0.18),
                         isNight: palette.isNight
                     )
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(SpringPressButtonStyle())
             .accessibilityLabel("计时")
@@ -831,6 +862,8 @@ public struct SeriesDetailView: View {
                     .foregroundStyle(palette.textSecondary)
                     .frame(width: 36, height: 36)
                     .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(SpringPressButtonStyle())
             .accessibilityLabel("系列设置")
@@ -1241,13 +1274,15 @@ public struct StageSwitcherSheet: View {
                                         }
                                     } label: {
                                         Image(systemName: "pencil")
-                                            .font(.system(size: 11.5, weight: .semibold))
+                                            .font(.system(size: 12, weight: .semibold))
                                             .foregroundStyle(palette.accent)
-                                            .frame(width: 26, height: 26)
+                                            .frame(width: 30, height: 30)
                                             .background(
                                                 Circle()
                                                     .fill(palette.isNight ? Color.white.opacity(0.08) : Color.white.opacity(0.88))
                                             )
+                                            .frame(width: 44, height: 44)
+                                            .contentShape(Rectangle())
                                     }
                                     .buttonStyle(SpringPressButtonStyle())
                                     .accessibilityLabel("自定义目标")
@@ -1394,7 +1429,7 @@ private struct SeriesSettingsSheet: View {
                     } label: {
                         HStack {
                             Image(systemName: "eye.slash")
-                            Text("隐藏此系列（家里没有）")
+                            Text("隐藏此系列")
                                 .font(.system(size: 14, weight: .semibold))
                         }
                         .foregroundStyle(palette.destructive)
@@ -1470,12 +1505,59 @@ public struct FolderBindingSheet: View {
 
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 18) {
+                        if !vm.folderBindings.isEmpty {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("已绑定目录（\(vm.folderBindings.count)）")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(palette.textSecondary)
+
+                                VStack(spacing: 6) {
+                                    ForEach(vm.folderBindings) { binding in
+                                        Button {
+                                            Haptics.selection()
+                                            folderPath = binding.folderPath
+                                            selectedStageId = binding.stageId
+                                            selectedSeriesId = binding.seriesId
+                                            selectedCategory = binding.categoryKey
+                                        } label: {
+                                            HStack(spacing: 8) {
+                                                Image(systemName: "folder.fill")
+                                                    .font(.system(size: 13))
+                                                    .foregroundStyle(palette.accent)
+                                                VStack(alignment: .leading, spacing: 2) {
+                                                    Text(binding.folderPath)
+                                                        .font(.system(size: 13, weight: .semibold))
+                                                        .foregroundStyle(palette.textPrimary)
+                                                        .lineLimit(1)
+                                                    Text("\(vm.stage(id: binding.stageId)?.name ?? binding.stageId) · \(vm.seriesName(for: binding.seriesId))")
+                                                        .font(.system(size: 11.5, weight: .medium))
+                                                        .foregroundStyle(palette.textSecondary)
+                                                        .lineLimit(1)
+                                                }
+                                                Spacer()
+                                                Text("修改")
+                                                    .font(.system(size: 11.5, weight: .semibold))
+                                                    .foregroundStyle(palette.accent)
+                                            }
+                                            .padding(.horizontal, 12)
+                                            .padding(.vertical, 10)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                                    .fill(palette.cardNeutral)
+                                            )
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
+                        }
+
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("NAS 目录路径")
+                            Text("音频文件夹路径")
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(palette.textSecondary)
 
-                            TextField("例如：/常规1/Wow English/01 黄色", text: $folderPath)
+                            TextField("例如：/本地导入/小猪佩奇 或 /常规1/Wow English", text: $folderPath)
                                 .font(.system(size: 14, weight: .medium))
                                 .foregroundStyle(palette.textPrimary)
                                 .padding(13)
@@ -1587,7 +1669,7 @@ public struct FolderBindingSheet: View {
                     .padding(.bottom, 28)
                 }
             }
-            .navigationTitle("手动绑定目录")
+            .navigationTitle("手动调整归类")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
