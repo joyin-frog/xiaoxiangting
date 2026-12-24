@@ -87,15 +87,15 @@ public struct SharePosterView: View {
                         Image(systemName: "xmark")
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(appPalette.textSecondary)
-                            .frame(width: 36, height: 36)
+                            .frame(width: 40, height: 40)
                             .appLiquidGlass(in: Circle(), interactive: true, isNight: appPalette.isNight)
                     }
-                    .buttonStyle(SpringPressButtonStyle())
+                    .appGlassButtonStyle()
                     .accessibilityLabel("关闭")
                 }
                 .padding(.horizontal, AppSpacing.pageHorizontal)
-                .padding(.top, 16)
-                .padding(.bottom, 10)
+                .padding(.top, 14)
+                .padding(.bottom, 8)
 
                 // Live Preview Synced to Active Sky Mood
                 ScrollView(showsIndicators: false) {

@@ -481,19 +481,19 @@ public struct HoldToDiscardButton: View {
             }
 
             Image(systemName: iconName)
-                .font(.system(size: 13.5, weight: .semibold))
+                .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(
                     requiresHold && (isPressing || warnRingOpacity > 0.2)
                         ? Color(hex: "#EF4444")
                         : (isNight ? Color.white.opacity(0.88) : Color(hex: "#475569"))
                 )
         }
-        .frame(width: 36, height: 36)
-        .appLiquidGlass(in: Circle(), interactive: true, isNight: isNight)
+        .frame(width: 40, height: 40)
+        .appLiquidGlass(in: Circle(), isNight: isNight)
         .offset(x: wiggleOffset)
         .scaleEffect(isPressing ? 0.90 : 1.0)
         .animation(AppSpring.follow, value: isPressing)
-        .contentShape(Circle().inset(by: -4))
+        .contentShape(Circle())
         .gesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { _ in
@@ -1020,7 +1020,6 @@ public struct DualFloatingDock: View {
         }
         .appLiquidGlass(
             in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous),
-            interactive: true,
             isNight: palette.isNight,
             useSolid: useSolidDock,
             solidColor: palette.glassDockSolid
@@ -1104,7 +1103,6 @@ public struct DualFloatingDock: View {
         .padding(.vertical, 8)
         .appLiquidGlass(
             in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous),
-            interactive: true,
             isNight: palette.isNight,
             useSolid: useSolidDock,
             solidColor: palette.glassDockSolid
@@ -1137,7 +1135,7 @@ public struct DualFloatingDock: View {
                     )
                     .shadow(color: palette.shadowColor.opacity(0.9), radius: 10, y: 4)
             }
-            .buttonStyle(SpringPressButtonStyle())
+            .appGlassButtonStyle(useSolid: useSolidDock)
             .accessibilityLabel("展开底栏")
 
             // Center 48pt Ultra-Thin Pill (Timer OR Audio)
@@ -1208,7 +1206,6 @@ public struct DualFloatingDock: View {
                 .frame(height: AppSpacing.collapsedDockHeight)
                 .appLiquidGlass(
                     in: Capsule(),
-                    interactive: true,
                     isNight: palette.isNight,
                     useSolid: useSolidDock,
                     solidColor: palette.glassDockSolid
@@ -1282,7 +1279,6 @@ public struct DualFloatingDock: View {
                 }
                 .appLiquidGlass(
                     in: Capsule(),
-                    interactive: true,
                     isNight: palette.isNight,
                     useSolid: useSolidDock,
                     solidColor: palette.glassDockSolid
@@ -1320,7 +1316,7 @@ public struct DualFloatingDock: View {
                 .shadow(color: palette.shadowColor.opacity(0.9), radius: 10, y: 4)
                 .appGlassEffectID("stopwatchAnchor", in: dockNamespace)
             }
-            .buttonStyle(SpringPressButtonStyle())
+            .appGlassButtonStyle(useSolid: useSolidDock)
             .accessibilityLabel("计时")
         }
     }
@@ -1505,7 +1501,6 @@ public struct UndoSnackbarView: View {
         .padding(.vertical, 7.5)
         .appLiquidGlass(
             in: Capsule(),
-            interactive: undoTitle != nil,
             isNight: palette.isNight
         )
         .shadow(color: Color.black.opacity(palette.isNight ? 0.28 : 0.10), radius: 14, y: 6)
@@ -1553,6 +1548,18 @@ public struct AdaptiveGlassContainer<Content: View>: View {
 }
 
 public extension View {
+    /// Applies `.buttonStyle(.plain)` on iOS 26+ when Liquid Glass is active so native
+    /// `Glass.interactive()` swell/magnify physics run cleanly without conflicting with
+    /// `SpringPressButtonStyle`'s shrink animation; falls back to `SpringPressButtonStyle` on iOS 17–25 or solid mode.
+    @ViewBuilder
+    func appGlassButtonStyle(pressedScale: CGFloat = 0.95, useSolid: Bool = false) -> some View {
+        if #available(iOS 26.0, *), !useSolid {
+            self.buttonStyle(.plain)
+        } else {
+            self.buttonStyle(SpringPressButtonStyle(pressedScale: pressedScale))
+        }
+    }
+
     @ViewBuilder
     func appGlassEffectID(_ id: String, in namespace: Namespace.ID) -> some View {
         if #available(iOS 26.0, *) {

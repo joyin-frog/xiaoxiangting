@@ -60,36 +60,39 @@ public struct OfflineCacheView: View {
 
                 FixedSkyGradientBackdrop(mood: vm.currentMood, height: topInset + 220)
 
-                ScrollView(showsIndicators: false) {
-                    ZStack(alignment: .top) {
-                        ScrollingSkyDecorations(mood: vm.currentMood, height: topInset + 170)
-
-                        VStack(alignment: .leading, spacing: 20) {
-                            topBar
-                            storageMeterCard
-                            quotaSelectorSection
-                            autoCacheToggleRow
-                            cachedSeriesSection
-                        }
+                VStack(spacing: 0) {
+                    topBar
                         .padding(.horizontal, AppSpacing.pageHorizontal)
-                        .padding(.top, topInset + 10)
-                        .padding(.bottom, AppSpacing.bottomScrollClearance)
+                        .padding(.top, 8)
+                        .padding(.bottom, 8)
+
+                    ScrollView(showsIndicators: false) {
+                        ZStack(alignment: .top) {
+                            ScrollingSkyDecorations(mood: vm.currentMood, height: 140)
+
+                            VStack(alignment: .leading, spacing: 20) {
+                                storageMeterCard
+                                quotaSelectorSection
+                                autoCacheToggleRow
+                                cachedSeriesSection
+                            }
+                            .padding(.horizontal, AppSpacing.pageHorizontal)
+                            .padding(.top, 8)
+                            .padding(.bottom, AppSpacing.bottomScrollClearance)
+                        }
+                        .trackScrollOffset(coordinateSpaceName: "offlineCacheScroll") { offset in
+                            withAnimation(AppSpring.soft) {
+                                vm.handleScrollOffset(offset)
+                            }
+                        }
                     }
-                    .trackScrollOffset(coordinateSpaceName: "offlineCacheScroll") { offset in
+                    .coordinateSpace(name: "offlineCacheScroll")
+                    .trackAppScrollOffset { offset in
                         withAnimation(AppSpring.soft) {
                             vm.handleScrollOffset(offset)
                         }
                     }
                 }
-                .coordinateSpace(name: "offlineCacheScroll")
-                .trackAppScrollOffset { offset in
-                    withAnimation(AppSpring.soft) {
-                        vm.handleScrollOffset(offset)
-                    }
-                }
-                .ignoresSafeArea(edges: .top)
-
-                StatusBarFadeOverlay(mood: vm.currentMood, topInset: topInset)
             }
         }
         .navigationBarHidden(true)
@@ -141,12 +144,10 @@ public struct OfflineCacheView: View {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 14.5, weight: .semibold))
                     .foregroundStyle(palette.textSecondary)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 40, height: 40)
                     .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(SpringPressButtonStyle())
+            .appGlassButtonStyle()
             .accessibilityLabel("返回")
 
             Spacer()
@@ -162,15 +163,13 @@ public struct OfflineCacheView: View {
                 showClearAllAlert = true
             } label: {
                 Image(systemName: "trash")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 14.5, weight: .semibold))
                     .foregroundStyle(breakdown.totalBytes > 0 ? palette.destructive : palette.textMuted)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 40, height: 40)
                     .appLiquidGlass(in: Circle(), interactive: breakdown.totalBytes > 0, isNight: palette.isNight)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
             }
             .disabled(breakdown.totalBytes == 0)
-            .buttonStyle(SpringPressButtonStyle())
+            .appGlassButtonStyle()
             .accessibilityLabel("清空离线缓存")
         }
     }

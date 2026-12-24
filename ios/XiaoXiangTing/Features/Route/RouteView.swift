@@ -152,18 +152,12 @@ public struct RouteView: View {
                 showStageSwitcher = true
             } label: {
                 Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 14.5, weight: .semibold))
                     .foregroundStyle(palette.textSecondary)
-                    .frame(width: 36, height: 36)
-                    .background(
-                        Circle()
-                            .fill(palette.isNight ? Color.white.opacity(0.10) : Color.white.opacity(0.90))
-                            .shadow(color: palette.shadowColor, radius: 6, y: 2)
-                    )
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
+                    .frame(width: 40, height: 40)
+                    .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
             }
-            .buttonStyle(SpringPressButtonStyle())
+            .appGlassButtonStyle()
             .accessibilityLabel("切换阶段与目标")
         }
     }
@@ -688,57 +682,60 @@ public struct SeriesDetailView: View {
 
                 FixedSkyGradientBackdrop(mood: vm.currentMood, height: topInset + 220)
 
-                ScrollView(showsIndicators: false) {
-                    ZStack(alignment: .top) {
-                        ScrollingSkyDecorations(mood: vm.currentMood, height: topInset + 168)
+                VStack(spacing: 0) {
+                    topNavigationBar
+                        .padding(.horizontal, AppSpacing.pageHorizontal)
+                        .padding(.top, 8)
+                        .padding(.bottom, 8)
 
-                        VStack(alignment: .leading, spacing: AppSpacing.sectionGap) {
-                            topNavigationBar
-                            seriesHeroCard
+                    ScrollView(showsIndicators: false) {
+                        ZStack(alignment: .top) {
+                            ScrollingSkyDecorations(mood: vm.currentMood, height: 140)
 
-                            if !availableSubLevels.isEmpty {
-                                subLevelSelector
+                            VStack(alignment: .leading, spacing: AppSpacing.sectionGap) {
+                                seriesHeroCard
+
+                                if !availableSubLevels.isEmpty {
+                                    subLevelSelector
+                                }
+
+                                if series.externalOnly || series.categoryKey == .app {
+                                    externalAppGuideCard
+                                } else if filteredTracks.isEmpty {
+                                    EmptyStateCard(
+                                        title: "暂未扫入本套音频",
+                                        subtitle: "若家里 NAS 已有此系列但目录命名不同，可点击右上角「···」手动绑定目录",
+                                        mood: vm.currentMood,
+                                        actionTitle: "手动绑定 NAS 目录",
+                                        onAction: { showFolderBindingSheet = true }
+                                    )
+                                    .background(
+                                        RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+                                            .fill(palette.cardNeutral)
+                                    )
+                                } else if isGroupedByFolder {
+                                    groupedFolderTrackList
+                                } else {
+                                    flatTrackList
+                                }
                             }
-
-                            if series.externalOnly || series.categoryKey == .app {
-                                externalAppGuideCard
-                            } else if filteredTracks.isEmpty {
-                                EmptyStateCard(
-                                    title: "暂未扫入本套音频",
-                                    subtitle: "若家里 NAS 已有此系列但目录命名不同，可点击右上角「···」手动绑定目录",
-                                    mood: vm.currentMood,
-                                    actionTitle: "手动绑定 NAS 目录",
-                                    onAction: { showFolderBindingSheet = true }
-                                )
-                                .background(
-                                    RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                                        .fill(palette.cardNeutral)
-                                )
-                            } else if isGroupedByFolder {
-                                groupedFolderTrackList
-                            } else {
-                                flatTrackList
+                            .padding(.horizontal, AppSpacing.pageHorizontal)
+                            .padding(.top, 8)
+                            .padding(.bottom, AppSpacing.bottomScrollClearance)
+                        }
+                        .trackScrollOffset(coordinateSpaceName: "seriesDetailScroll") { offset in
+                            withAnimation(AppSpring.soft) {
+                                vm.handleScrollOffset(offset)
                             }
                         }
-                        .padding(.horizontal, AppSpacing.pageHorizontal)
-                        .padding(.top, topInset + 10)
-                        .padding(.bottom, AppSpacing.bottomScrollClearance)
                     }
-                    .trackScrollOffset(coordinateSpaceName: "seriesDetailScroll") { offset in
+                    .coordinateSpace(name: "seriesDetailScroll")
+                    .trackAppScrollOffset { offset in
                         withAnimation(AppSpring.soft) {
                             vm.handleScrollOffset(offset)
                         }
                     }
                 }
-                .coordinateSpace(name: "seriesDetailScroll")
-                .trackAppScrollOffset { offset in
-                    withAnimation(AppSpring.soft) {
-                        vm.handleScrollOffset(offset)
-                    }
-                }
-                .ignoresSafeArea(edges: .top)
-
-                StatusBarFadeOverlay(mood: vm.currentMood, topInset: topInset)
             }
         }
         .navigationBarHidden(true)
@@ -773,20 +770,18 @@ public struct SeriesDetailView: View {
     // MARK: - Top Bar (Native Icon-Only Circular Buttons)
 
     private var topNavigationBar: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 8) {
             Button {
                 Haptics.light()
                 dismiss()
             } label: {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 14.5, weight: .semibold))
                     .foregroundStyle(palette.textSecondary)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 40, height: 40)
                     .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(SpringPressButtonStyle())
+            .appGlassButtonStyle()
             .accessibilityLabel("返回路线")
 
             Spacer()
@@ -813,23 +808,21 @@ public struct SeriesDetailView: View {
                                 .controlSize(.small)
                         } else {
                             Image(systemName: isCached ? "checkmark.circle.fill" : "arrow.down.circle")
-                                .font(.system(size: 16, weight: .semibold))
+                                .font(.system(size: 16.5, weight: .semibold))
                                 .contentTransition(.symbolEffect(.replace))
                         }
                     }
                     .foregroundStyle(isCached ? palette.qualifiedText : palette.textSecondary)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 40, height: 40)
                     .appLiquidGlass(
                         in: Circle(),
                         interactive: true,
                         tint: isCached ? Color(hex: "#10B981", alpha: 0.20) : nil,
                         isNight: palette.isNight
                     )
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
                     .animation(AppSpring.settle, value: isCached)
                 }
-                .buttonStyle(SpringPressButtonStyle())
+                .appGlassButtonStyle()
                 .accessibilityLabel(isCached ? "已离线缓存，点击清理" : "离线缓存本套")
             }
 
@@ -838,19 +831,17 @@ public struct SeriesDetailView: View {
                 vm.openCompanionLauncher(seriesId: series.id, initialTab: .timer)
             } label: {
                 Image(systemName: "timer")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 15.5, weight: .semibold))
                     .foregroundStyle(palette.streakText)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 40, height: 40)
                     .appLiquidGlass(
                         in: Circle(),
                         interactive: true,
                         tint: Color(hex: "#F59E0B", alpha: 0.18),
                         isNight: palette.isNight
                     )
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(SpringPressButtonStyle())
+            .appGlassButtonStyle()
             .accessibilityLabel("计时")
 
             Button {
@@ -858,14 +849,12 @@ public struct SeriesDetailView: View {
                 showSeriesSettingsSheet = true
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.system(size: 14.5, weight: .bold))
                     .foregroundStyle(palette.textSecondary)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 40, height: 40)
                     .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(SpringPressButtonStyle())
+            .appGlassButtonStyle()
             .accessibilityLabel("系列设置")
         }
     }

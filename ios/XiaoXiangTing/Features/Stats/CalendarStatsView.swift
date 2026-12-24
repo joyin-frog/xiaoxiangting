@@ -64,24 +64,29 @@ public struct CalendarStatsView: View {
 
             FixedSkyGradientBackdrop(mood: vm.currentMood, height: 220)
 
-            ScrollView(showsIndicators: false) {
-                ZStack(alignment: .top) {
-                    ScrollingSkyDecorations(mood: vm.currentMood, height: 170)
-
-                    VStack(alignment: .leading, spacing: AppSpacing.sectionGap) {
-                        topBar
-
-                        if selectedTab == .calendar {
-                            monthCalendarContent
-                                .transition(.opacity)
-                        } else {
-                            timeDistributionContent
-                                .transition(.opacity)
-                        }
-                    }
+            VStack(spacing: 0) {
+                topBar
                     .padding(.horizontal, AppSpacing.pageHorizontal)
                     .padding(.top, 12)
-                    .padding(.bottom, 40)
+                    .padding(.bottom, 8)
+
+                ScrollView(showsIndicators: false) {
+                    ZStack(alignment: .top) {
+                        ScrollingSkyDecorations(mood: vm.currentMood, height: 140)
+
+                        VStack(alignment: .leading, spacing: AppSpacing.sectionGap) {
+                            if selectedTab == .calendar {
+                                monthCalendarContent
+                                    .transition(.opacity)
+                            } else {
+                                timeDistributionContent
+                                    .transition(.opacity)
+                            }
+                        }
+                        .padding(.horizontal, AppSpacing.pageHorizontal)
+                        .padding(.top, 8)
+                        .padding(.bottom, 40)
+                    }
                 }
             }
         }
@@ -147,7 +152,7 @@ public struct CalendarStatsView: View {
                 }
             }
             .padding(4)
-            .appLiquidGlass(in: Capsule(), interactive: true, isNight: palette.isNight)
+            .appLiquidGlass(in: Capsule(), isNight: palette.isNight)
 
             HStack {
                 Button {
@@ -155,14 +160,12 @@ public struct CalendarStatsView: View {
                     dismiss()
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 13.5, weight: .bold))
+                        .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(palette.textSecondary)
-                        .frame(width: 36, height: 36)
+                        .frame(width: 40, height: 40)
                         .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(SpringPressButtonStyle())
+                .appGlassButtonStyle()
                 .accessibilityLabel("关闭")
 
                 Spacer()
@@ -172,14 +175,12 @@ public struct CalendarStatsView: View {
                     showSharePoster = true
                 } label: {
                     Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 14.5, weight: .semibold))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(palette.accent)
-                        .frame(width: 36, height: 36)
+                        .frame(width: 40, height: 40)
                         .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(SpringPressButtonStyle())
+                .appGlassButtonStyle()
                 .accessibilityLabel("生成成长海报")
             }
         }

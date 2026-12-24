@@ -426,37 +426,40 @@ public struct SettingsView: View {
 
                 FixedSkyGradientBackdrop(mood: vm.currentMood, height: topInset + 220)
 
-                ScrollView(showsIndicators: false) {
-                    ZStack(alignment: .top) {
-                        ScrollingSkyDecorations(mood: vm.currentMood, height: topInset + 168)
-
-                        VStack(alignment: .leading, spacing: 20) {
-                            topBar
-                            audioLibraryCard
-                            libraryAndClassificationSection
-                            preferencesSection
-                            syncAndMaintenanceSection
-                            aboutSection
-                        }
+                VStack(spacing: 0) {
+                    topBar
                         .padding(.horizontal, AppSpacing.pageHorizontal)
-                        .padding(.top, topInset + 10)
-                        .padding(.bottom, AppSpacing.bottomScrollClearance)
+                        .padding(.top, 8)
+                        .padding(.bottom, 8)
+
+                    ScrollView(showsIndicators: false) {
+                        ZStack(alignment: .top) {
+                            ScrollingSkyDecorations(mood: vm.currentMood, height: 140)
+
+                            VStack(alignment: .leading, spacing: 20) {
+                                audioLibraryCard
+                                libraryAndClassificationSection
+                                preferencesSection
+                                syncAndMaintenanceSection
+                                aboutSection
+                            }
+                            .padding(.horizontal, AppSpacing.pageHorizontal)
+                            .padding(.top, 8)
+                            .padding(.bottom, AppSpacing.bottomScrollClearance)
+                        }
+                        .trackScrollOffset(coordinateSpaceName: "settingsScroll") { offset in
+                            withAnimation(AppSpring.soft) {
+                                vm.handleScrollOffset(offset)
+                            }
+                        }
                     }
-                    .trackScrollOffset(coordinateSpaceName: "settingsScroll") { offset in
+                    .coordinateSpace(name: "settingsScroll")
+                    .trackAppScrollOffset { offset in
                         withAnimation(AppSpring.soft) {
                             vm.handleScrollOffset(offset)
                         }
                     }
                 }
-                .coordinateSpace(name: "settingsScroll")
-                .trackAppScrollOffset { offset in
-                    withAnimation(AppSpring.soft) {
-                        vm.handleScrollOffset(offset)
-                    }
-                }
-                .ignoresSafeArea(edges: .top)
-
-                StatusBarFadeOverlay(mood: vm.currentMood, topInset: topInset)
             }
         }
         .navigationBarHidden(true)
@@ -531,12 +534,10 @@ public struct SettingsView: View {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 14.5, weight: .semibold))
                     .foregroundStyle(palette.textSecondary)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 40, height: 40)
                     .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(SpringPressButtonStyle())
+            .appGlassButtonStyle()
             .accessibilityLabel("返回")
 
             Spacer()
@@ -547,7 +548,7 @@ public struct SettingsView: View {
 
             Spacer()
 
-            Color.clear.frame(width: 44, height: 44)
+            Color.clear.frame(width: 40, height: 40)
         }
     }
 
@@ -2145,30 +2146,32 @@ private struct FavoritesSubView: View {
 
                 FixedSkyGradientBackdrop(mood: vm.currentMood, height: topInset + 220)
 
-                ScrollView(showsIndicators: false) {
-                    ZStack(alignment: .top) {
-                        ScrollingSkyDecorations(mood: vm.currentMood, height: topInset + 160)
+                VStack(spacing: 0) {
+                    HStack {
+                        Button {
+                            Haptics.light()
+                            dismiss()
+                        } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 14.5, weight: .semibold))
+                                .foregroundStyle(palette.textSecondary)
+                                .frame(width: 40, height: 40)
+                                .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
+                        }
+                        .appGlassButtonStyle()
+                        .accessibilityLabel("返回")
+                        Spacer()
+                    }
+                    .padding(.horizontal, AppSpacing.pageHorizontal)
+                    .padding(.top, 8)
+                    .padding(.bottom, 6)
 
-                        VStack(alignment: .leading, spacing: 16) {
-                            HStack {
-                                Button {
-                                    Haptics.light()
-                                    dismiss()
-                                } label: {
-                                    Image(systemName: "chevron.left")
-                                        .font(.system(size: 14.5, weight: .semibold))
-                                        .foregroundStyle(palette.textSecondary)
-                                        .frame(width: 36, height: 36)
-                                        .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
-                                        .frame(width: 44, height: 44)
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(SpringPressButtonStyle())
-                                .accessibilityLabel("返回")
-                                Spacer()
-                            }
+                    ScrollView(showsIndicators: false) {
+                        ZStack(alignment: .top) {
+                            ScrollingSkyDecorations(mood: vm.currentMood, height: 140)
 
-                        Text("宝贝最爱（\(vm.favoriteTracks.count)）")
+                            VStack(alignment: .leading, spacing: 16) {
+                                Text("宝贝最爱（\(vm.favoriteTracks.count)）")
                             .font(AppTypography.pageTitle)
                             .foregroundStyle(palette.textPrimary)
 
@@ -2232,25 +2235,23 @@ private struct FavoritesSubView: View {
                             )
                         }
                     }
-                        .padding(.horizontal, AppSpacing.pageHorizontal)
-                        .padding(.top, topInset + 10)
-                        .padding(.bottom, AppSpacing.bottomScrollClearance)
+                            .padding(.horizontal, AppSpacing.pageHorizontal)
+                            .padding(.top, 8)
+                            .padding(.bottom, AppSpacing.bottomScrollClearance)
+                        }
+                        .trackScrollOffset(coordinateSpaceName: "favoritesScroll") { offset in
+                            withAnimation(AppSpring.soft) {
+                                vm.handleScrollOffset(offset)
+                            }
+                        }
                     }
-                    .trackScrollOffset(coordinateSpaceName: "favoritesScroll") { offset in
+                    .coordinateSpace(name: "favoritesScroll")
+                    .trackAppScrollOffset { offset in
                         withAnimation(AppSpring.soft) {
                             vm.handleScrollOffset(offset)
                         }
                     }
                 }
-                .coordinateSpace(name: "favoritesScroll")
-                .trackAppScrollOffset { offset in
-                    withAnimation(AppSpring.soft) {
-                        vm.handleScrollOffset(offset)
-                    }
-                }
-                .ignoresSafeArea(edges: .top)
-
-                StatusBarFadeOverlay(mood: vm.currentMood, topInset: topInset)
             }
         }
         .navigationBarHidden(true)
