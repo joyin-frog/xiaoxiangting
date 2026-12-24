@@ -1,20 +1,37 @@
 # 小象听（XiaoXiangTing）
 
-围绕「常规素材 2.0」7 阶段启蒙路线、连接家庭 NAS（WebDAV）的纯客户端儿童英语熏听与陪读记录 App。本期优先以 **SwiftUI（iOS 17+，仅 iPhone）** 落地日常使用，底层通过 `shared/` 的事件契约、种子规则、设计 Token 与黄金测试集为未来 **Android（Jetpack Compose）** 保持 100% 互通。
+围绕「常规素材 2.0」7 阶段启蒙路线、直连家庭 NAS（WebDAV）并可选联动小爱音箱（XiaoMusic）的纯客户端儿童英语熏听与计时记录 App。本期主线为 **SwiftUI（iOS 17+，iPhone 竖屏；iOS 26+ 启用原生 Liquid Glass）**，零第三方 SwiftPM 依赖（原生 `SQLite3` WAL），并通过 `shared/` 为未来 **Android（Jetpack Compose）** 保持数据与资产互通。
 
-## 文档权威与阅读顺序（开工必读）
+## 文档权威与阅读顺序
 
-1. **`docs/xiaoxiangting_sky_prototype.html`**（最高视觉与交互参照 — 晨空剧场定稿版）：页面布局、双独立悬浮胶囊底栏（中间 3D 软陶闹钟）、三时段氛围、交互动线与视觉细节第一准绳。
-2. **`docs/DESIGN.md`**：纯 UI/UX 设计系统规范（晨/午/夜三时段色彩、无痕渐变天光、轻字重体系、双悬浮胶囊底栏、补充页面与异常态；机器可读版见 `shared/design_tokens.json`）。
-3. **`docs/spec/SPEC.md`**：V1.0 一步到位功能总纲、Event Sourcing 数据模型（12 种事件 + `profile_id` 预留）、离线缓存、内外网 WebDAV 切换、核心算法与完整模块实施架构（后续版本迭代新增 `SPEC-v1.x.md` 于 `docs/spec/`）。
-4. **`docs/TEST_CASES.md`** + **`shared/fixtures/`**：核心业务场景 Given/When/Then 验收清单与黄金测试集（iOS XCTest 与未来 Android JUnit 共用）。
-5. **`shared/roadmap_seed.json`** + **`shared/event_schema.json`**：7 阶段种子书目、目录级匹配正则与跨端 JSONL 事件日志 Schema。
+1. **`docs/DESIGN.md`** + **`docs/MOTION.md`**：V1.0 定稿 UI/UX 设计系统（以当前 SwiftUI 实现与 `shared/design_tokens.json` 为准，含三时段天光、iOS 26 Liquid Glass、双独立悬浮底栏、顶部胶囊提示与物理动效规范）。
+2. **`docs/spec/SPEC.md`**：V1.0 功能总纲、Event Sourcing 数据模型（12 种事件 + `profile_id` 预留）、离线 LRU 缓存、内外网 WebDAV 自动切换、小爱音箱（XiaoMusic）轻联动及核心算法。
+3. **`docs/TEST_CASES.md`** + **`shared/fixtures/`**：核心业务场景 Given/When/Then 验收清单与跨端黄金测试集。
+4. **`shared/roadmap_seed.json`** + **`shared/event_schema.json`**：7 阶段种子书目、目录级匹配正则与跨端 JSONL 事件日志 Schema。
 
-> 历史原型归档参考：`docs/tingxia_bento_prototype.html`（早期 Bento 探索版）、`docs/xiaoxiangting_threads_concept.html`（极简概念探索）、`docs/xiaoxiangting_sky_edition.html`（早期天空探索版），均仅供回溯，开发一律以 `docs/xiaoxiangting_sky_prototype.html` 为准。
+> **历史原型归档**（仅供参考回溯，开发一律以当前 SwiftUI 实现与 `DESIGN.md` 为准）：`docs/xiaoxiangting_sky_prototype.html`、`docs/tingxia_bento_prototype.html`、`docs/xiaoxiangting_threads_concept.html`、`docs/xiaoxiangting_sky_edition.html`。
+
+## V1.0 当前特性
+
+- **无痕三时段天光剧场**：晴空 / 暖阳 / 星空自动流转与手动锁定，固定恒定渐淡背景 + 滚动云朵光晕 + 顶部状态栏渐隐；**iOS 26 原生 Liquid Glass** 控制层（iOS 17–25 自动回退通透毛玻璃）。
+- **Apple Music 式双独立悬浮底栏**：`今日 · 熏听 · [52pt 3D 闹钟] · 路线 · 我的`，支持横向滑动玻璃透镜切 Tab、暂停常驻、音频与计时严格互斥、下滑自动收拢为 `48pt` 三件套。
+- **艾宾浩斯熏听与防误触计时**：`D+1 / D+2 / D+4 / D+7 / D+15` 复习队列、80% 有效完播判定、单时钟 60 秒沉浸表盘、超 60s 短按抖动红环防误触 + 长按 `0.8s` 放弃。
+- **统计与三态主题海报**：月度热力日历、默认「按系列」防重叠环绕标签饼图（可切按分类）、跟随当前氛围的 3x 高清分享长图（`保存相册` 原地变形 `✓ 已保存`）。
+- **WebDAV + 离线缓存 + 小爱音箱**：LAN `1.5s` / WAN `5s` 自动切换、3 级 pin 保护 LRU 离线缓存、XiaoMusic 地址配置与曲目推送。
 
 ## 目录结构
 
-- `docs/`：文档、定稿交互原型、验收清单与 V1.0 基准截图（`docs/screenshots/ios/`）。
-- `shared/`：双端共享资产（图标、设计 Token、种子规则、事件 Schema、黄金测试集）。
-- `ios/`：SwiftUI 源码与单元测试（本期主战场）。
+- `ios/XiaoXiangTing/`：SwiftUI App 源码、Xcode 工程（`XiaoXiangTing.xcodeproj`）与资源目录。
+- `ios/XiaoXiangTingCore/`：零依赖核心 Swift Package（领域规则、EventStore、WebDAV、缓存、XiaoMusic 与单元测试）。
+- `shared/`：跨端共享资产（图标、设计 Token、种子规则、事件 Schema、黄金测试集）。
+- `docs/`：设计/动效/规格/测试用例文档与历史原型。
 - `android/`：未来 Android 工程占位（直接消费 `../shared`）。
+
+## 运行与验证
+
+- **打开 App**：使用 Xcode 打开 `ios/XiaoXiangTing.xcodeproj`，选择 iPhone 模拟器或真机按 `Cmd + R`。
+- **核心单元测试**：
+  ```bash
+  cd ios/XiaoXiangTingCore && swift test
+  ```
+- **注**：若更新启动屏图标后模拟器仍显示旧图，长按删除模拟器内 App 再重新 `Cmd + R` 安装即可刷新系统 LaunchScreen 缓存。

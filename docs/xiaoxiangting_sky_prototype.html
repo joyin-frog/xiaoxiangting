@@ -1262,7 +1262,31 @@
       updateScrubberVisual(state.currentSec, f.book.durationSec);
     };
 
+    function guardAudioAgainstCompanionTimer() {
+      if (state.companionTimer && state.companionTimer.active) {
+        const isNight = state.ambientMood === 'night';
+        const textMain = isNight ? 'text-white' : 'text-[#111216]';
+        const textSub = isNight ? 'text-white/60' : 'text-[#64748B]';
+        openModal(`
+          <div class="px-6 pt-4 pb-7 space-y-4">
+            <div class="w-10 h-1 rounded-full ${isNight ? 'bg-white/20' : 'bg-black/15'} mx-auto"></div>
+            <div class="space-y-1.5 text-center">
+              <div class="text-[17px] font-bold ${textMain}">正在陪读计时（${formatMMSS(state.companionTimer.elapsedSec)}）</div>
+              <p class="text-[13px] ${textSub}">熏听与陪读计时不同时进行，避免重复统计时长</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+              <button onclick="closeModal()" class="py-3 rounded-2xl ${isNight ? 'bg-white/10 text-white' : 'bg-[#F2F5FA] text-[#111216]'} text-[14px] font-semibold btn-spring">继续陪读</button>
+              <button onclick="closeModal(); openTimerFinishSheet();" class="py-3 rounded-2xl bg-[#F59E0B] text-white text-[14px] font-semibold shadow-xs btn-spring">去结算陪读</button>
+            </div>
+          </div>
+        `);
+        return true;
+      }
+      return false;
+    }
+
     window.togglePlay = function () {
+      if (!state.isPlaying && guardAudioAgainstCompanionTimer()) return;
       state.isPlaying = !state.isPlaying;
       if (state.isPlaying) {
         startTickLoop();
@@ -1272,6 +1296,7 @@
     };
 
     window.skipTrack = function (dir) {
+      if (guardAudioAgainstCompanionTimer()) return;
       const idx = state.todayQueue.findIndex((q) => q.bookId === state.currentTrackId);
       const nextIdx = idx === -1 ? 0 : (idx + dir + state.todayQueue.length) % state.todayQueue.length;
       state.currentTrackId = state.todayQueue[nextIdx].bookId;
@@ -1452,6 +1477,7 @@
     };
 
     window.playBook = function (bookId, jumpHome = false) {
+      if (guardAudioAgainstCompanionTimer()) return;
       state.currentTrackId = bookId;
       state.currentSec = 0;
       state.isPlaying = true;
@@ -1793,6 +1819,10 @@
       state.timerSearchQuery = '';
       state.recordSheetMode = 'timer';
       state.timerScreenStep = 'running';
+      if (state.isPlaying) {
+        state.isPlaying = false;
+        showToast('已自动暂停熏听');
+      }
       state.timerOverlayOpen = true;
       renderFullscreenTimer(false);
       renderChrome();
@@ -2841,7 +2871,10 @@
       state.timerSearchQuery = '';
       state.timerOverlayOpen = true;
       state.timerScreenStep = 'running';
-      if (state.isPlaying) state.isPlaying = false;
+      if (state.isPlaying) {
+        state.isPlaying = false;
+        showToast('已自动暂停熏听');
+      }
       renderChrome();
       renderFullscreenTimer(false);
     };
