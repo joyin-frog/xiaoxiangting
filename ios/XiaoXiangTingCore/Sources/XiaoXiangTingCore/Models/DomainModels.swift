@@ -205,6 +205,48 @@ public enum NetworkEndpointMode: String, Codable, Sendable, CaseIterable, Hashab
     }
 }
 
+public enum AudioSourceKind: String, Codable, Sendable, CaseIterable, Identifiable, Hashable {
+    case local
+    case baiduPan
+    case webdav
+    case demo
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .local: return "手机本地"
+        case .baiduPan: return "百度网盘"
+        case .webdav: return "家庭云盘"
+        case .demo: return "示例体验"
+        }
+    }
+}
+
+public enum SyncMode: String, Codable, Sendable, CaseIterable, Identifiable, Hashable {
+    case localOnly
+    case iCloud
+    case webdav
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .localOnly: return "仅本机"
+        case .iCloud: return "iCloud"
+        case .webdav: return "家庭云盘"
+        }
+    }
+
+    public var shortDescription: String {
+        switch self {
+        case .localOnly: return "保存在这台设备，无需配置"
+        case .iCloud: return "同 Apple ID 设备自动同步"
+        case .webdav: return "通过家庭云盘跨设备同步"
+        }
+    }
+}
+
 // MARK: - Roadmap Seed Models (Matches shared/roadmap_seed.json 100%)
 
 public struct RoadmapSeed: Codable, Sendable, Equatable, Hashable {
@@ -473,6 +515,9 @@ public struct TrackRecord: Codable, Sendable, Equatable, Hashable, Identifiable 
     public var isRead: Bool
     public var isMissing: Bool
     public var cachedLocalPath: String?
+    public var sourceKind: AudioSourceKind
+    public var localLibraryPath: String?
+    public var remoteFileId: String?
     public var updatedAt: Int64
 
     public init(
@@ -490,6 +535,9 @@ public struct TrackRecord: Codable, Sendable, Equatable, Hashable, Identifiable 
         isRead: Bool = false,
         isMissing: Bool = false,
         cachedLocalPath: String? = nil,
+        sourceKind: AudioSourceKind = .webdav,
+        localLibraryPath: String? = nil,
+        remoteFileId: String? = nil,
         updatedAt: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
     ) {
         self.id = id
@@ -506,6 +554,9 @@ public struct TrackRecord: Codable, Sendable, Equatable, Hashable, Identifiable 
         self.isRead = isRead
         self.isMissing = isMissing
         self.cachedLocalPath = cachedLocalPath
+        self.sourceKind = sourceKind
+        self.localLibraryPath = localLibraryPath
+        self.remoteFileId = remoteFileId
         self.updatedAt = updatedAt
     }
 
@@ -519,6 +570,7 @@ public struct TrackRecord: Codable, Sendable, Equatable, Hashable, Identifiable 
     }
 
     public var isCachedLocally: Bool {
+        if let path = localLibraryPath, !path.isEmpty { return true }
         guard let path = cachedLocalPath, !path.isEmpty else { return false }
         return true
     }
@@ -799,6 +851,13 @@ public struct AppSettings: Codable, Sendable, Equatable, Hashable {
     public var webdavRootPath: String
     public var webdavUsername: String?
     public var webdavSyncEnabled: Bool
+    public var syncMode: SyncMode
+    public var companionOnlyMode: Bool
+    public var baiduPanAppKey: String?
+    public var baiduPanRootPath: String
+    public var baiduPanUserName: String?
+    public var baiduPanIsVIP: Bool
+    public var baiduPanConnected: Bool
     public var cacheQuotaBytes: Int64
     public var autoCacheWhilePlaying: Bool
     public var xiaoMusicEnabled: Bool
@@ -821,7 +880,14 @@ public struct AppSettings: Codable, Sendable, Equatable, Hashable {
         webdavWanBaseURL: String? = nil,
         webdavRootPath: String = "/",
         webdavUsername: String? = nil,
-        webdavSyncEnabled: Bool = true,
+        webdavSyncEnabled: Bool = false,
+        syncMode: SyncMode = .localOnly,
+        companionOnlyMode: Bool = false,
+        baiduPanAppKey: String? = nil,
+        baiduPanRootPath: String = "/英语启蒙",
+        baiduPanUserName: String? = nil,
+        baiduPanIsVIP: Bool = false,
+        baiduPanConnected: Bool = false,
         cacheQuotaBytes: Int64 = CacheQuotaOption.gb1.rawValue,
         autoCacheWhilePlaying: Bool = true,
         xiaoMusicEnabled: Bool = false,
@@ -844,6 +910,13 @@ public struct AppSettings: Codable, Sendable, Equatable, Hashable {
         self.webdavRootPath = webdavRootPath
         self.webdavUsername = webdavUsername
         self.webdavSyncEnabled = webdavSyncEnabled
+        self.syncMode = syncMode
+        self.companionOnlyMode = companionOnlyMode
+        self.baiduPanAppKey = baiduPanAppKey
+        self.baiduPanRootPath = baiduPanRootPath
+        self.baiduPanUserName = baiduPanUserName
+        self.baiduPanIsVIP = baiduPanIsVIP
+        self.baiduPanConnected = baiduPanConnected
         self.cacheQuotaBytes = cacheQuotaBytes
         self.autoCacheWhilePlaying = autoCacheWhilePlaying
         self.xiaoMusicEnabled = xiaoMusicEnabled
@@ -858,5 +931,43 @@ public struct AppSettings: Codable, Sendable, Equatable, Hashable {
         self.maxDailyReviewMinutes = maxDailyReviewMinutes
         self.rolloverHour = rolloverHour
         self.freeListenLastTrackId = freeListenLastTrackId
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.activeStageId = try c.decodeIfPresent(String.self, forKey: .activeStageId) ?? "stage-1"
+        self.appearancePreference = try c.decodeIfPresent(AppearancePreference.self, forKey: .appearancePreference) ?? .auto
+        self.webdavLanBaseURL = try c.decodeIfPresent(String.self, forKey: .webdavLanBaseURL)
+        self.webdavWanBaseURL = try c.decodeIfPresent(String.self, forKey: .webdavWanBaseURL)
+        self.webdavRootPath = try c.decodeIfPresent(String.self, forKey: .webdavRootPath) ?? "/"
+        self.webdavUsername = try c.decodeIfPresent(String.self, forKey: .webdavUsername)
+        let legacyWebdavSync = try c.decodeIfPresent(Bool.self, forKey: .webdavSyncEnabled) ?? false
+        self.webdavSyncEnabled = legacyWebdavSync
+        if let explicitSync = try c.decodeIfPresent(SyncMode.self, forKey: .syncMode) {
+            self.syncMode = explicitSync
+        } else {
+            let hasWebdav = (self.webdavLanBaseURL?.isEmpty == false) || (self.webdavWanBaseURL?.isEmpty == false)
+            self.syncMode = (legacyWebdavSync && hasWebdav) ? .webdav : .localOnly
+        }
+        self.companionOnlyMode = try c.decodeIfPresent(Bool.self, forKey: .companionOnlyMode) ?? false
+        self.baiduPanAppKey = try c.decodeIfPresent(String.self, forKey: .baiduPanAppKey)
+        self.baiduPanRootPath = try c.decodeIfPresent(String.self, forKey: .baiduPanRootPath) ?? "/英语启蒙"
+        self.baiduPanUserName = try c.decodeIfPresent(String.self, forKey: .baiduPanUserName)
+        self.baiduPanIsVIP = try c.decodeIfPresent(Bool.self, forKey: .baiduPanIsVIP) ?? false
+        self.baiduPanConnected = try c.decodeIfPresent(Bool.self, forKey: .baiduPanConnected) ?? false
+        self.cacheQuotaBytes = try c.decodeIfPresent(Int64.self, forKey: .cacheQuotaBytes) ?? CacheQuotaOption.gb1.rawValue
+        self.autoCacheWhilePlaying = try c.decodeIfPresent(Bool.self, forKey: .autoCacheWhilePlaying) ?? true
+        self.xiaoMusicEnabled = try c.decodeIfPresent(Bool.self, forKey: .xiaoMusicEnabled) ?? false
+        self.xiaoMusicBaseURL = try c.decodeIfPresent(String.self, forKey: .xiaoMusicBaseURL)
+        self.xiaoMusicDeviceId = try c.decodeIfPresent(String.self, forKey: .xiaoMusicDeviceId)
+        self.xiaoMusicAutoSyncQueue = try c.decodeIfPresent(Bool.self, forKey: .xiaoMusicAutoSyncQueue) ?? false
+        self.reduceTransparency = try c.decodeIfPresent(Bool.self, forKey: .reduceTransparency) ?? false
+        self.deviceId = try c.decodeIfPresent(String.self, forKey: .deviceId) ?? "ios-\(UUID().uuidString.prefix(8).lowercased())"
+        self.profileId = try c.decodeIfPresent(String.self, forKey: .profileId) ?? "default"
+        self.onboardingCompleted = try c.decodeIfPresent(Bool.self, forKey: .onboardingCompleted) ?? false
+        self.maxDailyReviewBooks = try c.decodeIfPresent(Int.self, forKey: .maxDailyReviewBooks) ?? 8
+        self.maxDailyReviewMinutes = try c.decodeIfPresent(Int.self, forKey: .maxDailyReviewMinutes) ?? 25
+        self.rolloverHour = try c.decodeIfPresent(Int.self, forKey: .rolloverHour) ?? 4
+        self.freeListenLastTrackId = try c.decodeIfPresent(String.self, forKey: .freeListenLastTrackId)
     }
 }

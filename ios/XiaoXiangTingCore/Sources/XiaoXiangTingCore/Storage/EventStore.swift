@@ -55,6 +55,9 @@ public final class EventStore: @unchecked Sendable {
             is_read INTEGER NOT NULL DEFAULT 0,
             is_missing INTEGER NOT NULL DEFAULT 0,
             cached_local_path TEXT NULL,
+            source_kind TEXT NOT NULL DEFAULT 'webdav',
+            local_library_path TEXT NULL,
+            remote_file_id TEXT NULL,
             updated_at INTEGER NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_tracks_stage_series ON tracks(stage_id, series_id);
@@ -142,6 +145,31 @@ public final class EventStore: @unchecked Sendable {
         );
         """
         try database.executeScript(ddl)
+        try migrateTracksSchemaIfNeeded()
+    }
+
+    private func migrateTracksSchemaIfNeeded() throws {
+        let cols = Set(try database.query("PRAGMA table_info(tracks);").map { $0.string("name") })
+        var addedSourceKind = false
+        if !cols.contains("source_kind") {
+            try database.execute("ALTER TABLE tracks ADD COLUMN source_kind TEXT NOT NULL DEFAULT 'webdav';")
+            addedSourceKind = true
+        }
+        if !cols.contains("local_library_path") {
+            try database.execute("ALTER TABLE tracks ADD COLUMN local_library_path TEXT NULL;")
+        }
+        if !cols.contains("remote_file_id") {
+            try database.execute("ALTER TABLE tracks ADD COLUMN remote_file_id TEXT NULL;")
+        }
+        if addedSourceKind {
+            // Reclassify legacy seeded demo tracks so upgraded installs don't display them as WebDAV cloud tracks
+            try database.execute(
+                """
+                UPDATE tracks SET source_kind = 'demo'
+                WHERE id IN ('w1-01','w1-02','w1-03','w1-04','g1-01','g1-02','g1-03','bd-01','bd-02','sh-01','sh-02','sh-03','rz-01','rz-02','mz-01');
+                """
+            )
+        }
     }
 
     // MARK: - Append & Multi-Device Merge
@@ -276,8 +304,9 @@ public final class EventStore: @unchecked Sendable {
                     INSERT INTO tracks (
                         id, relative_path, file_fingerprint, file_size_bytes, display_title,
                         stage_id, series_id, category_key, sub_level, duration_sec,
-                        is_favorite, is_read, is_missing, cached_local_path, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        is_favorite, is_read, is_missing, cached_local_path,
+                        source_kind, local_library_path, remote_file_id, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(id) DO UPDATE SET
                         relative_path = excluded.relative_path,
                         file_fingerprint = excluded.file_fingerprint,
@@ -292,6 +321,9 @@ public final class EventStore: @unchecked Sendable {
                         is_read = excluded.is_read,
                         is_missing = excluded.is_missing,
                         cached_local_path = COALESCE(excluded.cached_local_path, tracks.cached_local_path),
+                        source_kind = excluded.source_kind,
+                        local_library_path = COALESCE(excluded.local_library_path, tracks.local_library_path),
+                        remote_file_id = COALESCE(excluded.remote_file_id, tracks.remote_file_id),
                         updated_at = excluded.updated_at;
                     """,
                     bindings: [
@@ -309,11 +341,28 @@ public final class EventStore: @unchecked Sendable {
                         .bool(t.isRead),
                         .bool(t.isMissing),
                         .optionalText(t.cachedLocalPath),
+                        .text(t.sourceKind.rawValue),
+                        .optionalText(t.localLibraryPath),
+                        .optionalText(t.remoteFileId),
                         .integer(t.updatedAt)
                     ]
                 )
             }
         }
+    }
+
+    public func deleteTracks(sourceKind: AudioSourceKind) throws {
+        try database.execute(
+            "DELETE FROM tracks WHERE source_kind = ?;",
+            bindings: [.text(sourceKind.rawValue)]
+        )
+    }
+
+    public func deleteTrack(id: String) throws {
+        try database.execute(
+            "DELETE FROM tracks WHERE id = ?;",
+            bindings: [.text(id)]
+        )
     }
 
     public func allTracks(includeMissing: Bool = false) throws -> [TrackRecord] {
@@ -1175,6 +1224,9 @@ public final class EventStore: @unchecked Sendable {
             isRead: row.bool("is_read"),
             isMissing: row.bool("is_missing"),
             cachedLocalPath: row.optionalString("cached_local_path"),
+            sourceKind: AudioSourceKind(rawValue: row.string("source_kind", default: "webdav")) ?? .webdav,
+            localLibraryPath: row.optionalString("local_library_path"),
+            remoteFileId: row.optionalString("remote_file_id"),
             updatedAt: row.int64("updated_at")
         )
     }

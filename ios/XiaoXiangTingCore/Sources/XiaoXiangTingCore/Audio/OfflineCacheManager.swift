@@ -315,6 +315,50 @@ public final class OfflineCacheManager: @unchecked Sendable {
         return entry
     }
 
+    /// Caches a track downloaded from any non-WebDAV remote source (e.g. Baidu Pan) into the same
+    /// 3-tier LRU cache pool. Local sandbox imported files (`sourceKind == .local`) do NOT enter LRU cache.
+    @discardableResult
+    public func cacheTrackFromExternalDownload(
+        _ track: TrackRecord,
+        pinLevel: CachePinLevel = .auto,
+        downloader: @Sendable (URL) async throws -> Int64
+    ) async throws -> OfflineCacheEntry {
+        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+
+        if let existing = try eventStore.cacheEntry(trackId: track.id) {
+            let fileURL = cacheDirectory.appendingPathComponent(existing.localFilename, isDirectory: false)
+            if FileManager.default.fileExists(atPath: fileURL.path) {
+                let effectivePin = max(existing.pinLevel, pinLevel)
+                let updated = OfflineCacheEntry(
+                    trackId: existing.trackId,
+                    localFilename: existing.localFilename,
+                    sizeBytes: existing.sizeBytes,
+                    pinLevel: effectivePin,
+                    lastAccessedAt: nowMs,
+                    createdAt: existing.createdAt
+                )
+                try eventStore.upsertCacheEntry(updated)
+                return updated
+            }
+        }
+
+        let filename = Self.makeCacheFilename(for: track)
+        let destURL = cacheDirectory.appendingPathComponent(filename, isDirectory: false)
+        let writtenBytes = try await downloader(destURL)
+
+        let entry = OfflineCacheEntry(
+            trackId: track.id,
+            localFilename: filename,
+            sizeBytes: writtenBytes,
+            pinLevel: pinLevel,
+            lastAccessedAt: nowMs,
+            createdAt: nowMs
+        )
+        try eventStore.upsertCacheEntry(entry)
+        _ = try evictIfNeeded()
+        return entry
+    }
+
     // MARK: - Batch Caching (Today Queue / Entire Series)
 
     public func cancelBatchDownloads() {
