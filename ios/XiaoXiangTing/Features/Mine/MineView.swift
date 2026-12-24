@@ -864,9 +864,9 @@ public struct SettingsView: View {
                     showSyncSettingsSheet = true
                 } label: {
                     settingsSimpleRow(
-                        icon: "icloud",
+                        icon: AppViewModel.isICloudSyncFeatureEnabled ? "icloud" : "arrow.triangle.2.circlepath",
                         title: "多端同步",
-                        trailingText: vm.settings.syncMode.displayName
+                        trailingText: vm.effectiveSyncMode.displayName
                     )
                 }
                 .buttonStyle(.plain)
@@ -1770,8 +1770,8 @@ private struct SyncSettingsSheet: View {
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 12) {
                         VStack(spacing: 10) {
-                            ForEach(SyncMode.allCases) { mode in
-                                let active = vm.settings.syncMode == mode
+                            ForEach(vm.availableSyncModes) { mode in
+                                let active = vm.effectiveSyncMode == mode
                                 Button {
                                     withAnimation(AppSpring.settle) {
                                         vm.setSyncMode(mode)
@@ -1834,7 +1834,7 @@ private struct SyncSettingsSheet: View {
                             }
                         }
 
-                        if vm.settings.syncMode != .localOnly {
+                        if vm.effectiveSyncMode != .localOnly {
                             Button {
                                 Haptics.light()
                                 Task { await vm.syncEventsNow() }
