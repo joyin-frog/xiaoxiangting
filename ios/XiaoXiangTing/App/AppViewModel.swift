@@ -325,6 +325,7 @@ public final class AppViewModel {
     @ObservationIgnored private var moodTickerTask: Task<Void, Never>? = nil
     @ObservationIgnored private var endpointListenerTask: Task<Void, Never>? = nil
     @ObservationIgnored private var toastDismissTask: Task<Void, Never>? = nil
+    @ObservationIgnored private var autoSyncTask: Task<Void, Never>? = nil
     @ObservationIgnored private var sleepTimerDeadline: Date? = nil
     @ObservationIgnored private var repeat3Remaining: Int = 0
     @ObservationIgnored private var demoEffectiveTracker = EffectivePlaybackTracker()
@@ -453,6 +454,7 @@ public final class AppViewModel {
         )
         _ = try? eventStore.appendEvent(event)
         refreshFromStore()
+        scheduleAutoSyncIfEnabled()
         return event
     }
 
@@ -1134,6 +1136,7 @@ public final class AppViewModel {
                             _ = try? self.eventStore.appendEvent(evt)
                         }
                         self.refreshFromStore()
+                        self.scheduleAutoSyncIfEnabled()
                         return
                     }
                 }
@@ -1192,7 +1195,7 @@ public final class AppViewModel {
     private func startDemoPlaybackTicker() {
         demoPlaybackTickerTask?.cancel()
         demoPlaybackTickerTask = Task { @MainActor [weak self] in
-            while let self, !Task.isCancelled, self.isPlaying, self.isDemoMode {
+            while let self, !Task.isCancelled, self.isPlaying, self.currentTrack?.sourceKind == .demo {
                 try? await Task.sleep(nanoseconds: 500_000_000)
                 guard !Task.isCancelled, self.isPlaying else { break }
 
@@ -1957,6 +1960,12 @@ public final class AppViewModel {
         settings.webdavSyncEnabled = (mode == .webdav)
         persistSettings()
         refreshICloudAvailability()
+        if mode != .localOnly {
+            scheduleAutoSyncIfEnabled(delayNanoseconds: 0)
+        } else {
+            autoSyncTask?.cancel()
+            autoSyncTask = nil
+        }
     }
 
     public func setWebDAVSyncEnabled(_ enabled: Bool) {
@@ -1967,6 +1976,39 @@ public final class AppViewModel {
             settings.syncMode = .localOnly
         }
         persistSettings()
+        if settings.syncMode != .localOnly {
+            scheduleAutoSyncIfEnabled(delayNanoseconds: 0)
+        } else {
+            autoSyncTask?.cancel()
+            autoSyncTask = nil
+        }
+    }
+
+    public func handleSceneDidBecomeActive() {
+        refreshICloudAvailability()
+        scheduleAutoSyncIfEnabled(delayNanoseconds: 0)
+    }
+
+    public func scheduleAutoSyncIfEnabled(delayNanoseconds: UInt64 = 2_000_000_000) {
+        switch settings.syncMode {
+        case .localOnly:
+            autoSyncTask?.cancel()
+            autoSyncTask = nil
+            return
+        case .iCloud:
+            break
+        case .webdav:
+            guard hasNASConfigured else { return }
+        }
+
+        autoSyncTask?.cancel()
+        autoSyncTask = Task { @MainActor [weak self] in
+            if delayNanoseconds > 0 {
+                try? await Task.sleep(nanoseconds: delayNanoseconds)
+            }
+            guard let self, !Task.isCancelled else { return }
+            await self.syncEventsNow(silent: true)
+        }
     }
 
     // MARK: - Local Audio Import (Copy to Sandbox + Open-In Handler)
@@ -2178,14 +2220,19 @@ public final class AppViewModel {
                 matcher: nasMatcher,
                 folderBindings: folderBindings
             )
-            if !reconciled.tracks.isEmpty {
+            let hasActiveScannedTracks = reconciled.tracks.contains { !$0.isMissing }
+            if hasActiveScannedTracks {
                 try? eventStore.deleteTracks(sourceKind: .demo)
             }
-            try? eventStore.upsertTracks(reconciled.tracks)
-            isDemoMode = false
-            settings.companionOnlyMode = false
-            persistSettings()
+            if !reconciled.tracks.isEmpty {
+                try? eventStore.upsertTracks(reconciled.tracks)
+            }
             refreshFromStore()
+            isDemoMode = !hasRealAudioLibrary && demoTrackCount > 0
+            if hasRealAudioLibrary {
+                settings.companionOnlyMode = false
+                persistSettings()
+            }
             isScanningBaiduPan = false
             baiduPanScanStatusText = "百度网盘更新完成，共识别 \(baiduPanTrackCount) 首音频"
             Haptics.success()
@@ -2322,14 +2369,19 @@ public final class AppViewModel {
                     copy.sourceKind = .webdav
                     return copy
                 }
-                if !reconciled.tracks.isEmpty {
+                let hasActiveScannedTracks = reconciled.tracks.contains { !$0.isMissing }
+                if hasActiveScannedTracks {
                     try? eventStore.deleteTracks(sourceKind: .demo)
                 }
-                try? eventStore.upsertTracks(reconciled.tracks)
-                isDemoMode = false
-                settings.companionOnlyMode = false
-                persistSettings()
+                if !reconciled.tracks.isEmpty {
+                    try? eventStore.upsertTracks(reconciled.tracks)
+                }
                 refreshFromStore()
+                isDemoMode = !hasRealAudioLibrary && demoTrackCount > 0
+                if hasRealAudioLibrary {
+                    settings.companionOnlyMode = false
+                    persistSettings()
+                }
                 isScanningLibrary = false
                 scanStatusText = "家庭云盘更新完成，共识别 \(webdavTrackCount) 首音频（新增 \(reconciled.newlyAddedCount) 首）"
                 Haptics.success()
@@ -2380,39 +2432,56 @@ public final class AppViewModel {
         showOnboarding = true
     }
 
-    public func syncEventsNow() async {
+    public func syncEventsNow(silent: Bool = false) async {
+        guard !isSyncing else { return }
         refreshICloudAvailability()
         switch settings.syncMode {
         case .localOnly:
-            showToast("当前为仅本机保存，可在「多端同步」中开启 iCloud 或家庭云盘同步")
+            if !silent {
+                showToast("当前为仅本机保存，可在「多端同步」中开启 iCloud 或家庭云盘同步")
+            }
             return
         case .iCloud:
+            if silent && !iCloudAvailability.isAvailable {
+                return
+            }
             isSyncing = true
             do {
                 let res = try await iCloudSyncService.sync()
                 lastSyncAt = res.syncedAt
                 refreshFromStore()
                 isSyncing = false
-                Haptics.success()
-                showToast("iCloud 同步完成")
+                if !silent {
+                    Haptics.success()
+                    showToast("iCloud 同步完成")
+                }
             } catch {
                 isSyncing = false
                 syncErrorLog.insert("iCloud 同步失败：\(error.localizedDescription)", at: 0)
-                showToast(error.localizedDescription)
+                if !silent {
+                    showToast(error.localizedDescription)
+                }
             }
         case .webdav:
+            if silent && !hasNASConfigured {
+                return
+            }
             isSyncing = true
             do {
                 let res = try await eventSyncService.sync(using: endpointResolver)
                 lastSyncAt = res.syncedAt
                 refreshFromStore()
                 isSyncing = false
-                Haptics.success()
-                showToast("家庭云盘同步完成")
+                if !silent {
+                    Haptics.success()
+                    showToast("家庭云盘同步完成")
+                }
             } catch {
                 isSyncing = false
                 syncErrorLog.insert("云盘同步失败：\(error.localizedDescription)", at: 0)
-                showToast("同步暂不可用：\(error.localizedDescription)")
+                if !silent {
+                    showToast("同步暂不可用：\(error.localizedDescription)")
+                }
             }
         }
     }
