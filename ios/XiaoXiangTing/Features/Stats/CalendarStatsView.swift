@@ -39,7 +39,6 @@ public struct CalendarStatsView: View {
     @State private var displayYear: Int
     @State private var displayMonth: Int
     @State private var selectedLogicalDate: String
-    @State private var calendarDragOffsetX: CGFloat = 0
 
     // Sheets & Alerts
     @State private var showSharePoster: Bool = false
@@ -67,33 +66,42 @@ public struct CalendarStatsView: View {
 
             FixedSkyGradientBackdrop(mood: vm.currentMood, height: 220)
 
+            ScrollingSkyDecorations(mood: vm.currentMood, height: 160)
+
             VStack(spacing: 0) {
                 topBar
                     .padding(.horizontal, AppSpacing.pageHorizontal)
                     .padding(.top, 12)
                     .padding(.bottom, 8)
 
-                ScrollView(showsIndicators: false) {
-                    ZStack(alignment: .top) {
-                        ScrollingSkyDecorations(mood: vm.currentMood, height: 140)
-
+                TabView(selection: $selectedTab) {
+                    ScrollView(showsIndicators: false) {
                         VStack(alignment: .leading, spacing: AppSpacing.sectionGap) {
-                            if selectedTab == .calendar {
-                                monthCalendarContent
-                                    .transition(.opacity)
-                            } else {
-                                timeDistributionContent
-                                    .transition(.opacity)
-                            }
+                            monthCalendarContent
                         }
                         .padding(.horizontal, AppSpacing.pageHorizontal)
                         .padding(.top, 8)
                         .padding(.bottom, 40)
                     }
+                    .tag(StatsSubTab.calendar)
+
+                    ScrollView(showsIndicators: false) {
+                        VStack(alignment: .leading, spacing: AppSpacing.sectionGap) {
+                            timeDistributionContent
+                        }
+                        .padding(.horizontal, AppSpacing.pageHorizontal)
+                        .padding(.top, 8)
+                        .padding(.bottom, 40)
+                    }
+                    .tag(StatsSubTab.distribution)
                 }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+                .animation(AppSpring.settle, value: selectedTab)
             }
         }
-        .animation(AppSpring.xswap, value: selectedTab)
+        .onChange(of: selectedTab) { _, _ in
+            Haptics.selection()
+        }
         .sheet(isPresented: $showSharePoster) {
             SharePosterView(vm: vm, timeRange: selectedRange)
                 .presentationDetents([.large])
@@ -105,7 +113,7 @@ public struct CalendarStatsView: View {
                 .presentationDragIndicator(.visible)
         }
         .alert(
-            "删除这条陪读记录？",
+            "删除这条阅读记录？",
             isPresented: Binding(
                 get: { deletingLog != nil },
                 set: { if !$0 { deletingLog = nil } }
@@ -408,8 +416,6 @@ public struct CalendarStatsView: View {
                         }
                     }
                 }
-                .offset(x: calendarDragOffsetX)
-
                 // Heat-map legend
                 HStack(spacing: 12) {
                     Spacer()
@@ -438,34 +444,6 @@ public struct CalendarStatsView: View {
                     )
             )
             .clipped()
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 16, coordinateSpace: .local)
-                    .onChanged { value in
-                        guard abs(value.translation.width) > abs(value.translation.height) * 1.35 else { return }
-                        calendarDragOffsetX = max(-42, min(42, value.translation.width * 0.35))
-                    }
-                    .onEnded { value in
-                        let dx = value.translation.width
-                        let predX = value.predictedEndTranslation.width
-                        let isHorizontal = abs(dx) > abs(value.translation.height) * 1.2
-                        if isHorizontal {
-                            if dx < -48 || predX < -110 {
-                                Haptics.selection()
-                                withAnimation(AppSpring.settle) {
-                                    shiftMonth(by: 1)
-                                }
-                            } else if dx > 48 || predX > 110 {
-                                Haptics.selection()
-                                withAnimation(AppSpring.settle) {
-                                    shiftMonth(by: -1)
-                                }
-                            }
-                        }
-                        withAnimation(AppSpring.settle) {
-                            calendarDragOffsetX = 0
-                        }
-                    }
-            )
 
             // Selected Single-Day Detail Card (Supports Direct Edit & Delete!)
             VStack(alignment: .leading, spacing: 14) {
@@ -494,15 +472,26 @@ public struct CalendarStatsView: View {
 
                     Spacer()
 
-                    VStack(alignment: .trailing, spacing: 3) {
-                        Text("音频熏听 \(Int(selectedStats.audioMinutes.rounded()))m")
-                            .font(.system(size: 12, weight: .semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(palette.accent)
-                        Text("陪读补录 \(selectedStats.manualMin)m")
-                            .font(.system(size: 12, weight: .semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(palette.streakText)
+                    VStack(alignment: .trailing, spacing: 4) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "headphones")
+                                .font(.system(size: 11, weight: .semibold))
+                            Text("\(Int(selectedStats.audioMinutes.rounded()))m")
+                                .font(.system(size: 12, weight: .semibold))
+                                .monospacedDigit()
+                        }
+                        .foregroundStyle(palette.accent)
+                        .accessibilityLabel("熏听 \(Int(selectedStats.audioMinutes.rounded())) 分钟")
+
+                        HStack(spacing: 4) {
+                            Image(systemName: "book")
+                                .font(.system(size: 11, weight: .semibold))
+                            Text("\(selectedStats.manualMin)m")
+                                .font(.system(size: 12, weight: .semibold))
+                                .monospacedDigit()
+                        }
+                        .foregroundStyle(palette.streakText)
+                        .accessibilityLabel("阅读 \(selectedStats.manualMin) 分钟")
                     }
                 }
 
@@ -536,7 +525,7 @@ public struct CalendarStatsView: View {
                 }
 
                 HStack {
-                    Text("当日陪读明细（\(dayLogs.count)）")
+                    Text("当日阅读明细（\(dayLogs.count)）")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(palette.textPrimary)
                     Spacer()
@@ -547,11 +536,14 @@ public struct CalendarStatsView: View {
                             vm.openCompanionLauncher(seriesId: nil, initialTab: .manual)
                         }
                     } label: {
-                        Text("+ 补录一笔")
-                            .font(.system(size: 12, weight: .bold))
+                        Image(systemName: "plus")
+                            .font(.system(size: 14, weight: .bold))
                             .foregroundStyle(palette.accent)
+                            .frame(width: 32, height: 32)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("补录")
                 }
 
                 if dayLogs.isEmpty && dayAudioLogs.isEmpty {
@@ -834,7 +826,7 @@ public struct CalendarStatsView: View {
                             Circle()
                                 .fill(palette.companionColor)
                                 .frame(width: 7, height: 7)
-                            Text("陪读 \(formatHours(manualHours))h (\(manualPct)%)")
+                            Text("阅读 \(formatHours(manualHours))h (\(manualPct)%)")
                                 .font(.system(size: 11.5, weight: .bold))
                                 .monospacedDigit()
                                 .foregroundStyle(palette.companionText)
@@ -900,7 +892,7 @@ public struct CalendarStatsView: View {
                     )
                     kpiTile(
                         value: "\(readBooksCount) 本",
-                        label: "累计已陪读",
+                        label: "累计已阅读",
                         bg: palette.isNight ? Color(hex: "#162F2B") : Color(hex: "#EBF9F2"),
                         fg: palette.isNight ? Color(hex: "#6EE7B7") : Color(hex: "#0F766E")
                     )
@@ -1017,7 +1009,7 @@ public struct CalendarStatsView: View {
                                     }
                                     .frame(height: 6)
 
-                                    Text("听 \(formatHours(row.audioHours))h · 陪读 \(formatHours(row.manualHours))h")
+                                    Text("听 \(formatHours(row.audioHours))h · 读 \(formatHours(row.manualHours))h")
                                         .font(.system(size: 10, weight: .medium))
                                         .monospacedDigit()
                                         .foregroundStyle(palette.textSecondary)
@@ -1077,7 +1069,7 @@ public struct CalendarStatsView: View {
                         .fill(stStyle.pillBackground(isNight: palette.isNight))
                 )
 
-                Text("7 阶段里程碑")
+                Text("\(nonBrowseStages.count) 阶段里程碑")
                     .font(.system(size: 13.5, weight: .bold))
                     .foregroundStyle(palette.textPrimary)
 
@@ -1137,7 +1129,7 @@ public struct CalendarStatsView: View {
             // 4. Companion Logs List (Editable & Deletable!)
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text("陪读记录（\(vm.activeCompanionLogs.count)）")
+                    Text("阅读记录（\(vm.activeCompanionLogs.count)）")
                         .font(AppTypography.sectionTitle)
                         .foregroundStyle(palette.textPrimary)
                     Spacer()
@@ -1156,7 +1148,7 @@ public struct CalendarStatsView: View {
                 }
 
                 if vm.activeCompanionLogs.isEmpty {
-                    Text("暂无陪读记录")
+                    Text("暂无阅读记录")
                         .font(AppTypography.bodyMeta)
                         .foregroundStyle(palette.textSecondary)
                         .frame(maxWidth: .infinity)
@@ -1329,6 +1321,7 @@ public struct CalendarStatsView: View {
 private struct DonutCalloutPlacement: Identifiable {
     let seg: DonutChartSegment
     let isRightSide: Bool
+    let xOffsetFromCenter: CGFloat
     let y: CGFloat
     var id: String { seg.id }
 }
@@ -1362,30 +1355,35 @@ struct SegmentedDonutChartView: View {
         }
     }
 
-    private func computeCallouts(in height: CGFloat) -> [DonutCalloutPlacement] {
+    private func computeCallouts(in height: CGFloat, halfWidth: CGFloat) -> [DonutCalloutPlacement] {
         let cy = height / 2.0
-        let anchorR: CGFloat = 88.0
-        let minGap: CGFloat = 27.0
-        let topLimit: CGFloat = 18.0
-        let bottomLimit: CGFloat = height - 18.0
+        let anchorR: CGFloat = ringDiameter / 2.0 + 18.0
+        let pillEdgePadding: CGFloat = 12.0
+        let minGap: CGFloat = 28.0
+        let topLimit: CGFloat = 16.0
+        let bottomLimit: CGFloat = height - 16.0
 
-        var leftRaw: [(DonutChartSegment, CGFloat)] = []
-        var rightRaw: [(DonutChartSegment, CGFloat)] = []
+        var leftRaw: [(DonutChartSegment, CGFloat, CGFloat)] = []
+        var rightRaw: [(DonutChartSegment, CGFloat, CGFloat)] = []
 
         for entry in segmentRanges {
             let midFraction = (entry.start + entry.end) / 2.0
             let angle = midFraction * 2.0 * .pi - .pi / 2.0
             let idealY = min(bottomLimit, max(topLimit, cy + CGFloat(sin(angle)) * anchorR))
-            if cos(angle) >= 0 {
-                rightRaw.append((entry.seg, idealY))
+            let cosA = CGFloat(cos(angle))
+            let rawAnchorX = cosA * (ringDiameter / 2.0 + pillEdgePadding)
+            // Hug close to the ring arc edge (especially at top/bottom arcs like RAZ AA)
+            let clampedX = min(halfWidth - 6, max(-(halfWidth - 6), rawAnchorX))
+            if cosA >= 0 {
+                rightRaw.append((entry.seg, max(20, clampedX), idealY))
             } else {
-                leftRaw.append((entry.seg, idealY))
+                leftRaw.append((entry.seg, min(-20, clampedX), idealY))
             }
         }
 
-        func repel(_ list: [(DonutChartSegment, CGFloat)], isRight: Bool) -> [DonutCalloutPlacement] {
-            let sorted = list.sorted { $0.1 < $1.1 }
-            var ys = sorted.map(\.1)
+        func repel(_ list: [(DonutChartSegment, CGFloat, CGFloat)], isRight: Bool) -> [DonutCalloutPlacement] {
+            let sorted = list.sorted { $0.2 < $1.2 }
+            var ys = sorted.map(\.2)
             if ys.count > 1 {
                 for i in 1..<ys.count {
                     if ys[i] - ys[i - 1] < minGap {
@@ -1406,7 +1404,7 @@ struct SegmentedDonutChartView: View {
                 }
             }
             return zip(sorted, ys).map { item, y in
-                DonutCalloutPlacement(seg: item.0, isRightSide: isRight, y: y)
+                DonutCalloutPlacement(seg: item.0, isRightSide: isRight, xOffsetFromCenter: item.1, y: y)
             }
         }
 
@@ -1424,8 +1422,7 @@ struct SegmentedDonutChartView: View {
             let w = geo.size.width
             let cx = w / 2.0
             let cy = canvasHeight / 2.0
-            let sideMaxW = max(72, cx - 58)
-            let callouts = computeCallouts(in: canvasHeight)
+            let callouts = computeCallouts(in: canvasHeight, halfWidth: cx)
 
             ZStack {
                 // Centered Donut Ring
@@ -1596,21 +1593,18 @@ struct SegmentedDonutChartView: View {
                     }
                     .buttonStyle(.plain)
 
-                    // Hug left or right side cleanly without ever clipping outside card
+                    // Hug close to the corresponding arc segment on the ring without clipping outside card
                     if item.isRightSide {
-                        HStack(spacing: 0) {
-                            Spacer(minLength: 0)
-                            pill
-                                .frame(maxWidth: sideMaxW, alignment: .leading)
-                        }
-                        .position(x: w / 2, y: item.y)
+                        let availableW = max(70, w - (cx + item.xOffsetFromCenter) - 2)
+                        pill
+                            .frame(maxWidth: availableW, alignment: .leading)
+                            .position(x: cx + item.xOffsetFromCenter + availableW / 2.0, y: item.y)
                     } else {
-                        HStack(spacing: 0) {
-                            pill
-                                .frame(maxWidth: sideMaxW, alignment: .trailing)
-                            Spacer(minLength: 0)
-                        }
-                        .position(x: w / 2, y: item.y)
+                        let rightEdge = cx + item.xOffsetFromCenter
+                        let availableW = max(70, rightEdge - 2)
+                        pill
+                            .frame(maxWidth: availableW, alignment: .trailing)
+                            .position(x: rightEdge - availableW / 2.0, y: item.y)
                     }
                 }
             }
@@ -1663,7 +1657,7 @@ private struct EditCompanionLogSheet: View {
 
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text("陪读时长")
+                            Text("阅读时长")
                                 .font(.system(size: 12.5, weight: .semibold))
                                 .foregroundStyle(palette.textSecondary)
                             Spacer()
@@ -1728,7 +1722,7 @@ private struct EditCompanionLogSheet: View {
                 .padding(AppSpacing.pageHorizontal)
                 .padding(.top, 10)
             }
-            .navigationTitle("编辑陪读记录")
+            .navigationTitle("编辑阅读记录")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

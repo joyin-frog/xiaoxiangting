@@ -161,7 +161,7 @@ public final class LiveActivityManager {
 
             let content = UNMutableNotificationContent()
             content.title = "小象还在帮你计时哦"
-            let label = title.isEmpty ? "亲子陪读" : title
+            let label = title.isEmpty ? "亲子阅读" : title
             content.body = "「\(label)」已持续计时 90 分钟，读完记得回来一键结算时长。"
             content.sound = .default
 

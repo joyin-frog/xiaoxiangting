@@ -244,7 +244,7 @@ public struct OnboardingView: View {
                     } label: {
                         HStack(spacing: 12) {
                             sourceIcon("book.closed.fill", tint: Color(hex: "#D97706"), bg: Color(hex: "#F59E0B", alpha: palette.isNight ? 0.22 : 0.14))
-                            Text("只记陪读 / 先体验")
+                            Text("只记阅读 / 先体验")
                                 .font(.system(size: 15, weight: .bold))
                                 .foregroundStyle(palette.textPrimary)
                             Spacer()

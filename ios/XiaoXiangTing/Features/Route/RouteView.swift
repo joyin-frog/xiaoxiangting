@@ -116,7 +116,6 @@ public struct RouteView: View {
 
                             VStack(alignment: .leading, spacing: AppSpacing.sectionGap) {
                                 headerSection
-                                stageQuickProgressStrip
                                 searchSection
                                 seriesFolderGridSection(hasHiddenSeries: hiddenCount > 0)
 
@@ -173,28 +172,30 @@ public struct RouteView: View {
         }
     }
 
-    // MARK: - Header
+    // MARK: - Header (Active Stage Dropdown Title, Unified Page Title Skeleton)
 
     private var headerSection: some View {
         HStack(alignment: .center, spacing: 10) {
-            Text("路线")
-                .font(AppTypography.pageTitle)
-                .foregroundStyle(palette.textPrimary)
-
-            Spacer()
-
             Button {
-                Haptics.light()
+                Haptics.selection()
                 showStageSwitcher = true
             } label: {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 14.5, weight: .semibold))
-                    .foregroundStyle(palette.textSecondary)
-                    .frame(width: 40, height: 40)
-                    .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
+                HStack(alignment: .center, spacing: 6) {
+                    Text(activeStage.name)
+                        .font(AppTypography.pageTitle)
+                        .foregroundStyle(palette.textPrimary)
+
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(palette.textSecondary)
+                        .offset(y: 1)
+                }
+                .contentShape(Rectangle())
             }
-            .appGlassButtonStyle()
-            .accessibilityLabel("切换阶段与目标")
+            .buttonStyle(.plain)
+            .accessibilityLabel("切换阶段与目标，当前\(activeStage.name)")
+
+            Spacer()
         }
     }
 
@@ -513,7 +514,7 @@ public struct RouteView: View {
                             .lineLimit(1)
 
                         if series.externalOnly {
-                            Text("\(formatHours(hrs))H · 点此记陪读")
+                            Text("\(formatHours(hrs))H · 点此记阅读")
                                 .font(.system(size: 11, weight: .medium))
                                 .monospacedDigit()
                                 .foregroundStyle(palette.textSecondary)
@@ -552,7 +553,7 @@ public struct RouteView: View {
             Button {
                 vm.openCompanionLauncher(seriesId: series.id, initialTab: .timer)
             } label: {
-                Label("开始陪读计时", systemImage: "timer")
+                Label("开始阅读计时", systemImage: "timer")
             }
 
             if !series.externalOnly && !seriesTracks.isEmpty {
@@ -718,6 +719,8 @@ public struct SeriesDetailView: View {
 
                 FixedSkyGradientBackdrop(mood: vm.currentMood, height: topInset + 220)
 
+                ScrollingSkyDecorations(mood: vm.currentMood, height: topInset + 160)
+
                 VStack(spacing: 0) {
                     topNavigationBar
                         .padding(.horizontal, AppSpacing.pageHorizontal)
@@ -725,39 +728,35 @@ public struct SeriesDetailView: View {
                         .padding(.bottom, 8)
 
                     ScrollView(showsIndicators: false) {
-                        ZStack(alignment: .top) {
-                            ScrollingSkyDecorations(mood: vm.currentMood, height: 140)
+                        VStack(alignment: .leading, spacing: AppSpacing.sectionGap) {
+                            seriesHeroCard
 
-                            VStack(alignment: .leading, spacing: AppSpacing.sectionGap) {
-                                seriesHeroCard
-
-                                if !availableSubLevels.isEmpty {
-                                    subLevelSelector
-                                }
-
-                                if series.externalOnly || series.categoryKey == .app {
-                                    externalAppGuideCard
-                                } else if filteredTracks.isEmpty {
-                                    EmptyStateCard(
-                                        title: "暂未扫入本套音频",
-                                        mood: vm.currentMood,
-                                        actionTitle: "手动绑定目录",
-                                        onAction: { showFolderBindingSheet = true }
-                                    )
-                                    .background(
-                                        RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                                            .fill(palette.cardNeutral)
-                                    )
-                                } else if isGroupedByFolder {
-                                    groupedFolderTrackList
-                                } else {
-                                    flatTrackList
-                                }
+                            if !availableSubLevels.isEmpty {
+                                subLevelSelector
                             }
-                            .padding(.horizontal, AppSpacing.pageHorizontal)
-                            .padding(.top, 8)
-                            .padding(.bottom, AppSpacing.bottomScrollClearance)
+
+                            if series.externalOnly || series.categoryKey == .app {
+                                externalAppGuideCard
+                            } else if filteredTracks.isEmpty {
+                                EmptyStateCard(
+                                    title: "暂未扫入本套音频",
+                                    mood: vm.currentMood,
+                                    actionTitle: "手动绑定目录",
+                                    onAction: { showFolderBindingSheet = true }
+                                )
+                                .background(
+                                    RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+                                        .fill(palette.cardNeutral)
+                                )
+                            } else if isGroupedByFolder {
+                                groupedFolderTrackList
+                            } else {
+                                flatTrackList
+                            }
                         }
+                        .padding(.horizontal, AppSpacing.pageHorizontal)
+                        .padding(.top, 8)
+                        .padding(.bottom, AppSpacing.bottomScrollClearance)
                         .trackScrollOffset(coordinateSpaceName: "seriesDetailScroll") { offset in
                             withAnimation(AppSpring.soft) {
                                 vm.handleScrollOffset(offset)
@@ -980,7 +979,7 @@ public struct SeriesDetailView: View {
                     Haptics.medium()
                     vm.openCompanionLauncher(seriesId: series.id, initialTab: .timer)
                 } label: {
-                    Label("开启陪读计时", systemImage: "timer")
+                    Label("开启阅读计时", systemImage: "timer")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)

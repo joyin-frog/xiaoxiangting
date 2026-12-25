@@ -61,26 +61,24 @@ public struct OfflineCacheView: View {
 
                 FixedSkyGradientBackdrop(mood: vm.currentMood, height: topInset + 220)
 
+                ScrollingSkyDecorations(mood: vm.currentMood, height: topInset + 160)
+
                 VStack(spacing: 0) {
-                    topBar(breakdown: breakdown)
+                    topBar
                         .padding(.horizontal, AppSpacing.pageHorizontal)
                         .padding(.top, 8)
                         .padding(.bottom, 8)
 
                     ScrollView(showsIndicators: false) {
-                        ZStack(alignment: .top) {
-                            ScrollingSkyDecorations(mood: vm.currentMood, height: 140)
-
-                            VStack(alignment: .leading, spacing: 20) {
-                                storageMeterCard(breakdown: breakdown)
-                                quotaSelectorSection
-                                autoCacheToggleRow
-                                cachedSeriesSection
-                            }
-                            .padding(.horizontal, AppSpacing.pageHorizontal)
-                            .padding(.top, 8)
-                            .padding(.bottom, AppSpacing.bottomScrollClearance)
+                        VStack(alignment: .leading, spacing: 20) {
+                            storageMeterCard(breakdown: breakdown)
+                            quotaSelectorSection
+                            autoCacheToggleRow
+                            cachedSeriesSection(hasAnyCache: breakdown.totalBytes > 0)
                         }
+                        .padding(.horizontal, AppSpacing.pageHorizontal)
+                        .padding(.top, 8)
+                        .padding(.bottom, AppSpacing.bottomScrollClearance)
                         .trackScrollOffset(coordinateSpaceName: "offlineCacheScroll") { offset in
                             vm.handleScrollOffset(offset)
                         }
@@ -130,9 +128,9 @@ public struct OfflineCacheView: View {
         }
     }
 
-    // MARK: - Top Bar (Native Circular Icon-Only Controls)
+    // MARK: - Top Bar (Centered Title, Consistent with Settings & Favorites)
 
-    private func topBar(breakdown: CacheStorageBreakdown) -> some View {
+    private var topBar: some View {
         HStack {
             Button {
                 Haptics.light()
@@ -155,19 +153,7 @@ public struct OfflineCacheView: View {
 
             Spacer()
 
-            Button {
-                Haptics.light()
-                showClearAllAlert = true
-            } label: {
-                Image(systemName: "trash")
-                    .font(.system(size: 14.5, weight: .semibold))
-                    .foregroundStyle(breakdown.totalBytes > 0 ? palette.destructive : palette.textMuted)
-                    .frame(width: 40, height: 40)
-                    .appLiquidGlass(in: Circle(), interactive: breakdown.totalBytes > 0, isNight: palette.isNight)
-            }
-            .disabled(breakdown.totalBytes == 0)
-            .appGlassButtonStyle()
-            .accessibilityLabel("清空离线缓存")
+            Color.clear.frame(width: 40, height: 40)
         }
     }
 
@@ -488,12 +474,28 @@ public struct OfflineCacheView: View {
 
     // MARK: - Cached Series List
 
-    private var cachedSeriesSection: some View {
+    private func cachedSeriesSection(hasAnyCache: Bool) -> some View {
         let summaries = vm.cachedSeriesSummaries
         return VStack(alignment: .leading, spacing: 10) {
-            Text("已缓存系列（\(summaries.count)）")
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(palette.textSecondary)
+            HStack {
+                Text("已缓存系列（\(summaries.count)）")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(palette.textSecondary)
+
+                Spacer()
+
+                if hasAnyCache {
+                    Button {
+                        Haptics.light()
+                        showClearAllAlert = true
+                    } label: {
+                        Text("清空全部")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(palette.destructive)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
 
             if summaries.isEmpty {
                 Text("暂无离线缓存")
@@ -506,53 +508,53 @@ public struct OfflineCacheView: View {
                             .fill(palette.cardNeutral)
                     )
             } else {
-                VStack(spacing: 0) {
-                    ForEach(Array(summaries.enumerated()), id: \.element.id) { idx, item in
-                        HStack(spacing: 12) {
-                            CategoryIconBadge(categoryKey: item.categoryKey, isNight: palette.isNight, size: 40, cornerRadius: 12)
+                VStack(spacing: 8) {
+                    ForEach(summaries) { item in
+                        SwipeActionRow(
+                            cornerRadius: 16,
+                            accentColor: palette.accent,
+                            destructiveColor: palette.destructive,
+                            onDelete: {
+                                pendingDeleteSeries = item
+                            }
+                        ) {
+                            HStack(spacing: 12) {
+                                CategoryIconBadge(categoryKey: item.categoryKey, isNight: palette.isNight, size: 40, cornerRadius: 12)
 
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(item.seriesName)
-                                    .font(AppTypography.bodyCard)
-                                    .foregroundStyle(palette.textPrimary)
-                                    .lineLimit(1)
-                                Text("已缓存 \(item.cachedTrackCount)/\(item.totalTrackCount) 集 · \(formatBytes(item.sizeBytes))")
-                                    .font(AppTypography.bodyMeta)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.seriesName)
+                                        .font(AppTypography.bodyCard)
+                                        .foregroundStyle(palette.textPrimary)
+                                        .lineLimit(1)
+                                    Text("已缓存 \(item.cachedTrackCount)/\(item.totalTrackCount) 集")
+                                        .font(AppTypography.bodyMeta)
+                                        .monospacedDigit()
+                                        .foregroundStyle(palette.textSecondary)
+                                }
+
+                                Spacer(minLength: 8)
+
+                                Text(formatBytes(item.sizeBytes))
+                                    .font(.system(size: 13, weight: .semibold, design: .rounded))
                                     .monospacedDigit()
                                     .foregroundStyle(palette.textSecondary)
                             }
-
-                            Spacer(minLength: 4)
-
-                            Button {
-                                Haptics.light()
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 12)
+                            .background(
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .fill(palette.cardNeutral)
+                            )
+                        }
+                        .contextMenu {
+                            Button(role: .destructive) {
                                 pendingDeleteSeries = item
                             } label: {
-                                Image(systemName: "trash")
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundStyle(palette.destructive)
-                                    .frame(width: 34, height: 34)
-                                    .background(Circle().fill(palette.destructive.opacity(palette.isNight ? 0.16 : 0.10)))
-                                    .frame(minWidth: 44, minHeight: 44)
-                                    .contentShape(Rectangle())
+                                Label("清理缓存", systemImage: "trash")
                             }
-                            .buttonStyle(SpringPressButtonStyle())
-                            .accessibilityLabel("清理\(item.seriesName)缓存")
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 12)
-
-                        if idx < summaries.count - 1 {
-                            Divider()
-                                .overlay(palette.borderHairline)
-                                .padding(.leading, 66)
                         }
                     }
                 }
-                .background(
-                    RoundedRectangle(cornerRadius: AppRadius.tile, style: .continuous)
-                        .fill(palette.cardNeutral)
-                )
             }
         }
     }

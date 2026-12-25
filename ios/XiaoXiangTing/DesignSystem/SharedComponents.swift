@@ -1135,7 +1135,7 @@ public struct DualFloatingDock: View {
                     .frame(width: 34, height: 34)
 
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(timerTitle.isEmpty ? "陪读计时" : timerTitle)
+                        Text(timerTitle.isEmpty ? "阅读计时" : timerTitle)
                             .font(.system(size: 12.5, weight: .semibold))
                             .foregroundStyle(palette.textPrimary)
                             .lineLimit(1)
@@ -1243,7 +1243,7 @@ public struct DualFloatingDock: View {
                             }
                             .frame(width: 28, height: 28)
 
-                            Text(timerTitle.isEmpty ? "陪读计时" : timerTitle)
+                            Text(timerTitle.isEmpty ? "阅读计时" : timerTitle)
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(palette.textPrimary)
                                 .lineLimit(1)
@@ -1795,7 +1795,12 @@ public extension View {
     func trackAppScrollOffset(onChange: @escaping (CGFloat) -> Void) -> some View {
         if #available(iOS 18.0, *) {
             self.onScrollGeometryChange(for: CGFloat.self) { geo in
-                geo.contentOffset.y + geo.contentInsets.top
+                let rawOffset = geo.contentOffset.y + geo.contentInsets.top
+                let maxOffset = max(
+                    0,
+                    geo.contentSize.height + geo.contentInsets.top + geo.contentInsets.bottom - geo.containerSize.height
+                )
+                return rawOffset > maxOffset ? maxOffset : rawOffset
             } action: { _, newOffset in
                 onChange(newOffset)
             }

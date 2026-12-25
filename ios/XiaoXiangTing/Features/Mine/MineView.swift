@@ -10,6 +10,7 @@ public struct MineView: View {
     public let vm: AppViewModel
 
     @State private var showStageSwitcher: Bool = false
+    @State private var showReviewRuleSheet: Bool = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var appearanceNamespace
@@ -63,6 +64,11 @@ public struct MineView: View {
             .sheet(isPresented: $showStageSwitcher) {
                 StageSwitcherSheet(vm: vm)
                     .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
+            .sheet(isPresented: $showReviewRuleSheet) {
+                ReviewRuleSheet(vm: vm)
+                    .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
             }
         }
@@ -165,7 +171,7 @@ public struct MineView: View {
                             Divider()
                                 .frame(height: 28)
                                 .overlay(palette.borderHairline)
-                            heroMetric(value: "\(readBooksCount)", unit: "本", label: "已陪读")
+                            heroMetric(value: "\(readBooksCount)", unit: "本", label: "已阅读")
                         }
 
                         // Dual-Tone Stage Progress Hairline
@@ -255,9 +261,11 @@ public struct MineView: View {
                         Spacer()
 
                         HStack(spacing: 4) {
-                            Text("\(vm.favoriteTracks.count) 本")
-                                .font(.system(size: 12.5, weight: .semibold))
-                                .monospacedDigit()
+                            if vm.favoriteTracks.count > 0 {
+                                Text("\(vm.favoriteTracks.count)")
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .monospacedDigit()
+                            }
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 11.5, weight: .semibold))
                         }
@@ -368,7 +376,45 @@ public struct MineView: View {
                     .overlay(palette.borderHairline)
                     .padding(.leading, 52)
 
-                // Row 2: 设置 (音频来源、同步、习惯与维护统一归入)
+                // Row 2: 每日复习 (Promoted to top-level MineView for quick access)
+                Button {
+                    Haptics.light()
+                    showReviewRuleSheet = true
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "calendar.badge.clock")
+                            .font(.system(size: 16.5, weight: .medium))
+                            .foregroundStyle(palette.textSecondary)
+                            .frame(width: 24)
+
+                        Text("每日复习")
+                            .font(AppTypography.bodyCard)
+                            .foregroundStyle(palette.textPrimary)
+
+                        Spacer()
+
+                        HStack(spacing: 4) {
+                            Text("\(vm.settings.maxDailyReviewMinutes)m · \(vm.settings.maxDailyReviewBooks)本 · \(String(format: "%02d:00", vm.settings.rolloverHour))")
+                                .font(.system(size: 12.5, weight: .medium))
+                                .monospacedDigit()
+                                .foregroundStyle(palette.textSecondary)
+                                .lineLimit(1)
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .foregroundStyle(palette.textSecondary)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 14)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                Divider()
+                    .overlay(palette.borderHairline)
+                    .padding(.leading, 52)
+
+                // Row 3: 设置 (音频来源、同步、设备与维护统一归入)
                 NavigationLink {
                     SettingsView(vm: vm)
                 } label: {
@@ -419,7 +465,6 @@ public struct SettingsView: View {
     @State private var showSyncSettingsSheet: Bool = false
     @State private var showFolderBindingSheet: Bool = false
     @State private var showHiddenSeriesSheet: Bool = false
-    @State private var showReviewRuleSheet: Bool = false
     @State private var showXiaoMusicSheet: Bool = false
     @State private var showDiagnosticsSheet: Bool = false
     @State private var showAboutSheet: Bool = false
@@ -441,6 +486,8 @@ public struct SettingsView: View {
 
                 FixedSkyGradientBackdrop(mood: vm.currentMood, height: topInset + 220)
 
+                ScrollingSkyDecorations(mood: vm.currentMood, height: topInset + 160)
+
                 VStack(spacing: 0) {
                     topBar
                         .padding(.horizontal, AppSpacing.pageHorizontal)
@@ -448,20 +495,16 @@ public struct SettingsView: View {
                         .padding(.bottom, 8)
 
                     ScrollView(showsIndicators: false) {
-                        ZStack(alignment: .top) {
-                            ScrollingSkyDecorations(mood: vm.currentMood, height: 140)
-
-                            VStack(alignment: .leading, spacing: 20) {
-                                audioLibraryCard
-                                libraryAndClassificationSection
-                                preferencesSection
-                                syncAndMaintenanceSection
-                                aboutSection
-                            }
-                            .padding(.horizontal, AppSpacing.pageHorizontal)
-                            .padding(.top, 8)
-                            .padding(.bottom, AppSpacing.bottomScrollClearance)
+                        VStack(alignment: .leading, spacing: 20) {
+                            audioLibraryCard
+                            libraryAndClassificationSection
+                            preferencesSection
+                            syncAndMaintenanceSection
+                            aboutSection
                         }
+                        .padding(.horizontal, AppSpacing.pageHorizontal)
+                        .padding(.top, 8)
+                        .padding(.bottom, AppSpacing.bottomScrollClearance)
                         .trackScrollOffset(coordinateSpaceName: "settingsScroll") { offset in
                             withAnimation(AppSpring.soft) {
                                 vm.handleScrollOffset(offset)
@@ -500,11 +543,6 @@ public struct SettingsView: View {
         .sheet(isPresented: $showHiddenSeriesSheet) {
             HiddenSeriesManagerSheet(vm: vm)
                 .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-        }
-        .sheet(isPresented: $showReviewRuleSheet) {
-            ReviewRuleSheet(vm: vm)
-                .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showXiaoMusicSheet) {
@@ -687,7 +725,7 @@ public struct SettingsView: View {
 
     private var libraryCountPillText: String {
         if vm.tracks.isEmpty && vm.settings.companionOnlyMode {
-            return "陪读模式"
+            return "阅读模式"
         }
         return "\(vm.tracks.count) 首"
     }
@@ -745,27 +783,13 @@ public struct SettingsView: View {
         }
     }
 
-    // MARK: - Group 2: 习惯与设备
+    // MARK: - Group 2: 设备
 
     private var preferencesSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionHeader("习惯与设备")
+            sectionHeader("设备")
 
             VStack(spacing: 0) {
-                Button {
-                    Haptics.light()
-                    showReviewRuleSheet = true
-                } label: {
-                    settingsSimpleRow(
-                        icon: "calendar.badge.clock",
-                        title: "每日复习",
-                        trailingText: "\(vm.settings.maxDailyReviewMinutes)m · \(vm.settings.maxDailyReviewBooks)本 · \(String(format: "%02d:00", vm.settings.rolloverHour))"
-                    )
-                }
-                .buttonStyle(.plain)
-
-                rowDivider
-
                 VStack(spacing: 0) {
                     HStack(spacing: 12) {
                         settingsRowIcon("hifispeaker")
@@ -825,30 +849,6 @@ public struct SettingsView: View {
                         .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                 }
-
-                rowDivider
-
-                HStack(spacing: 12) {
-                    settingsRowIcon("circle.lefthalf.filled")
-
-                    Text("减少底栏透明")
-                        .font(AppTypography.bodyCard)
-                        .foregroundStyle(palette.textPrimary)
-
-                    Spacer()
-
-                    Toggle("减少底栏透明", isOn: Binding(
-                        get: { vm.settings.reduceTransparency },
-                        set: { enabled in
-                            Haptics.selection()
-                            vm.setReduceTransparency(enabled)
-                        }
-                    ))
-                    .labelsHidden()
-                    .tint(palette.accent)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 11)
             }
             .background(
                 RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
@@ -1294,7 +1294,7 @@ public struct AudioSourcesManagerSheet: View {
                                 .fill(palette.cardNeutral)
                         )
 
-                        // 4. 陪读 / 示例轻选项
+                        // 4. 阅读 / 示例轻选项
                         if !vm.hasRealAudioLibrary {
                             Button {
                                 if vm.demoTrackCount == 0 {
@@ -1305,7 +1305,7 @@ public struct AudioSourcesManagerSheet: View {
                                 }
                             } label: {
                                 HStack {
-                                    Text(vm.demoTrackCount == 0 ? "恢复示例音频" : "只记陪读，隐藏示例音频")
+                                    Text(vm.demoTrackCount == 0 ? "恢复示例音频" : "只记阅读，隐藏示例音频")
                                         .font(.system(size: 13.5, weight: .semibold))
                                         .foregroundStyle(vm.demoTrackCount == 0 ? palette.accent : palette.textSecondary)
                                     Spacer()
@@ -1365,7 +1365,7 @@ public struct AudioSourcesManagerSheet: View {
                     vm.clearLocalImportedAudio()
                 }
             } message: {
-                Text("将删除拷贝到小象听内的本机音频文件并释放 \(formatBytes(vm.localLibraryBytes))，历史听读统计与陪读记录会完整保留。")
+                Text("将删除拷贝到小象听内的本机音频文件并释放 \(formatBytes(vm.localLibraryBytes))，历史听读统计与阅读记录会完整保留。")
             }
         }
     }
@@ -1444,7 +1444,7 @@ public struct BaiduPanConfigSheet: View {
                     vm.disconnectBaiduPan(removeTracks: true)
                 }
             } message: {
-                Text("断开后将清除本地授权凭证与百度网盘曲目索引，历史听读统计与陪读记录会保留。")
+                Text("断开后将清除本地授权凭证与百度网盘曲目索引，历史听读统计与阅读记录会保留。")
             }
         }
     }
@@ -1975,7 +1975,7 @@ private struct AboutAppSheet: View {
                     .padding(.top, 16)
 
                     VStack(spacing: 0) {
-                        infoRow("定位", value: "儿童英文熏听与亲子陪读")
+                        infoRow("定位", value: "儿童英文熏听与亲子阅读")
                         Divider().overlay(palette.borderHairline).padding(.leading, 16)
                         infoRow("数据存储", value: "本机与自选私有云，无第三方账号")
                         Divider().overlay(palette.borderHairline).padding(.leading, 16)
@@ -2041,9 +2041,9 @@ private enum LegalDocumentKind: String, Identifiable {
         switch self {
         case .terms:
             return [
-                ("1. 服务说明", "「小象听」是一款面向家庭的儿童英文音频管理、艾宾浩斯复习排程与亲子陪读记录工具。本应用本身不提供任何受版权保护的第三方音频内容，所有音频均由用户自行从本机、个人网盘或家庭私有云导入使用。"),
+                ("1. 服务说明", "「小象听」是一款面向家庭的儿童英文音频管理、艾宾浩斯复习排程与亲子阅读记录工具。本应用本身不提供任何受版权保护的第三方音频内容，所有音频均由用户自行从本机、个人网盘或家庭私有云导入使用。"),
                 ("2. 合规使用", "请确保您导入、播放或同步的音频资源均为合法取得的个人学习资料，仅限家庭个人非商业用途。"),
-                ("3. 数据与同步", "您的听读记录、陪读日志与设置默认保存在本机。开启 iCloud 或家庭云盘同步后，数据仅在您本人的云端空间内流转。"),
+                ("3. 数据与同步", "您的听读记录、阅读日志与设置默认保存在本机。开启 iCloud 或家庭云盘同步后，数据仅在您本人的云端空间内流转。"),
                 ("4. 免责声明", "因设备损坏、误删本机数据或第三方网盘服务变更导致的数据异常，本应用不承担连带责任；建议定期开启 iCloud 或家庭云盘同步进行备份。")
             ]
         case .privacy:
@@ -2136,6 +2136,8 @@ private struct FavoritesSubView: View {
 
                 FixedSkyGradientBackdrop(mood: vm.currentMood, height: topInset + 220)
 
+                ScrollingSkyDecorations(mood: vm.currentMood, height: topInset + 160)
+
                 VStack(spacing: 0) {
                     HStack {
                         Button {
@@ -2150,24 +2152,26 @@ private struct FavoritesSubView: View {
                         }
                         .appGlassButtonStyle()
                         .accessibilityLabel("返回")
+
                         Spacer()
+
+                        Text("宝贝最爱")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(palette.textPrimary)
+
+                        Spacer()
+
+                        Color.clear.frame(width: 40, height: 40)
                     }
                     .padding(.horizontal, AppSpacing.pageHorizontal)
                     .padding(.top, 8)
-                    .padding(.bottom, 6)
+                    .padding(.bottom, 8)
 
                     ScrollView(showsIndicators: false) {
-                        ZStack(alignment: .top) {
-                            ScrollingSkyDecorations(mood: vm.currentMood, height: 140)
-
-                            VStack(alignment: .leading, spacing: 16) {
-                                Text("宝贝最爱（\(favorites.count)）")
-                                    .font(AppTypography.pageTitle)
-                                    .foregroundStyle(palette.textPrimary)
-
+                        VStack(alignment: .leading, spacing: 16) {
                                 if favorites.isEmpty {
                                     EmptyStateCard(
-                                        title: "还没有收藏的绘本",
+                                        title: "还没有收藏的内容",
                                         mood: vm.currentMood
                                     )
                                     .background(
@@ -2227,7 +2231,6 @@ private struct FavoritesSubView: View {
                             .padding(.horizontal, AppSpacing.pageHorizontal)
                             .padding(.top, 8)
                             .padding(.bottom, AppSpacing.bottomScrollClearance)
-                        }
                         .trackScrollOffset(coordinateSpaceName: "favoritesScroll") { offset in
                             vm.handleScrollOffset(offset)
                         }

@@ -40,24 +40,36 @@ public struct FocusPlayerView: View {
 
     public var body: some View {
         let downProgress = min(1.0, max(0.0, playerDragOffsetY / 260.0))
+        let dragCorner: CGFloat = playerDragOffsetY > 0 ? min(36, 18 + playerDragOffsetY * 0.14) : 0
 
-        LivingSkyStage(mood: vm.currentMood, fullScreen: true) {
-            VStack(spacing: 0) {
-                topBar
-                Spacer(minLength: 8)
-                centerElephantStage
-                    .offset(x: stageDragOffsetX)
-                Spacer(minLength: 12)
-                bottomControlsDeck
+        GeometryReader { outerGeo in
+            let topInset = outerGeo.safeAreaInsets.top
+            let bottomInset = outerGeo.safeAreaInsets.bottom
+            let fullHeight = outerGeo.size.height + topInset + bottomInset
+
+            LivingSkyStage(mood: vm.currentMood, fullScreen: true) {
+                VStack(spacing: 0) {
+                    topBar
+                    Spacer(minLength: 8)
+                    centerElephantStage
+                        .offset(x: stageDragOffsetX)
+                    Spacer(minLength: 12)
+                    bottomControlsDeck
+                }
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .padding(.top, topInset)
+                .padding(.bottom, bottomInset + (vm.companionTimer.isActive ? 168 : 102))
+                .animation(reduceMotion ? AppSpring.xswap : AppSpring.soft, value: vm.companionTimer.isActive)
             }
-            .padding(.horizontal, AppSpacing.pageHorizontal)
-            .padding(.bottom, vm.companionTimer.isActive ? 168 : 102)
-            .animation(reduceMotion ? AppSpring.xswap : AppSpring.soft, value: vm.companionTimer.isActive)
+            .frame(width: outerGeo.size.width, height: fullHeight)
+            .background(palette.canvas)
+            .clipShape(RoundedRectangle(cornerRadius: dragCorner, style: .continuous))
+            .shadow(color: Color.black.opacity(playerDragOffsetY > 0 ? 0.16 : 0), radius: 24, y: -4)
+            .scaleEffect(1.0 - downProgress * 0.04, anchor: .bottom)
+            .offset(y: -topInset + playerDragOffsetY)
         }
-        .scaleEffect(1.0 - downProgress * 0.04, anchor: .bottom)
-        .offset(y: playerDragOffsetY)
         .gesture(
-            DragGesture(minimumDistance: 14)
+            DragGesture(minimumDistance: 14, coordinateSpace: .global)
                 .onChanged { value in
                     if activeDragAxis == nil {
                         if abs(value.translation.width) > abs(value.translation.height) * 1.15 {
