@@ -1916,7 +1916,7 @@ public final class AppViewModel {
             let dayOfMonth = Int(todayLogicalDate.suffix(2)) ?? 1
             days = Double(max(1, dayOfMonth))
         case .all:
-            let recordedDays = dailyStatsMap.values.filter { $0.totalSec > 0 }.count
+            let recordedDays = dailyStatsMap.values.filter { $0.totalMinutes > 0 }.count
             days = Double(max(1, recordedDays))
         }
         return Int((totalHours * 60.0 / days).rounded())
