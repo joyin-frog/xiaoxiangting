@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import XiaoXiangTingCore
 
 // MARK: - 1. UnifiedCheckCircle (Minimal 28pt Circle + SVG Trim Checkmark + Pop)
@@ -317,6 +318,23 @@ public struct JellyAudioScrubber: View {
                     .foregroundStyle(isNight ? Color.white.opacity(0.55) : Color(hex: "#64748B"))
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("播放进度")
+        .accessibilityValue("\(formatMMSS(displayedSec)) / \(formatMMSS(durationSec))")
+        .accessibilityAdjustableAction { direction in
+            let step: Double = 15
+            let target: Double
+            switch direction {
+            case .increment:
+                target = min(durationSec, currentSec + step)
+            case .decrement:
+                target = max(0, currentSec - step)
+            @unknown default:
+                return
+            }
+            currentSec = target
+            onSeek(target)
+        }
     }
 }
 
@@ -439,6 +457,7 @@ public struct HoldToDiscardButton: View {
     public let onDiscard: () -> Void
     public var onShortTapHint: (() -> Void)? = nil
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var holdProgress: CGFloat = 0
     @State private var isPressing = false
     @State private var holdTask: Task<Void, Never>? = nil
@@ -522,14 +541,17 @@ public struct HoldToDiscardButton: View {
                         onDiscard()
                     }
                 }
-                .onEnded { _ in
+                .onEnded { value in
                     holdTask?.cancel()
                     holdTask = nil
                     let wasCompleted = completedHold
                     isPressing = false
                     if !requiresHold {
-                        Haptics.light()
-                        onDiscard()
+                        let dist = hypot(value.location.x - 20, value.location.y - 20)
+                        if dist <= 28 {
+                            Haptics.light()
+                            onDiscard()
+                        }
                     } else if !wasCompleted {
                         withAnimation(AppSpring.settle) {
                             holdProgress = 0
@@ -539,7 +561,18 @@ public struct HoldToDiscardButton: View {
                     }
                 }
         )
+        .onDisappear {
+            holdTask?.cancel()
+            holdTask = nil
+            isPressing = false
+            holdProgress = 0
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
         .accessibilityLabel(requiresHold ? "长按\(label)" : label)
+        .accessibilityAction {
+            onDiscard()
+        }
     }
 
     private func triggerHoldWarningFeedback() {
@@ -547,15 +580,17 @@ public struct HoldToDiscardButton: View {
         withAnimation(.easeOut(duration: 0.12)) {
             warnRingOpacity = 0.92
         }
-        withAnimation(AppSpring.pop) { wiggleOffset = -5 }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
-            withAnimation(AppSpring.pop) { wiggleOffset = 5 }
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
-            withAnimation(AppSpring.pop) { wiggleOffset = -3 }
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
-            withAnimation(AppSpring.settle) { wiggleOffset = 0 }
+        if !reduceMotion {
+            withAnimation(AppSpring.pop) { wiggleOffset = -5 }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
+                withAnimation(AppSpring.pop) { wiggleOffset = 5 }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                withAnimation(AppSpring.pop) { wiggleOffset = -3 }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+                withAnimation(AppSpring.settle) { wiggleOffset = 0 }
+            }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
             withAnimation(.easeOut(duration: 0.28)) {
@@ -592,6 +627,7 @@ public struct DualFloatingDock: View {
     public let onTapMiniPlayer: () -> Void
     public let onTogglePlay: () -> Void
     public let onNextTrack: () -> Void
+    public let onPreviousTrack: (() -> Void)?
     public let onExpandCollapsed: () -> Void
     public let onTapTimerBar: () -> Void
     public let onToggleTimerPause: () -> Void
@@ -607,6 +643,8 @@ public struct DualFloatingDock: View {
     @State private var isScrubbingDock = false
     @State private var scrubHoverTab: AppTab? = nil
     @State private var dockInnerWidth: CGFloat = 320
+    @State private var miniBarDragOffsetX: CGFloat = 0
+    @State private var isSwipingMiniBar = false
 
     public init(
         selectedTab: Binding<AppTab>,
@@ -629,6 +667,7 @@ public struct DualFloatingDock: View {
         onTapMiniPlayer: @escaping () -> Void,
         onTogglePlay: @escaping () -> Void,
         onNextTrack: @escaping () -> Void,
+        onPreviousTrack: (() -> Void)? = nil,
         onExpandCollapsed: @escaping () -> Void,
         onTapTimerBar: @escaping () -> Void,
         onToggleTimerPause: @escaping () -> Void,
@@ -654,6 +693,7 @@ public struct DualFloatingDock: View {
         self.onTapMiniPlayer = onTapMiniPlayer
         self.onTogglePlay = onTogglePlay
         self.onNextTrack = onNextTrack
+        self.onPreviousTrack = onPreviousTrack
         self.onExpandCollapsed = onExpandCollapsed
         self.onTapTimerBar = onTapTimerBar
         self.onToggleTimerPause = onToggleTimerPause
@@ -662,6 +702,12 @@ public struct DualFloatingDock: View {
 
     private var palette: SkyPalette { mood.palette }
     private var useSolidDock: Bool { reduceTransparency || sysReduceTransparency }
+    private var usesLiquidGlassLens: Bool {
+        if #available(iOS 26.0, *) {
+            return !useSolidDock
+        }
+        return false
+    }
     private var showMiniStrip: Bool { !isTimerActive && selectedTab != .focus && hasActiveTrack }
     private var hasUpperFloatingBar: Bool { isTimerActive || showMiniStrip }
     private var shouldCollapse: Bool { hasUpperFloatingBar && isCollapsed }
@@ -696,10 +742,21 @@ public struct DualFloatingDock: View {
         .animation(reduceMotion ? AppSpring.xswap : AppSpring.soft, value: shouldCollapse)
         .animation(reduceMotion ? AppSpring.xswap : AppSpring.soft, value: isTimerActive)
         .animation(reduceMotion ? AppSpring.xswap : AppSpring.soft, value: showMiniStrip)
-        .onAppear {
-            guard !reduceMotion else { return }
+        .onAppear { syncTimerHaloPulse() }
+        .onChange(of: isTimerActive) { _, _ in syncTimerHaloPulse() }
+        .onChange(of: isTimerRunning) { _, _ in syncTimerHaloPulse() }
+        .onChange(of: reduceMotion) { _, _ in syncTimerHaloPulse() }
+    }
+
+    private func syncTimerHaloPulse() {
+        if isTimerActive && isTimerRunning && !reduceMotion {
+            timerHaloPulse = false
             withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) {
                 timerHaloPulse = true
+            }
+        } else {
+            withAnimation(.easeOut(duration: 0.2)) {
+                timerHaloPulse = false
             }
         }
     }
@@ -762,10 +819,10 @@ public struct DualFloatingDock: View {
                 let width = max(slotW * 0.72, (pillEndSlot - pillStartSlot) * slotW)
                 ZStack(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(isScrubbingDock ? palette.accentSoft.opacity(0.65) : palette.accentSoft)
+                        .fill(isScrubbingDock ? palette.accentSoft.opacity(0.85) : palette.accentSoft)
                         .frame(width: width, height: geo.size.height)
                         .offset(x: leftX)
-                        .opacity(isScrubbingDock ? 0.0 : 1.0)
+                        .opacity(isScrubbingDock && usesLiquidGlassLens ? 0.0 : 1.0)
                 }
                 .onAppear {
                     dockInnerWidth = max(1, geo.size.width)
@@ -777,7 +834,7 @@ public struct DualFloatingDock: View {
             .allowsHitTesting(false)
         }
         .overlay {
-            if isScrubbingDock {
+            if isScrubbingDock && usesLiquidGlassLens {
                 GeometryReader { geo in
                     let slotW = max(1, geo.size.width / 5.0)
                     let leftX = pillStartSlot * slotW
@@ -790,7 +847,7 @@ public struct DualFloatingDock: View {
                             interactive: true,
                             tint: palette.accent.opacity(0.10),
                             isNight: palette.isNight,
-                            useSolid: useSolidDock,
+                            useSolid: false,
                             solidColor: palette.accentSoft
                         )
                         .shadow(color: palette.shadowColor.opacity(1.2), radius: 12, y: 4)
@@ -942,6 +999,7 @@ public struct DualFloatingDock: View {
         return ZStack(alignment: .bottom) {
             HStack(spacing: 10) {
                 Button {
+                    guard !isSwipingMiniBar else { return }
                     Haptics.light()
                     onTapMiniPlayer()
                 } label: {
@@ -1025,6 +1083,35 @@ public struct DualFloatingDock: View {
             solidColor: palette.glassDockSolid
         )
         .shadow(color: palette.shadowColor.opacity(0.9), radius: 12, y: 5)
+        .offset(x: miniBarDragOffsetX)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 14, coordinateSpace: .local)
+                .onChanged { value in
+                    guard abs(value.translation.width) > abs(value.translation.height) * 1.3 else { return }
+                    isSwipingMiniBar = true
+                    miniBarDragOffsetX = max(-28, min(28, value.translation.width * 0.35))
+                }
+                .onEnded { value in
+                    let dx = value.translation.width
+                    let predX = value.predictedEndTranslation.width
+                    let isHorizontal = abs(dx) > abs(value.translation.height) * 1.15
+                    if isHorizontal {
+                        if dx < -42 || predX < -90 {
+                            Haptics.light()
+                            onNextTrack()
+                        } else if dx > 42 || predX > 90 {
+                            Haptics.light()
+                            onPreviousTrack?()
+                        }
+                    }
+                    withAnimation(AppSpring.settle) {
+                        miniBarDragOffsetX = 0
+                    }
+                    DispatchQueue.main.async {
+                        isSwipingMiniBar = false
+                    }
+                }
+        )
         .appGlassEffectID("upperCapsuleAnchor", in: dockNamespace)
     }
 
@@ -1189,6 +1276,7 @@ public struct DualFloatingDock: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(SpringPressButtonStyle())
+                    .accessibilityLabel(isTimerRunning ? "暂停计时" : "继续计时")
 
                     Button {
                         Haptics.medium()
@@ -1199,8 +1287,11 @@ public struct DualFloatingDock: View {
                             .foregroundStyle(.white)
                             .frame(width: 28, height: 28)
                             .background(Circle().fill(Color(hex: "#F59E0B")))
+                            .frame(minWidth: 36, minHeight: 40)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(SpringPressButtonStyle())
+                    .accessibilityLabel("完成并结算")
                 }
                 .padding(.horizontal, 10)
                 .frame(height: AppSpacing.collapsedDockHeight)
@@ -1261,8 +1352,11 @@ public struct DualFloatingDock: View {
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(palette.textSecondary)
                                 .frame(width: 26, height: 26)
+                                .frame(minWidth: 36, minHeight: 40)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(SpringPressButtonStyle())
+                        .accessibilityLabel("下一首")
                     }
                     .padding(.horizontal, 10)
                     .frame(height: AppSpacing.collapsedDockHeight)
@@ -1352,14 +1446,14 @@ public struct CategoryIconBadge: View {
 
 public struct EmptyStateCard: View {
     public let title: String
-    public let subtitle: String
+    public let subtitle: String?
     public let mood: SkyMood
     public var actionTitle: String? = nil
     public var onAction: (() -> Void)? = nil
 
     public init(
         title: String,
-        subtitle: String,
+        subtitle: String? = nil,
         mood: SkyMood,
         actionTitle: String? = nil,
         onAction: (() -> Void)? = nil
@@ -1381,11 +1475,13 @@ public struct EmptyStateCard: View {
                 .font(AppTypography.sectionTitle)
                 .foregroundStyle(palette.textPrimary)
 
-            Text(subtitle)
-                .font(AppTypography.bodyMeta)
-                .foregroundStyle(palette.textSecondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 20)
+            if let subtitle, !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(AppTypography.bodyMeta)
+                    .foregroundStyle(palette.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 20)
+            }
 
             if let actionTitle, let onAction {
                 Button {
@@ -1626,32 +1722,29 @@ public extension View {
 public struct InteractivePopGestureRestorer: UIViewControllerRepresentable {
     public init() {}
 
-    public func makeCoordinator() -> Coordinator {
-        Coordinator()
-    }
-
     public func makeUIViewController(context: Context) -> Controller {
-        let vc = Controller()
-        vc.coordinator = context.coordinator
-        return vc
+        Controller()
     }
 
     public func updateUIViewController(_ uiViewController: Controller, context: Context) {
-        uiViewController.coordinator = context.coordinator
         uiViewController.configureGestureIfNeeded()
     }
 
-    public final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+    private final class PersistentPopDelegate: NSObject, UIGestureRecognizerDelegate {
         weak var navigationController: UINavigationController?
 
-        public func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        init(navigationController: UINavigationController) {
+            self.navigationController = navigationController
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
             guard let nav = navigationController else { return false }
-            return nav.viewControllers.count > 1
+            return nav.viewControllers.count > 1 && nav.transitionCoordinator == nil
         }
     }
 
     public final class Controller: UIViewController {
-        weak var coordinator: Coordinator?
+        private static var associatedDelegateKey: UInt8 = 0
 
         public override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
@@ -1660,8 +1753,15 @@ public struct InteractivePopGestureRestorer: UIViewControllerRepresentable {
 
         func configureGestureIfNeeded() {
             guard let nav = navigationController, let gesture = nav.interactivePopGestureRecognizer else { return }
-            coordinator?.navigationController = nav
-            gesture.delegate = coordinator
+            let delegate: PersistentPopDelegate
+            if let existing = objc_getAssociatedObject(nav, &Self.associatedDelegateKey) as? PersistentPopDelegate {
+                delegate = existing
+            } else {
+                let created = PersistentPopDelegate(navigationController: nav)
+                objc_setAssociatedObject(nav, &Self.associatedDelegateKey, created, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+                delegate = created
+            }
+            gesture.delegate = delegate
             gesture.isEnabled = true
         }
     }
@@ -1684,24 +1784,6 @@ public struct ScrollOffsetPreferenceKey: PreferenceKey {
     public static var defaultValue: CGFloat = 0
     public static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
         value = nextValue()
-    }
-}
-
-public struct ScrollOffsetTracker: View {
-    public let coordinateSpaceName: String
-
-    public init(coordinateSpaceName: String) {
-        self.coordinateSpaceName = coordinateSpaceName
-    }
-
-    public var body: some View {
-        GeometryReader { geo in
-            Color.clear.preference(
-                key: ScrollOffsetPreferenceKey.self,
-                value: -geo.frame(in: .named(coordinateSpaceName)).minY
-            )
-        }
-        .frame(height: 0)
     }
 }
 
@@ -1743,3 +1825,190 @@ public extension View {
         }
     }
 }
+
+// MARK: - ScrollView-Friendly Swipe Action Row (Edit / Delete with Safe Confirmation)
+
+public struct SwipeActionRow<Content: View>: View {
+    public let cornerRadius: CGFloat
+    public let accentColor: Color
+    public let destructiveColor: Color
+    public let onTap: (() -> Void)?
+    public let onEdit: (() -> Void)?
+    public let onDelete: () -> Void
+    @ViewBuilder public let content: () -> Content
+
+    @State private var offsetX: CGFloat = 0
+    @State private var settledOffsetX: CGFloat = 0
+    @State private var isHorizontalLocked: Bool? = nil
+
+    public init(
+        cornerRadius: CGFloat = 16,
+        accentColor: Color,
+        destructiveColor: Color,
+        onTap: (() -> Void)? = nil,
+        onEdit: (() -> Void)? = nil,
+        onDelete: @escaping () -> Void,
+        @ViewBuilder content: @escaping () -> Content
+    ) {
+        self.cornerRadius = cornerRadius
+        self.accentColor = accentColor
+        self.destructiveColor = destructiveColor
+        self.onTap = onTap
+        self.onEdit = onEdit
+        self.onDelete = onDelete
+        self.content = content
+    }
+
+    private var actionWidth: CGFloat {
+        onEdit != nil ? 142 : 74
+    }
+
+    public var body: some View {
+        ZStack(alignment: .trailing) {
+            // Trailing revealed actions
+            HStack(spacing: 6) {
+                if let onEdit {
+                    Button {
+                        Haptics.light()
+                        closeRow()
+                        onEdit()
+                    } label: {
+                        VStack(spacing: 3) {
+                            Image(systemName: "pencil")
+                                .font(.system(size: 13.5, weight: .bold))
+                            Text("编辑")
+                                .font(.system(size: 11, weight: .bold))
+                        }
+                        .foregroundStyle(.white)
+                        .frame(width: 62)
+                        .frame(maxHeight: .infinity)
+                        .background(
+                            RoundedRectangle(cornerRadius: max(10, cornerRadius - 4), style: .continuous)
+                                .fill(accentColor)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("编辑")
+                }
+
+                Button {
+                    Haptics.medium()
+                    closeRow()
+                    onDelete()
+                } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: "trash")
+                            .font(.system(size: 13.5, weight: .bold))
+                        Text("删除")
+                            .font(.system(size: 11, weight: .bold))
+                    }
+                    .foregroundStyle(.white)
+                    .frame(width: 66)
+                    .frame(maxHeight: .infinity)
+                    .background(
+                        RoundedRectangle(cornerRadius: max(10, cornerRadius - 4), style: .continuous)
+                            .fill(destructiveColor)
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("删除")
+            }
+            .padding(.vertical, 2)
+            .padding(.trailing, 2)
+            .frame(width: max(0, -offsetX), alignment: .trailing)
+            .clipped()
+            .opacity(offsetX < -2 ? 1.0 : 0.0)
+            .allowsHitTesting(settledOffsetX < 0)
+
+            // Foreground row content
+            content()
+                .contentShape(Rectangle())
+                .offset(x: offsetX)
+                .onTapGesture {
+                    if settledOffsetX < 0 {
+                        closeRow()
+                    } else if let onTap {
+                        Haptics.light()
+                        onTap()
+                    }
+                }
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 12, coordinateSpace: .local)
+                        .onChanged { value in
+                            let dx = value.translation.width
+                            let dy = value.translation.height
+
+                            if isHorizontalLocked == nil {
+                                if abs(dx) > abs(dy) * 1.45 {
+                                    isHorizontalLocked = true
+                                } else if abs(dy) > 6 {
+                                    isHorizontalLocked = false
+                                } else {
+                                    return
+                                }
+                            }
+
+                            guard isHorizontalLocked == true else { return }
+                            let proposed = settledOffsetX + dx
+                            if proposed > 0 {
+                                offsetX = min(14, proposed * 0.2)
+                            } else {
+                                offsetX = max(-(actionWidth + 84), proposed)
+                            }
+                        }
+                        .onEnded { value in
+                            let wasHorizontal = isHorizontalLocked == true
+                            isHorizontalLocked = nil
+                            guard wasHorizontal else { return }
+
+                            let fullSwipeThreshold = -(actionWidth + 60)
+                            if offsetX < fullSwipeThreshold {
+                                Haptics.medium()
+                                closeRow()
+                                onDelete()
+                                return
+                            }
+
+                            let shouldOpen = offsetX < -(actionWidth * 0.45) ||
+                                (settledOffsetX == 0 && value.predictedEndTranslation.width < -96)
+                            if shouldOpen {
+                                if settledOffsetX == 0 {
+                                    Haptics.selection()
+                                }
+                                withAnimation(AppSpring.settle) {
+                                    offsetX = -actionWidth
+                                    settledOffsetX = -actionWidth
+                                }
+                            } else {
+                                closeRow()
+                            }
+                        }
+                )
+        }
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .accessibilityAction(named: "删除") {
+            onDelete()
+        }
+        .modifier(OptionalAccessibilityEditAction(onEdit: onEdit))
+    }
+
+    private func closeRow() {
+        withAnimation(AppSpring.settle) {
+            offsetX = 0
+            settledOffsetX = 0
+        }
+    }
+}
+
+private struct OptionalAccessibilityEditAction: ViewModifier {
+    let onEdit: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        if let onEdit {
+            content.accessibilityAction(named: "编辑", onEdit)
+        } else {
+            content
+        }
+    }
+}
+

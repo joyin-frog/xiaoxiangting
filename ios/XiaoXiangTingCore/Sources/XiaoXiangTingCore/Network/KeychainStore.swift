@@ -26,26 +26,6 @@ public enum KeychainAccount: Sendable, Equatable, Hashable {
     }
 }
 
-public struct WebDAVCredentials: Codable, Sendable, Equatable, Hashable {
-    public var username: String
-    public var password: String
-
-    public init(username: String, password: String) {
-        self.username = username
-        self.password = password
-    }
-}
-
-public struct XiaoMusicCredentials: Codable, Sendable, Equatable, Hashable {
-    public var username: String
-    public var password: String
-
-    public init(username: String, password: String) {
-        self.username = username
-        self.password = password
-    }
-}
-
 // MARK: - Errors & Protocol
 
 public enum KeychainError: Error, LocalizedError, Sendable, Equatable {

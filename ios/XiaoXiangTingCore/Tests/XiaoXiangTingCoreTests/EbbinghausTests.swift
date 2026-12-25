@@ -227,6 +227,23 @@ final class EbbinghausTests: XCTestCase {
         XCTAssertEqual(result.totalSelectedDurationSec, 480)
     }
 
+    func testOversizedSingleTrackAdmittedWhenQueueEmpty() {
+        let candidates = [
+            ReviewQueueCandidate(trackId: "long-01", stepIndex: 0, nextDueDate: "2026-12-20", durationSec: 2100), // 35 min
+            ReviewQueueCandidate(trackId: "short-02", stepIndex: 0, nextDueDate: "2026-12-20", durationSec: 180)
+        ]
+
+        let result = EbbinghausEngine.buildDailyQueue(
+            candidates: candidates,
+            today: "2026-12-20",
+            maxBooks: 8,
+            maxMinutes: 25
+        )
+        XCTAssertEqual(result.selected.map(\.trackId), ["long-01"])
+        XCTAssertEqual(result.deferred.map(\.trackId), ["short-02"])
+        XCTAssertEqual(result.totalSelectedDurationSec, 2100)
+    }
+
     // MARK: - TC-PLAY-04: Effective Playback Interval Merging & >= 80% Auto-Completion
 
     func testEffectivePlaybackSeekSkipDoesNotAutoComplete() throws {

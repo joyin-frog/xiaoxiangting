@@ -43,7 +43,7 @@ public struct OnboardingView: View {
 
                     Button {
                         Haptics.light()
-                        vm.skipOnboardingForCompanionOnly()
+                        vm.completeOnboarding()
                     } label: {
                         Text("跳过")
                             .font(.system(size: 12.5, weight: .semibold))
@@ -68,6 +68,11 @@ public struct OnboardingView: View {
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .animation(AppSpring.soft, value: step)
+                .onChange(of: step) { oldStep, newStep in
+                    if oldStep == 0 && newStep != 0 && vm.settings.activeStageId != selectedStageId {
+                        vm.setActiveStage(selectedStageId)
+                    }
+                }
             }
         }
         .onAppear {
@@ -77,6 +82,7 @@ public struct OnboardingView: View {
             rootPath = vm.settings.webdavRootPath
             username = vm.settings.webdavUsername ?? ""
             password = vm.webdavPassword
+            vm.clearConnectionTestState()
         }
         .sheet(item: $activePickerMode) { mode in
             DocumentImportPicker(mode: mode) { urls in
@@ -105,15 +111,9 @@ public struct OnboardingView: View {
                         .frame(width: 112, height: 112)
                         .padding(.top, 10)
 
-                    VStack(spacing: 6) {
-                        Text("欢迎来到小象听")
-                            .font(AppTypography.pageTitle)
-                            .foregroundStyle(palette.textPrimary)
-                        Text("陪宝贝轻松磨耳朵与记录亲子陪读\n先为宝贝选一个当前启蒙阶段（默认常规 1）")
-                            .font(AppTypography.bodyMeta)
-                            .foregroundStyle(palette.textSecondary)
-                            .multilineTextAlignment(.center)
-                    }
+                    Text("选择当前启蒙阶段")
+                        .font(AppTypography.pageTitle)
+                        .foregroundStyle(palette.textPrimary)
 
                     VStack(spacing: 10) {
                         ForEach(selectableStages) { stage in
@@ -122,6 +122,7 @@ public struct OnboardingView: View {
                             Button {
                                 Haptics.selection()
                                 selectedStageId = stage.id
+                                vm.setActiveStage(stage.id)
                             } label: {
                                 HStack(spacing: 12) {
                                     Circle()
@@ -140,7 +141,7 @@ public struct OnboardingView: View {
                                                 .padding(.vertical, 2)
                                                 .background(Capsule().fill(style.pillBackground(isNight: palette.isNight)))
                                         }
-                                        Text("建议目标 \(stage.targetHoursMin ?? 60) 小时 · 对应 \(stage.phaseTarget)")
+                                        Text("\(stage.targetHoursMin ?? 60)H · \(stage.phaseTarget)")
                                             .font(AppTypography.bodyMeta)
                                             .foregroundStyle(palette.textSecondary)
                                     }
@@ -170,48 +171,38 @@ public struct OnboardingView: View {
                 .padding(.bottom, 20)
             }
 
-            bottomPrimaryButton(title: "下一步：准备音频") {
+            bottomPrimaryButton(title: "下一步") {
                 vm.setActiveStage(selectedStageId)
                 withAnimation(AppSpring.soft) { step = 1 }
             }
         }
     }
 
-    // MARK: - Step 2: Choose Audio Source (Mom-Friendly 4 Cards!)
+    // MARK: - Step 2: Choose Audio Source
 
     private var step2ChooseAudioSource: some View {
         VStack(spacing: 14) {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 14) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("宝贝的英文音频放在哪？")
-                            .font(.system(size: 22, weight: .bold, design: .rounded))
-                            .foregroundStyle(palette.textPrimary)
-                        Text("随时可在「设置」里新增或混用多种来源")
-                            .font(AppTypography.bodyMeta)
-                            .foregroundStyle(palette.textSecondary)
-                    }
-                    .padding(.top, 10)
+                    Text("选择音频来源")
+                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .foregroundStyle(palette.textPrimary)
+                        .padding(.top, 10)
 
                     // Card 1: Phone Local Import (Recommended)
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(spacing: 12) {
                             sourceIcon("iphone.and.arrow.forward", tint: palette.accent, bg: palette.accentSoft)
-                            VStack(alignment: .leading, spacing: 3) {
-                                HStack(spacing: 6) {
-                                    Text("从手机导入音频")
-                                        .font(.system(size: 15.5, weight: .bold))
-                                        .foregroundStyle(palette.textPrimary)
-                                    Text("推荐")
-                                        .font(.system(size: 10.5, weight: .bold))
-                                        .foregroundStyle(palette.qualifiedText)
-                                        .padding(.horizontal, 7)
-                                        .padding(.vertical, 2)
-                                        .background(Capsule().fill(palette.qualifiedBg))
-                                }
-                                Text("导入文件夹或音频文件")
-                                    .font(AppTypography.bodyMeta)
-                                    .foregroundStyle(palette.textSecondary)
+                            HStack(spacing: 6) {
+                                Text("从手机导入")
+                                    .font(.system(size: 15.5, weight: .bold))
+                                    .foregroundStyle(palette.textPrimary)
+                                Text("推荐")
+                                    .font(.system(size: 10.5, weight: .bold))
+                                    .foregroundStyle(palette.qualifiedText)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2)
+                                    .background(Capsule().fill(palette.qualifiedBg))
                             }
                         }
 
@@ -253,14 +244,9 @@ public struct OnboardingView: View {
                     } label: {
                         HStack(spacing: 12) {
                             sourceIcon("book.closed.fill", tint: Color(hex: "#D97706"), bg: Color(hex: "#F59E0B", alpha: palette.isNight ? 0.22 : 0.14))
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("先体验或只记陪读")
-                                    .font(.system(size: 15, weight: .bold))
-                                    .foregroundStyle(palette.textPrimary)
-                                Text("点读笔、绘本、电视打卡")
-                                    .font(AppTypography.bodyMeta)
-                                    .foregroundStyle(palette.textSecondary)
-                            }
+                            Text("只记陪读 / 先体验")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundStyle(palette.textPrimary)
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 12, weight: .semibold))
@@ -279,14 +265,9 @@ public struct OnboardingView: View {
                     } label: {
                         HStack(spacing: 12) {
                             sourceIcon("cloud.fill", tint: Color(hex: "#2563EB"), bg: Color(hex: "#2563EB", alpha: palette.isNight ? 0.22 : 0.12))
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("连接百度网盘")
-                                    .font(.system(size: 15, weight: .bold))
-                                    .foregroundStyle(palette.textPrimary)
-                                Text("授权后直接选网盘目录")
-                                    .font(AppTypography.bodyMeta)
-                                    .foregroundStyle(palette.textSecondary)
-                            }
+                            Text("百度网盘")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundStyle(palette.textPrimary)
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 12, weight: .semibold))
@@ -298,28 +279,23 @@ public struct OnboardingView: View {
                     .buttonStyle(SpringPressButtonStyle(pressedScale: 0.98))
                     .background(cardSurface)
 
-                    // Card 4: Family Cloud / NAS (Advanced)
+                    // Card 4: Family Cloud / NAS
                     Button {
                         Haptics.light()
                         withAnimation(AppSpring.soft) { step = 2 }
                     } label: {
                         HStack(spacing: 12) {
                             sourceIcon("externaldrive.connected.to.line.below", tint: palette.textSecondary, bg: palette.isNight ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
-                            VStack(alignment: .leading, spacing: 3) {
-                                HStack(spacing: 6) {
-                                    Text("家庭云盘")
-                                        .font(.system(size: 15, weight: .bold))
-                                        .foregroundStyle(palette.textPrimary)
-                                    Text("进阶")
-                                        .font(.system(size: 10, weight: .semibold))
-                                        .foregroundStyle(palette.textSecondary)
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
-                                        .background(Capsule().fill(palette.isNight ? Color.white.opacity(0.08) : Color.black.opacity(0.06)))
-                                }
-                                Text("NAS / AList（WebDAV）")
-                                    .font(AppTypography.bodyMeta)
+                            HStack(spacing: 6) {
+                                Text("家庭云盘")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(palette.textPrimary)
+                                Text("WebDAV")
+                                    .font(.system(size: 10, weight: .semibold))
                                     .foregroundStyle(palette.textSecondary)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Capsule().fill(palette.isNight ? Color.white.opacity(0.08) : Color.black.opacity(0.06)))
                             }
                             Spacer()
                             Image(systemName: "chevron.right")
@@ -354,7 +330,7 @@ public struct OnboardingView: View {
                     Haptics.medium()
                     vm.completeOnboarding()
                 } label: {
-                    Text(vm.hasRealAudioLibrary ? "进入小象听" : "直接开始使用")
+                    Text(vm.hasRealAudioLibrary ? "进入小象听" : "直接开始")
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
@@ -370,6 +346,11 @@ public struct OnboardingView: View {
 
     // MARK: - Step 3: Family Cloud (WebDAV) Configuration
 
+    private var hasWebDAVHost: Bool {
+        !lanURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+            !wanURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     private var step3CloudSetup: some View {
         VStack(spacing: 14) {
             ScrollView(showsIndicators: false) {
@@ -383,23 +364,18 @@ public struct OnboardingView: View {
                         }
                         .frame(width: 52, height: 52)
 
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("连接家庭云盘（WebDAV）")
-                                .font(.system(size: 20, weight: .bold, design: .rounded))
-                                .foregroundStyle(palette.textPrimary)
-                            Text("在家走局域网高速播放，外出自动切外网或离线缓存")
-                                .font(AppTypography.bodyMeta)
-                                .foregroundStyle(palette.textSecondary)
-                        }
+                        Text("家庭云盘（WebDAV）")
+                            .font(.system(size: 20, weight: .bold, design: .rounded))
+                            .foregroundStyle(palette.textPrimary)
                     }
                     .padding(.top, 8)
 
                     VStack(spacing: 12) {
-                        formField(title: "局域网地址（在家高速直连）", placeholder: "http://192.168.1.10:5005", text: $lanURL, keyboard: .URL)
-                        formField(title: "外网地址（外出自动切换，可选）", placeholder: "https://nas.example.com:5006", text: $wanURL, keyboard: .URL)
-                        formField(title: "英文素材根目录", placeholder: "/英语启蒙", text: $rootPath, keyboard: .default)
+                        formField(title: "局域网地址", placeholder: "http://192.168.1.10:5005", text: $lanURL, keyboard: .URL)
+                        formField(title: "外网地址（可选）", placeholder: "https://nas.example.com:5006", text: $wanURL, keyboard: .URL)
+                        formField(title: "音频根目录", placeholder: "/英语启蒙", text: $rootPath, keyboard: .default)
                         formField(title: "账号", placeholder: "webdav_user", text: $username, keyboard: .default)
-                        secureFormField(title: "密码（加密存入系统钥匙串）", placeholder: "请输入密码", text: $password)
+                        secureFormField(title: "密码", placeholder: "请输入密码", text: $password)
                     }
                     .padding(16)
                     .background(cardSurface)
@@ -430,7 +406,8 @@ public struct OnboardingView: View {
                         .padding(.vertical, 13)
                         .background(RoundedRectangle(cornerRadius: AppRadius.strip, style: .continuous).fill(palette.accentSoft))
                     }
-                    .disabled(vm.isTestingConnection)
+                    .disabled(vm.isTestingConnection || !hasWebDAVHost)
+                    .opacity(hasWebDAVHost ? 1 : 0.45)
                     .buttonStyle(SpringPressButtonStyle())
 
                     if let message = vm.connectionTestMessage {
@@ -481,6 +458,8 @@ public struct OnboardingView: View {
                         .padding(.vertical, 15)
                         .background(Capsule().fill(palette.accentGradient))
                 }
+                .disabled(!hasWebDAVHost)
+                .opacity(hasWebDAVHost ? 1 : 0.45)
                 .buttonStyle(SpringPressButtonStyle())
             }
             .padding(.horizontal, AppSpacing.pageHorizontal)

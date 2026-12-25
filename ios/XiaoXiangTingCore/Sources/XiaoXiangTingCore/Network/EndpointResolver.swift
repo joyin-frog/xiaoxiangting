@@ -144,6 +144,7 @@ public actor EndpointResolver {
     private var pathMonitor: NWPathMonitor?
     private var isMonitoring: Bool = false
     private var resolveTask: Task<Void, Never>?
+    private var resolveGeneration: UInt64 = 0
 
     private var callbacks: [UUID: @Sendable (ResolvedEndpoint) -> Void] = [:]
     private var streamContinuations: [UUID: AsyncStream<ResolvedEndpoint>.Continuation] = [:]
@@ -231,14 +232,18 @@ public actor EndpointResolver {
     /// Pass `interfaceOverride` in tests or when simulating Wi-Fi / 5G / Airplane transitions.
     @discardableResult
     public func resolveNow(interfaceOverride: NetworkInterfaceKind? = nil) async -> ResolvedEndpoint {
+        resolveGeneration &+= 1
+        let expectedGeneration = resolveGeneration
         let interface = interfaceOverride ?? currentInterface
         if let interfaceOverride {
             currentInterface = interfaceOverride
         }
 
         let resolved = await evaluateEndpoint(for: interface, config: configuration)
-        applyResolvedEndpoint(resolved)
-        return resolved
+        if !Task.isCancelled && resolveGeneration == expectedGeneration {
+            applyResolvedEndpoint(resolved)
+        }
+        return currentEndpoint
     }
 
     /// Creates a `WebDAVClient` bound to the currently active endpoint (LAN or WAN), or `nil` if offline.
@@ -269,7 +274,7 @@ public actor EndpointResolver {
         currentInterface = newInterface
         resolveTask?.cancel()
         resolveTask = Task { [weak self] in
-            guard let self else { return }
+            guard let self, !Task.isCancelled else { return }
             _ = await self.resolveNow(interfaceOverride: newInterface)
         }
     }
@@ -329,6 +334,9 @@ public actor EndpointResolver {
                     password: config.password,
                     timeout: config.lanTimeout
                 )
+                if Task.isCancelled {
+                    return currentEndpoint
+                }
                 if lanOK {
                     return ResolvedEndpoint(
                         mode: .lan,
@@ -340,7 +348,7 @@ public actor EndpointResolver {
             }
 
             // Fallback to WAN with 5s timeout
-            if let wanURL = config.wanBaseURL {
+            if !Task.isCancelled, let wanURL = config.wanBaseURL {
                 let wanOK = await prober.probe(
                     baseURL: wanURL,
                     rootPath: config.rootPath,
@@ -348,6 +356,9 @@ public actor EndpointResolver {
                     password: config.password,
                     timeout: config.wanTimeout
                 )
+                if Task.isCancelled {
+                    return currentEndpoint
+                }
                 if wanOK {
                     return ResolvedEndpoint(
                         mode: .wan,

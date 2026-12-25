@@ -652,6 +652,44 @@ public struct CompanionLogRecord: Codable, Sendable, Equatable, Hashable, Identi
     }
 }
 
+/// Aggregated per-track audio listening summary for a given logical date (collapsing
+/// 30-second incremental checkpoints into one clean row with exact underlying `eventIds`).
+public struct AudioListeningSummary: Codable, Sendable, Equatable, Hashable, Identifiable {
+    public var id: String { "\(logicalDate)|\(trackId)|\(stageId)|\(seriesId)" }
+    public var profileId: String
+    public var logicalDate: String
+    public var trackId: String
+    public var stageId: String
+    public var seriesId: String
+    public var totalEffectiveSec: Int
+    public var eventIds: [String]
+    public var latestCreatedAt: Int64
+
+    public var roundedMinutes: Int {
+        max(1, Int((Double(totalEffectiveSec) / 60.0).rounded()))
+    }
+
+    public init(
+        profileId: String = "default",
+        logicalDate: String,
+        trackId: String,
+        stageId: String,
+        seriesId: String,
+        totalEffectiveSec: Int,
+        eventIds: [String],
+        latestCreatedAt: Int64
+    ) {
+        self.profileId = profileId
+        self.logicalDate = logicalDate
+        self.trackId = trackId
+        self.stageId = stageId
+        self.seriesId = seriesId
+        self.totalEffectiveSec = max(0, totalEffectiveSec)
+        self.eventIds = eventIds
+        self.latestCreatedAt = latestCreatedAt
+    }
+}
+
 public struct FolderBinding: Codable, Sendable, Equatable, Hashable, Identifiable {
     public var id: String { folderPath }
     public var folderPath: String
@@ -708,23 +746,6 @@ public struct SeriesPreference: Codable, Sendable, Equatable, Hashable, Identifi
         self.seriesId = seriesId
         self.hidden = hidden
         self.groupByFolder = groupByFolder
-        self.updatedAt = updatedAt
-    }
-}
-
-public struct StageGoal: Codable, Sendable, Equatable, Hashable, Identifiable {
-    public var id: String { stageId }
-    public var stageId: String
-    public var targetHoursMin: Int
-    public var updatedAt: Int64
-
-    public init(
-        stageId: String,
-        targetHoursMin: Int,
-        updatedAt: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
-    ) {
-        self.stageId = stageId
-        self.targetHoursMin = targetHoursMin
         self.updatedAt = updatedAt
     }
 }

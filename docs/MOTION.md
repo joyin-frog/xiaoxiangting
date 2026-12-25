@@ -1,7 +1,7 @@
 # MOTION.md — 小象听（XiaoXiangTing）专属组件与物理动效规范
 
 > **文档定位**：结合 `d3motion-pro`（弹簧物理引擎、同心圆角、27 套微交互配方、Anti-Slop 清单）与 `d3motion-updated`（产品专属因果叙事、Swap Test、Freeze Test、可中断性与无障碍准则），为 **小象听 V1.0（iOS SwiftUI 原生实现）** 定义全套可复用交互组件、物理弹簧参数、动效状态机与触感配对规范。
-> **配套文档**：功能与数据契约见 `docs/spec/SPEC.md`，色彩与视觉布局见 `docs/DESIGN.md` 与 `docs/xiaoxiangting_sky_prototype.html`。
+> **配套文档**：功能与数据契约见 `docs/spec/SPEC.md`，色彩与视觉布局见 `docs/DESIGN.md` 与 `shared/design_tokens.json`。
 
 ---
 
@@ -24,7 +24,7 @@
 | :--- | :---: | :---: | :--- | :--- | :--- |
 | **`follow`** | `900` | `50` | `.interpolatingSpring(mass: 1, stiffness: 900, damping: 50)` | 零延迟、零过冲、紧贴手指 | 果冻进度条跟手拖动、底栏跟手滑移、手势下拉 |
 | **`settle`** | `280` | `22` | `.interpolatingSpring(mass: 1, stiffness: 280, damping: 22)` | 松手后极克制的 1 次微落位 | 进度条松手归位、7 天柱图选中、缓存分段条伸缩 |
-| **`soft`** | `260` | `24` | `.interpolatingSpring(mass: 1, stiffness: 260, damping: 24)` | 温润稳重、几乎无回弹 | 双悬浮胶囊收拢/展开、全屏陪读计时入场、「更多设置」折叠展开 |
+| **`soft`** | `260` | `24` | `.interpolatingSpring(mass: 1, stiffness: 260, damping: 24)` | 温润稳重、几乎无回弹 | 双悬浮胶囊收拢/展开、全屏陪读计时入场、「高级与维护」折叠展开 |
 | **`lead`** | `620` | `36` | `.interpolatingSpring(mass: 1, stiffness: 620, damping: 36)` | 前沿敏捷牵引 | 5 格底栏与筛选胶囊「液态弹性底托」的前进边 |
 | **`trail`** | `190` | `19` | `.interpolatingSpring(mass: 1, stiffness: 190, damping: 19)` | 后沿柔韧追随（与 `lead` 产生弹性拉伸） | 5 格底栏与筛选胶囊「液态弹性底托」的尾随边 |
 | **`pop`** | `520` | `16` | `.interpolatingSpring(mass: 1, stiffness: 520, damping: 16)` | 轻快情绪回弹 | 收藏红心爆裂、圆圈对号勾选、今日进度环微弹、`✓ 已达标` 点亮 |
@@ -147,7 +147,7 @@
   - 收藏（`false → true`）：心形 `scale(1 → 0.78 → 1.24 → 1.0)`（`pop 520, 16`），同时 6 颗极简圆形小粒子沿 60° 均分角径向飞出 `18pt` 并渐隐缩小（`360ms`，用 `Canvas` 绘制零视图开销）；
   - 取消收藏（`true → false`）：无粒子，仅心形柔和回灰（`xswap 180ms`），明确区分正向情绪与撤销操作。
 - **独立「设置」页（替代原折叠手风琴）**：
-  - 「我的」页底部改为简洁的齿轮图标「设置 ›」入口，点击 push 进入独立 `SettingsView`（全屏延伸天空渐变顶部 + 左边缘右滑返回），低频配置按「连接与曲库」「规则与外观」「数据与诊断」分组收纳。
+  - 「我的」页底部改为简洁的齿轮图标「设置 ›」入口，点击 push 进入独立 `SettingsView`（全屏延伸天空渐变顶部 + 左边缘右滑返回），低频配置按「曲库与归类」「熏听与习惯」「数据与同步」「高级与维护」分组收纳。
 
 ---
 

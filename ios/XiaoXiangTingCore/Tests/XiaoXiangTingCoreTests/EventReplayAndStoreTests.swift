@@ -232,9 +232,9 @@ final class EventReplayAndStoreTests: XCTestCase {
         XCTAssertEqual(stage1Goal, expected.stage1TargetHoursMin)
     }
 
-    // MARK: - All 12 Event Types JSONL Codec & Disk WAL Persistence
+    // MARK: - All 13 Event Types JSONL Codec & Disk WAL Persistence
 
-    func testAll12EventTypesJSONLRoundTripAndDiskSQLitePersistence() throws {
+    func testAll13EventTypesJSONLRoundTripAndDiskSQLitePersistence() throws {
         let tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("xxt-sqlite-test-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
@@ -247,37 +247,40 @@ final class EventReplayAndStoreTests: XCTestCase {
             EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 1, payload: .trackListened(
                 TrackListenedPayload(trackId: "t1", stageId: "stage-1", seriesId: "r1-wow-s1-3", effectiveSec: 300, completionRatio: 0.9, sourceType: .daily, deviceMode: .local)
             )),
-            EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 2, payload: .trackReadToggled(
+            EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 2, payload: .trackListenedDeleted(
+                TrackListenedDeletedPayload(targetLogicalDate: "2026-12-23", trackId: "t1")
+            )),
+            EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 3, payload: .trackReadToggled(
                 TrackReadToggledPayload(trackId: "t1", isRead: true)
             )),
-            EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 3, payload: .reviewCompleted(
+            EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 4, payload: .reviewCompleted(
                 ReviewCompletedPayload(trackId: "t1", prevStepIndex: 0, prevDueDate: "2026-12-24", newStepIndex: 1, nextDueDate: "2026-12-24", trigger: .auto80pct)
             )),
-            EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 4, payload: .reviewReverted(
+            EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 5, payload: .reviewReverted(
                 ReviewRevertedPayload(trackId: "t1", targetEventId: "prev-evt", restoredStepIndex: 0, restoredDueDate: "2026-12-24", restoredLastCompletedDate: nil)
             )),
-            EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 5, payload: .trackFavoriteToggled(
+            EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 6, payload: .trackFavoriteToggled(
                 TrackFavoriteToggledPayload(trackId: "t1", isFavorite: true)
             )),
-            EventRecord(eventId: "comp-evt-1", deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 6, payload: .companionLogged(
+            EventRecord(eventId: "comp-evt-1", deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 7, payload: .companionLogged(
                 CompanionLoggedPayload(stageId: "stage-1", seriesId: nil, categoryKey: .storybook, durationMin: 12, isCustom: true, title: "自定义绘本")
             )),
-            EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 7, payload: .companionUpdated(
+            EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 8, payload: .companionUpdated(
                 CompanionUpdatedPayload(targetEventId: "comp-evt-1", stageId: "stage-1", seriesId: nil, categoryKey: .storybook, durationMin: 15, isCustom: true, title: "自定义绘本(改)")
             )),
-            EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 8, payload: .companionDeleted(
+            EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 9, payload: .companionDeleted(
                 CompanionDeletedPayload(targetEventId: "comp-evt-1")
             )),
-            EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 9, payload: .folderBound(
+            EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 10, payload: .folderBound(
                 FolderBoundPayload(folderPath: "/custom/dir", stageId: "stage-2", seriesId: "r2-raz-b", categoryKey: .graded)
             )),
-            EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 10, payload: .stageChanged(
+            EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 11, payload: .stageChanged(
                 StageChangedPayload(stageId: "stage-2")
             )),
-            EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 11, payload: .seriesVisibilityChanged(
+            EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 12, payload: .seriesVisibilityChanged(
                 SeriesVisibilityChangedPayload(seriesId: "r1-peppa", hidden: true)
             )),
-            EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 12, payload: .stageGoalUpdated(
+            EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 13, payload: .stageGoalUpdated(
                 StageGoalUpdatedPayload(stageId: "stage-2", targetHoursMin: 120)
             ))
         ]
@@ -306,13 +309,13 @@ final class EventReplayAndStoreTests: XCTestCase {
                 )
             ])
             let inserted = try store.mergeEvents(decoded)
-            XCTAssertEqual(inserted, 12)
+            XCTAssertEqual(inserted, 13)
         }
 
         // Reopen DB from disk and verify projections persisted
         do {
             let reopened = try EventStore(path: dbPath)
-            XCTAssertEqual(try reopened.allEvents().count, 12)
+            XCTAssertEqual(try reopened.allEvents().count, 13)
             let track = try XCTUnwrap(reopened.track(id: "t1"))
             XCTAssertTrue(track.isFavorite)
             XCTAssertTrue(track.isRead)
@@ -332,5 +335,95 @@ final class EventReplayAndStoreTests: XCTestCase {
         }
         XCTAssertEqual(Set(ids).count, 200)
         XCTAssertEqual(ids, ids.sorted(), "UUIDv7 IDs generated sequentially must be monotonically ordered")
+    }
+
+    func testSchemaV2MultiSourcePathsAndMultiProfileReviewSchedules() throws {
+        let store = try EventStore.inMemory()
+        try store.upsertTracks([
+            TrackRecord(
+                id: "t-webdav",
+                relativePath: "/RAZ/aa/01.mp3",
+                fileFingerprint: "fp-webdav",
+                fileSizeBytes: 1000,
+                displayTitle: "01",
+                stageId: "stage-1",
+                seriesId: "r1-raz-aa-a",
+                categoryKey: .graded,
+                durationSec: 120,
+                sourceKind: .webdav
+            ),
+            TrackRecord(
+                id: "t-local",
+                relativePath: "/RAZ/aa/01.mp3",
+                fileFingerprint: "fp-local",
+                fileSizeBytes: 1000,
+                displayTitle: "01",
+                stageId: "stage-1",
+                seriesId: "r1-raz-aa-a",
+                categoryKey: .graded,
+                durationSec: 120,
+                sourceKind: .local
+            )
+        ])
+        XCTAssertEqual(try store.allTracks().count, 2)
+
+        // Two profiles can hold independent review schedules for the same track
+        try store.appendEvent(EventRecord(
+            eventId: EventIDGenerator.nextID(),
+            profileId: "kid-a",
+            deviceId: "dev-1",
+            logicalDate: "2026-12-20",
+            payload: .trackMarkedRead(TrackMarkedReadPayload(trackId: "t-webdav", isRead: true))
+        ))
+        try store.appendEvent(EventRecord(
+            eventId: EventIDGenerator.nextID(),
+            profileId: "kid-b",
+            deviceId: "dev-1",
+            logicalDate: "2026-12-21",
+            payload: .trackMarkedRead(TrackMarkedReadPayload(trackId: "t-webdav", isRead: true))
+        ))
+        XCTAssertEqual(try store.reviewSchedule(trackId: "t-webdav", profileId: "kid-a")?.nextDueDate, "2026-12-21")
+        XCTAssertEqual(try store.reviewSchedule(trackId: "t-webdav", profileId: "kid-b")?.nextDueDate, "2026-12-22")
+
+        // companionUpdated syncs added/removed D+1 linked tracks cleanly
+        let logId = EventIDGenerator.nextID()
+        try store.appendEvent(EventRecord(
+            eventId: logId,
+            profileId: "kid-c",
+            deviceId: "dev-1",
+            logicalDate: "2026-12-20",
+            payload: .companionLogged(CompanionLoggedPayload(
+                stageId: "stage-1",
+                seriesId: "r1-raz-aa-a",
+                categoryKey: .graded,
+                durationMin: 15,
+                isCustom: false,
+                title: "RAZ",
+                linkedTrackIds: ["t-webdav"],
+                enqueueD1: true
+            ))
+        ))
+        XCTAssertNotNil(try store.reviewSchedule(trackId: "t-webdav", profileId: "kid-c"))
+        XCTAssertNil(try store.reviewSchedule(trackId: "t-local", profileId: "kid-c"))
+
+        try store.appendEvent(EventRecord(
+            eventId: EventIDGenerator.nextID(),
+            profileId: "kid-c",
+            deviceId: "dev-1",
+            logicalDate: "2026-12-20",
+            payload: .companionUpdated(CompanionUpdatedPayload(
+                targetEventId: logId,
+                stageId: "stage-1",
+                seriesId: "r1-raz-aa-a",
+                categoryKey: .graded,
+                durationMin: 20,
+                isCustom: false,
+                title: "RAZ",
+                linkedTrackIds: ["t-local"],
+                enqueueD1: true
+            ))
+        ))
+        XCTAssertNil(try store.reviewSchedule(trackId: "t-webdav", profileId: "kid-c"))
+        XCTAssertNotNil(try store.reviewSchedule(trackId: "t-local", profileId: "kid-c"))
     }
 }

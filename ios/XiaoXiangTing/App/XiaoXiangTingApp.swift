@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import XiaoXiangTingCore
 
 @main
@@ -17,10 +18,20 @@ public struct XiaoXiangTingApp: App {
                         await vm.handleIncomingURL(url)
                     }
                 }
-                .onChange(of: scenePhase, initial: true) { _, newPhase in
-                    if newPhase == .active {
+                .onChange(of: scenePhase, initial: false) { _, newPhase in
+                    switch newPhase {
+                    case .active:
                         vm.handleSceneDidBecomeActive()
+                    case .inactive:
+                        vm.handleSceneWillResignActive()
+                    case .background:
+                        vm.handleSceneDidEnterBackground()
+                    @unknown default:
+                        break
                     }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)) { _ in
+                    vm.handleApplicationWillTerminate()
                 }
         }
     }

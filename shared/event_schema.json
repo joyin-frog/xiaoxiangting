@@ -18,6 +18,7 @@
       "type": "string",
       "enum": [
         "track_listened",
+        "track_listened_deleted",
         "track_read_toggled",
         "review_completed",
         "review_reverted",
@@ -55,6 +56,25 @@
               "completion_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
               "source_type": { "type": "string", "enum": ["daily", "series", "free"] },
               "device_mode": { "type": "string", "enum": ["local", "xiaomusic"] }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "track_listened_deleted" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["target_event_ids"],
+            "properties": {
+              "target_event_ids": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string" },
+                "description": "event_ids of the original track_listened events to delete"
+              }
             }
           }
         }

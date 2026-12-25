@@ -72,6 +72,7 @@ public enum EventIDGenerator {
 
 public enum EventType: String, Codable, Sendable, CaseIterable, Hashable {
     case trackListened = "track_listened"
+    case trackListenedDeleted = "track_listened_deleted"
     case trackReadToggled = "track_read_toggled"
     case reviewCompleted = "review_completed"
     case reviewReverted = "review_reverted"
@@ -125,6 +126,18 @@ public struct TrackListenedPayload: Codable, Sendable, Equatable, Hashable {
         case completionRatio = "completion_ratio"
         case sourceType = "source_type"
         case deviceMode = "device_mode"
+    }
+}
+
+public struct TrackListenedDeletedPayload: Codable, Sendable, Equatable, Hashable {
+    public var targetEventIds: [String]
+
+    public init(targetEventIds: [String]) {
+        self.targetEventIds = targetEventIds
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case targetEventIds = "target_event_ids"
     }
 }
 
@@ -414,6 +427,7 @@ public struct StageGoalUpdatedPayload: Codable, Sendable, Equatable, Hashable {
 
 public enum EventPayload: Sendable, Equatable, Hashable {
     case trackListened(TrackListenedPayload)
+    case trackListenedDeleted(TrackListenedDeletedPayload)
     case trackReadToggled(TrackReadToggledPayload)
     case reviewCompleted(ReviewCompletedPayload)
     case reviewReverted(ReviewRevertedPayload)
@@ -429,6 +443,7 @@ public enum EventPayload: Sendable, Equatable, Hashable {
     public var eventType: EventType {
         switch self {
         case .trackListened: return .trackListened
+        case .trackListenedDeleted: return .trackListenedDeleted
         case .trackReadToggled: return .trackReadToggled
         case .reviewCompleted: return .reviewCompleted
         case .reviewReverted: return .reviewReverted
@@ -449,6 +464,7 @@ public enum EventPayload: Sendable, Equatable, Hashable {
         let data: Data
         switch self {
         case .trackListened(let p): data = try encoder.encode(p)
+        case .trackListenedDeleted(let p): data = try encoder.encode(p)
         case .trackReadToggled(let p): data = try encoder.encode(p)
         case .reviewCompleted(let p): data = try encoder.encode(p)
         case .reviewReverted(let p): data = try encoder.encode(p)
@@ -475,6 +491,8 @@ public enum EventPayload: Sendable, Equatable, Hashable {
         switch type {
         case .trackListened:
             return .trackListened(try decoder.decode(TrackListenedPayload.self, from: data))
+        case .trackListenedDeleted:
+            return .trackListenedDeleted(try decoder.decode(TrackListenedDeletedPayload.self, from: data))
         case .trackReadToggled:
             return .trackReadToggled(try decoder.decode(TrackReadToggledPayload.self, from: data))
         case .reviewCompleted:
@@ -561,6 +579,8 @@ public struct EventRecord: Codable, Sendable, Equatable, Hashable, Identifiable 
         switch type {
         case .trackListened:
             self.payload = .trackListened(try c.decode(TrackListenedPayload.self, forKey: .payload))
+        case .trackListenedDeleted:
+            self.payload = .trackListenedDeleted(try c.decode(TrackListenedDeletedPayload.self, forKey: .payload))
         case .trackReadToggled:
             self.payload = .trackReadToggled(try c.decode(TrackReadToggledPayload.self, forKey: .payload))
         case .reviewCompleted:
@@ -598,6 +618,7 @@ public struct EventRecord: Codable, Sendable, Equatable, Hashable, Identifiable 
 
         switch payload {
         case .trackListened(let p): try c.encode(p, forKey: .payload)
+        case .trackListenedDeleted(let p): try c.encode(p, forKey: .payload)
         case .trackReadToggled(let p): try c.encode(p, forKey: .payload)
         case .reviewCompleted(let p): try c.encode(p, forKey: .payload)
         case .reviewReverted(let p): try c.encode(p, forKey: .payload)

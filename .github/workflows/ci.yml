@@ -5,26 +5,48 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  ios-ci:
-    name: Validate, Test & Build (iOS)
-    runs-on: macos-latest
+  validate-contracts:
+    name: Validate JSON Contracts & Shared Parity
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Validate shared JSON contracts & plists
+      - name: Validate shared JSON contracts & asset catalogs
         run: |
           for file in shared/*.json shared/fixtures/*.json ios/XiaoXiangTing/Resources/*.json; do
             echo "Checking $file"
             python3 -m json.tool "$file" > /dev/null
           done
-          plutil -lint ios/XiaoXiangTing/Resources/Info.plist ios/XiaoXiangTing/Resources/XiaoXiangTing.entitlements
+          while IFS= read -r -d '' file; do
+            echo "Checking $file"
+            python3 -m json.tool "$file" > /dev/null
+          done < <(find ios/XiaoXiangTing/Resources/Assets.xcassets -name 'Contents.json' -print0)
+          diff -u shared/design_tokens.json ios/XiaoXiangTing/Resources/design_tokens.json
+          diff -u shared/roadmap_seed.json ios/XiaoXiangTing/Resources/roadmap_seed.json
+
+  ios-ci:
+    name: Lint Plists, Test Core & Build (iOS)
+    needs: validate-contracts
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Lint plists and entitlements
+        run: |
+          plutil -lint \
+            ios/XiaoXiangTing/Resources/Info.plist \
+            ios/XiaoXiangTing/Resources/XiaoXiangTing.entitlements \
+            ios/XiaoXiangTingWidgetExtension/Info.plist \
+            ios/XiaoXiangTingWidgetExtension/XiaoXiangTingWidgetExtension.entitlements
 
       - name: Run XiaoXiangTingCore Swift Package tests
         working-directory: ios/XiaoXiangTingCore

@@ -186,6 +186,7 @@ public final class XiaoMusicClient: Sendable {
         sourceType: PlaybackSourceType,
         logicalDate: String,
         localDeviceId: String,
+        activeStageId: String? = nil,
         profileId: String = EventRecord.defaultProfileId,
         estimatedDurationSec: Int? = nil,
         createdAt: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
@@ -197,6 +198,7 @@ public final class XiaoMusicClient: Sendable {
             sourceType: sourceType,
             logicalDate: logicalDate,
             localDeviceId: localDeviceId,
+            activeStageId: activeStageId,
             profileId: profileId,
             estimatedDurationSec: estimatedDurationSec,
             createdAt: createdAt
@@ -217,6 +219,7 @@ public final class XiaoMusicClient: Sendable {
         sourceType: PlaybackSourceType = .daily,
         logicalDate: String,
         localDeviceId: String,
+        activeStageId: String? = nil,
         profileId: String = EventRecord.defaultProfileId,
         createdAt: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
     ) async throws -> XiaoMusicPushResult {
@@ -252,6 +255,7 @@ public final class XiaoMusicClient: Sendable {
                 sourceType: sourceType,
                 logicalDate: logicalDate,
                 localDeviceId: localDeviceId,
+                activeStageId: activeStageId,
                 profileId: profileId,
                 createdAt: timestampCursor
             )
@@ -288,14 +292,16 @@ public final class XiaoMusicClient: Sendable {
         sourceType: PlaybackSourceType,
         logicalDate: String,
         localDeviceId: String,
+        activeStageId: String? = nil,
         profileId: String = EventRecord.defaultProfileId,
         estimatedDurationSec: Int? = nil,
         createdAt: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
     ) -> EventRecord {
         let effectiveSec = max(1, estimatedDurationSec ?? (track.durationSec > 0 ? track.durationSec : defaultEstimatedDurationSec))
+        let resolvedStageId = (track.stageId == "stage-extra" ? (activeStageId ?? track.stageId) : track.stageId)
         let payload = TrackListenedPayload(
             trackId: track.id,
-            stageId: track.stageId,
+            stageId: resolvedStageId,
             seriesId: track.seriesId,
             effectiveSec: effectiveSec,
             completionRatio: 1.0,

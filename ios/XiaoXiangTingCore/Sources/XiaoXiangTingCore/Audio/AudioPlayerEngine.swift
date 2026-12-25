@@ -113,9 +113,19 @@ public struct EffectivePlaybackTracker: Sendable, Equatable {
 
     public func evaluate(threshold: Double = EbbinghausEngine.autoCompleteThreshold) -> EffectivePlaybackResult {
         let all = allSegmentsIncludingActive()
-        let effectiveDuration = durationSec > 0 ? durationSec : max(lastPositionSec, all.map(\.end).max() ?? 0)
+        guard durationSec > 0 else {
+            let maxPos = max(lastPositionSec, all.map(\.end).max() ?? 0)
+            let merged = maxPos > 0 ? EbbinghausEngine.mergeSegments(all, clampTo: maxPos) : []
+            let effectiveSec = merged.reduce(0.0) { $0 + $1.length }
+            return EffectivePlaybackResult(
+                mergedSegments: merged,
+                effectiveSec: effectiveSec,
+                completionRatio: 0,
+                isCompleted: false
+            )
+        }
         return EbbinghausEngine.evaluatePlayback(
-            durationSec: effectiveDuration,
+            durationSec: durationSec,
             segments: all,
             threshold: threshold
         )
@@ -325,6 +335,9 @@ public final class AudioPlayerEngine {
     public var fallbackWebDAVClient: WebDAVClient?
     public var autoCacheWhilePlaying: Bool
     public var rolloverHour: Int
+    /// Periodic checkpoint interval (seconds) for flushing effective listening progress to storage
+    /// so long tracks never lose progress if the process is terminated mid-playback.
+    public var periodicFlushIntervalSec: Int = 30
 
     /// Optional stream resolver for cloud drives such as Baidu Pan (`(streamURL, httpHeaders)`).
     public var externalStreamResolver: (@Sendable (TrackRecord) async throws -> (url: URL, headers: [String: String]))?
@@ -351,7 +364,17 @@ public final class AudioPlayerEngine {
     public var onEndpointSwitchedForPlayback: (@MainActor (ResolvedEndpoint, Double) -> Void)?
     public var onNextTrackRequested: (@MainActor () -> Void)?
     public var onPreviousTrackRequested: (@MainActor () -> Void)?
+    public var onPlaybackCheckpoint: (@MainActor (AudioPlaybackSnapshot) -> Void)?
     public var onError: (@MainActor (AudioEngineError) -> Void)?
+    /// Optional host-app background task hooks (injected by the main iOS app via `UIApplication.shared`
+    /// so `XiaoXiangTingCore` stays 100% App-Extension-safe for Widget & Live Activity targets).
+    public var beginBackgroundTaskHandler: (@MainActor (_ name: String, _ expiration: @escaping @MainActor () -> Void) -> Int)?
+    public var endBackgroundTaskHandler: (@MainActor (_ token: Int) -> Void)?
+
+    #if canImport(UIKit) && !os(watchOS)
+    /// Optional artwork provider for Lock Screen / Control Center Now Playing card.
+    public var nowPlayingArtworkProvider: (@MainActor (TrackRecord) -> UIImage?)?
+    #endif
 
     // MARK: Private AVPlayer & Tracking State
 
@@ -386,13 +409,21 @@ public final class AudioPlayerEngine {
     private var timeObserverToken: Any?
     private let itemObservers = ObserverTokenBox()
     private let sessionObservers = ObserverTokenBox()
+    private var itemStatusObservation: NSKeyValueObservation?
+    private var loadGeneration: UInt64 = 0
     private var sleepTimerDeadline: Date?
     private var endpointMonitorTask: Task<Void, Never>?
     private var backgroundCacheTask: Task<Void, Never>?
-    private var wasPlayingBeforeInterruption: Bool = false
+    private var prefetchCacheTask: Task<Void, Never>?
+    private var stallRecoveryTask: Task<Void, Never>?
+    private var stallRetryCount: Int = 0
+    private var transitionBackgroundTaskToken: Int?
 
     #if canImport(UIKit) && !os(watchOS)
+    private var lastNowPlayingSyncAt: Date = .distantPast
+    private var wasPlayingBeforeInterruption: Bool = false
     private var remoteCommandsConfigured: Bool = false
+    private var remoteCommandTargets: [(MPRemoteCommand, Any)] = []
     #endif
 
     // MARK: - Init & Lifecycle
@@ -428,21 +459,85 @@ public final class AudioPlayerEngine {
     deinit {
         endpointMonitorTask?.cancel()
         backgroundCacheTask?.cancel()
+        prefetchCacheTask?.cancel()
+        stallRecoveryTask?.cancel()
+        if let token = timeObserverToken {
+            player.removeTimeObserver(token)
+        }
+        itemStatusObservation?.invalidate()
         itemObservers.removeAll()
         sessionObservers.removeAll()
     }
 
     public func tearDown() {
-        flushListeningReportIfNeeded()
+        loadGeneration &+= 1
+        flushCheckpointNow()
         stopPlayerInternal()
         if let token = timeObserverToken {
             player.removeTimeObserver(token)
             timeObserverToken = nil
         }
+        #if canImport(UIKit) && !os(watchOS)
+        removeRemoteCommandTargets()
+        #endif
         endpointMonitorTask?.cancel()
         endpointMonitorTask = nil
         backgroundCacheTask?.cancel()
         backgroundCacheTask = nil
+        prefetchCacheTask?.cancel()
+        prefetchCacheTask = nil
+        stallRecoveryTask?.cancel()
+        stallRecoveryTask = nil
+        endTransitionBackgroundTask()
+    }
+
+    /// Immediately flushes unrecorded effective listening seconds and emits a resume checkpoint.
+    /// Call when entering background or before app termination so zero listening time is lost.
+    public func flushCheckpointNow() {
+        if snapshot.isPlaying {
+            let pos = currentPlayerSeconds()
+            _ = tracker.advance(to: pos)
+            snapshot.currentSec = pos
+            syncTrackerIntoSnapshot()
+        }
+        flushListeningReportIfNeeded()
+        if snapshot.currentTrack != nil {
+            onPlaybackCheckpoint?(snapshot)
+        }
+    }
+
+    /// Proactively caches the next track in the background so background track transitions
+    /// play instantaneously from local disk without network stalls or iOS suspension gaps.
+    public func prefetchNextTrack(_ track: TrackRecord) {
+        guard autoCacheWhilePlaying, let cacheManager else { return }
+        if track.sourceKind == .local || track.sourceKind == .demo { return }
+        if (try? cacheManager.localFileURL(for: track.id, touchAccessTime: false)) != nil { return }
+
+        prefetchCacheTask?.cancel()
+        if track.sourceKind == .baiduPan {
+            guard let downloader = externalCacheDownloader else { return }
+            prefetchCacheTask = Task.detached(priority: .utility) {
+                _ = try? await cacheManager.cacheTrackFromExternalDownload(track, pinLevel: .auto) { destURL in
+                    try await downloader(track, destURL)
+                }
+            }
+            return
+        }
+
+        if track.sourceKind == .webdav {
+            let resolver = endpointResolver
+            let fallback = fallbackWebDAVClient
+            prefetchCacheTask = Task.detached(priority: .utility) {
+                let client: WebDAVClient?
+                if let resolver {
+                    client = await resolver.makeActiveWebDAVClient()
+                } else {
+                    client = fallback
+                }
+                guard let client else { return }
+                _ = try? await cacheManager.cacheTrack(track, using: client, pinLevel: .auto)
+            }
+        }
     }
 
     // MARK: - Primary Playback Controls
@@ -462,6 +557,10 @@ public final class AudioPlayerEngine {
             return false
         }
 
+        loadGeneration &+= 1
+        let expectedGeneration = loadGeneration
+        beginTransitionBackgroundTask()
+
         // Flush effective time for previous track before switching
         if let prev = snapshot.currentTrack, prev.id != track.id {
             flushListeningReportIfNeeded()
@@ -469,6 +568,9 @@ public final class AudioPlayerEngine {
 
         backgroundCacheTask?.cancel()
         backgroundCacheTask = nil
+        stallRecoveryTask?.cancel()
+        stallRecoveryTask = nil
+        stallRetryCount = 0
 
         let initialDuration = Double(max(0, track.durationSec))
         tracker.reset(durationSec: initialDuration)
@@ -487,18 +589,33 @@ public final class AudioPlayerEngine {
         snapshot.status = .loading
         notifyStateChanged()
 
-        return await loadAndStartItem(for: track, seekTo: startSec, autoPlay: true, resetTracker: true)
+        let started = await loadAndStartItem(
+            for: track,
+            seekTo: startSec,
+            autoPlay: true,
+            resetTracker: true,
+            expectedGeneration: expectedGeneration
+        )
+        if !started && loadGeneration == expectedGeneration {
+            endTransitionBackgroundTask()
+        }
+        return started
     }
 
     public func pause() {
         guard snapshot.isPlaying || snapshot.status == .loading || snapshot.status == .stalled else { return }
+        loadGeneration &+= 1
+        stallRecoveryTask?.cancel()
+        stallRecoveryTask = nil
         tracker.pause(at: currentPlayerSeconds())
         player.pause()
         snapshot.status = .paused
         syncTrackerIntoSnapshot()
         flushListeningReportIfNeeded()
-        updateNowPlayingInfo()
+        updateNowPlayingInfo(force: true)
+        onPlaybackCheckpoint?(snapshot)
         notifyStateChanged()
+        endTransitionBackgroundTask()
     }
 
     /// Called by upper layer when Companion Timer starts (strict mutual exclusion).
@@ -524,7 +641,8 @@ public final class AudioPlayerEngine {
         tracker.beginPlayback(at: pos)
         player.playImmediately(atRate: Float(snapshot.playbackRate.rawValue))
         snapshot.status = .playing
-        updateNowPlayingInfo()
+        updateNowPlayingInfo(force: true)
+        onPlaybackCheckpoint?(snapshot)
         notifyStateChanged()
         return true
     }
@@ -540,6 +658,9 @@ public final class AudioPlayerEngine {
     }
 
     public func stop() {
+        loadGeneration &+= 1
+        stallRecoveryTask?.cancel()
+        stallRecoveryTask = nil
         flushListeningReportIfNeeded()
         stopPlayerInternal()
         snapshot.status = .idle
@@ -548,8 +669,9 @@ public final class AudioPlayerEngine {
         snapshot.completionRatio = 0
         snapshot.mergedSegments = []
         snapshot.hasAutoCompleted = false
-        updateNowPlayingInfo()
+        updateNowPlayingInfo(force: true)
         notifyStateChanged()
+        endTransitionBackgroundTask()
     }
 
     public func seek(to seconds: Double) {
@@ -562,7 +684,8 @@ public final class AudioPlayerEngine {
         player.seek(to: cmTime, toleranceBefore: .zero, toleranceAfter: .zero)
 
         syncTrackerIntoSnapshot()
-        updateNowPlayingInfo()
+        updateNowPlayingInfo(force: true)
+        onPlaybackCheckpoint?(snapshot)
         notifyStateChanged()
     }
 
@@ -635,14 +758,17 @@ public final class AudioPlayerEngine {
         let resumeSec = currentPlayerSeconds()
         let wasPlaying = snapshot.isPlaying
         tracker.pause(at: resumeSec)
+        loadGeneration &+= 1
+        let expectedGeneration = loadGeneration
 
         let rebuilt = await loadAndStartItem(
             for: track,
             seekTo: resumeSec,
             autoPlay: wasPlaying,
-            resetTracker: false
+            resetTracker: false,
+            expectedGeneration: expectedGeneration
         )
-        if rebuilt {
+        if rebuilt && loadGeneration == expectedGeneration {
             onEndpointSwitchedForPlayback?(endpoint, resumeSec)
         }
     }
@@ -653,24 +779,45 @@ public final class AudioPlayerEngine {
         for track: TrackRecord,
         seekTo startSec: Double,
         autoPlay: Bool,
-        resetTracker: Bool
+        resetTracker: Bool,
+        expectedGeneration: UInt64
     ) async -> Bool {
+        guard loadGeneration == expectedGeneration else { return false }
+
         // 0. Permanent local imported library file (never subject to LRU eviction, always offline-ready!)
-        if track.sourceKind == .local,
-           let relPath = track.localLibraryPath,
-           let localURL = localLibraryManager?.fileURL(forLocalLibraryPath: relPath),
-           FileManager.default.fileExists(atPath: localURL.path) {
-            snapshot.isPlayingFromLocalCache = true
-            let asset = AVURLAsset(url: localURL)
-            attachAndPreparePlayerItem(asset: asset, seekTo: startSec, autoPlay: autoPlay, resetTracker: resetTracker)
-            return true
+        if track.sourceKind == .local {
+            if let relPath = track.localLibraryPath,
+               let localURL = localLibraryManager?.fileURL(forLocalLibraryPath: relPath),
+               FileManager.default.fileExists(atPath: localURL.path) {
+                snapshot.isPlayingFromLocalCache = true
+                let asset = AVURLAsset(url: localURL)
+                attachAndPreparePlayerItem(
+                    asset: asset,
+                    seekTo: startSec,
+                    autoPlay: autoPlay,
+                    resetTracker: resetTracker,
+                    expectedGeneration: expectedGeneration
+                )
+                return true
+            }
+            let err = AudioEngineError.playbackFailed("本地音频文件不存在")
+            snapshot.status = .failed(err.localizedDescription)
+            notifyStateChanged()
+            onError?(err)
+            return false
         }
 
         // 1. Offline-first: check persistent local cache
         if let localURL = try? cacheManager?.localFileURL(for: track.id, touchAccessTime: true) {
             snapshot.isPlayingFromLocalCache = true
             let asset = AVURLAsset(url: localURL)
-            attachAndPreparePlayerItem(asset: asset, seekTo: startSec, autoPlay: autoPlay, resetTracker: resetTracker)
+            attachAndPreparePlayerItem(
+                asset: asset,
+                seekTo: startSec,
+                autoPlay: autoPlay,
+                resetTracker: resetTracker,
+                expectedGeneration: expectedGeneration
+            )
             return true
         }
 
@@ -686,12 +833,19 @@ public final class AudioPlayerEngine {
             }
             do {
                 let resolved = try await resolver(track)
+                guard loadGeneration == expectedGeneration else { return false }
                 var options: [String: Any] = [:]
                 if !resolved.headers.isEmpty {
                     options["AVURLAssetHTTPHeaderFieldsKey"] = resolved.headers
                 }
                 let asset = AVURLAsset(url: resolved.url, options: options)
-                attachAndPreparePlayerItem(asset: asset, seekTo: startSec, autoPlay: autoPlay, resetTracker: resetTracker)
+                attachAndPreparePlayerItem(
+                    asset: asset,
+                    seekTo: startSec,
+                    autoPlay: autoPlay,
+                    resetTracker: resetTracker,
+                    expectedGeneration: expectedGeneration
+                )
 
                 if autoCacheWhilePlaying, let cacheManager, let downloader = externalCacheDownloader {
                     backgroundCacheTask?.cancel()
@@ -703,6 +857,7 @@ public final class AudioPlayerEngine {
                 }
                 return true
             } catch {
+                guard loadGeneration == expectedGeneration else { return false }
                 let err = AudioEngineError.playbackFailed(error.localizedDescription)
                 snapshot.status = .failed(err.localizedDescription)
                 notifyStateChanged()
@@ -718,9 +873,11 @@ public final class AudioPlayerEngine {
 
         if let resolver = endpointResolver {
             let ep = await resolver.currentEndpoint
+            guard loadGeneration == expectedGeneration else { return false }
             resolvedEndpoint = ep
             snapshot.endpointMode = ep.mode
             activeClient = await resolver.makeActiveWebDAVClient()
+            guard loadGeneration == expectedGeneration else { return false }
         } else {
             resolvedEndpoint = nil
             activeClient = fallbackWebDAVClient
@@ -761,7 +918,13 @@ public final class AudioPlayerEngine {
             options["AVURLAssetHTTPHeaderFieldsKey"] = headers
         }
         let asset = AVURLAsset(url: streamURL, options: options)
-        attachAndPreparePlayerItem(asset: asset, seekTo: startSec, autoPlay: autoPlay, resetTracker: resetTracker)
+        attachAndPreparePlayerItem(
+            asset: asset,
+            seekTo: startSec,
+            autoPlay: autoPlay,
+            resetTracker: resetTracker,
+            expectedGeneration: expectedGeneration
+        )
 
         // 3. Background edge-caching while streaming (LRU `.auto` pin)
         if autoCacheWhilePlaying, let cacheManager {
@@ -778,12 +941,23 @@ public final class AudioPlayerEngine {
         asset: AVURLAsset,
         seekTo startSec: Double,
         autoPlay: Bool,
-        resetTracker: Bool
+        resetTracker: Bool,
+        expectedGeneration: UInt64
     ) {
+        guard loadGeneration == expectedGeneration else { return }
         removeItemObservers()
 
         let item = AVPlayerItem(asset: asset)
         item.audioTimePitchAlgorithm = .timeDomain
+
+        itemStatusObservation = item.observe(\.status, options: [.new]) { [weak self] observedItem, _ in
+            guard observedItem.status == .failed else { return }
+            let message = observedItem.error?.localizedDescription ?? "音频加载失败"
+            Task { @MainActor [weak self] in
+                guard let self, self.loadGeneration == expectedGeneration else { return }
+                self.handleItemPlaybackFailure(message)
+            }
+        }
 
         let endObs = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemDidPlayToEndTime,
@@ -809,6 +983,17 @@ public final class AudioPlayerEngine {
         }
         itemObservers.append(failObs)
 
+        let stallObs = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemPlaybackStalled,
+            object: item,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.handleItemPlaybackStalled()
+            }
+        }
+        itemObservers.append(stallObs)
+
         player.replaceCurrentItem(with: item)
 
         let targetSec = max(0, startSec)
@@ -818,9 +1003,10 @@ public final class AudioPlayerEngine {
 
         if targetSec > 0 {
             let cmTime = CMTime(seconds: targetSec, preferredTimescale: 600)
-            player.seek(to: cmTime, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+            player.seek(to: cmTime, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
                 Task { @MainActor [weak self] in
-                    self?.finishAttachStartPlayback(autoPlay: autoPlay, targetSec: targetSec)
+                    guard let self, finished, self.loadGeneration == expectedGeneration else { return }
+                    self.finishAttachStartPlayback(autoPlay: autoPlay, targetSec: targetSec)
                 }
             }
         } else {
@@ -840,8 +1026,10 @@ public final class AudioPlayerEngine {
             snapshot.status = .paused
         }
         snapshot.currentSec = targetSec
-        updateNowPlayingInfo()
+        updateNowPlayingInfo(force: true)
+        onPlaybackCheckpoint?(snapshot)
         notifyStateChanged()
+        endTransitionBackgroundTask()
     }
 
     private func installPeriodicTimeObserver() {
@@ -857,22 +1045,44 @@ public final class AudioPlayerEngine {
     private func handlePeriodicTick(currentTimeSec: Double) {
         guard currentTimeSec.isFinite && currentTimeSec >= 0 else { return }
 
+        var durationUpdated = false
         if let itemDuration = player.currentItem?.duration.seconds,
-           itemDuration.isFinite && itemDuration > 0 {
+           itemDuration.isFinite && itemDuration > 0,
+           abs(itemDuration - snapshot.durationSec) > 0.5 {
             snapshot.durationSec = itemDuration
             tracker.updateDuration(itemDuration)
+            durationUpdated = true
         }
 
         snapshot.currentSec = currentTimeSec
 
-        if snapshot.isPlaying {
-            _ = tracker.advance(to: currentTimeSec)
-            syncTrackerIntoSnapshot()
+        if snapshot.status == .stalled && player.timeControlStatus == .playing {
+            snapshot.status = .playing
+            stallRetryCount = 0
+            stallRecoveryTask?.cancel()
+            stallRecoveryTask = nil
+        }
 
-            if let track = snapshot.currentTrack,
+        if snapshot.isPlaying {
+            stallRetryCount = 0
+            let eval = tracker.advance(to: currentTimeSec)
+            snapshot.effectiveSec = eval.effectiveSec
+            snapshot.completionRatio = eval.completionRatio
+            snapshot.mergedSegments = eval.mergedSegments
+
+            if !tracker.hasTriggeredAutoComplete && eval.isCompleted,
+               let track = snapshot.currentTrack,
                let autoCompleted = tracker.consumeAutoCompleteTrigger() {
                 snapshot.hasAutoCompleted = true
                 onTrackAutoCompleted?(track, autoCompleted)
+            }
+
+            // Periodic incremental checkpoint flush (every `periodicFlushIntervalSec`, default 30s)
+            // so even if the app is killed mid-track, at most a few seconds of listening are unrecorded.
+            let totalEffective = Int(eval.effectiveSec.rounded(.down))
+            if periodicFlushIntervalSec > 0 && (totalEffective - lastReportedEffectiveSec) >= periodicFlushIntervalSec {
+                flushListeningReportIfNeeded(precomputedEval: eval)
+                onPlaybackCheckpoint?(snapshot)
             }
 
             // Sleep timer check (15m / 30m)
@@ -891,7 +1101,7 @@ public final class AudioPlayerEngine {
             }
         }
 
-        updateNowPlayingInfo()
+        updateNowPlayingInfo(force: durationUpdated)
         notifyStateChanged()
     }
 
@@ -915,7 +1125,8 @@ public final class AudioPlayerEngine {
             snapshot.sleepRemainingSec = nil
             snapshot.status = .paused
             player.pause()
-            updateNowPlayingInfo()
+            updateNowPlayingInfo(force: true)
+            onPlaybackCheckpoint?(snapshot)
             notifyStateChanged()
             onSleepTimerTriggered?()
             return
@@ -938,44 +1149,124 @@ public final class AudioPlayerEngine {
             break
         }
 
+        // Hold a short background execution window so async next-track resolution (WebDAV/BaiduPan)
+        // finishes cleanly without iOS suspending the app during the track-to-track gap.
+        let generationBeforeCallback = loadGeneration
+        beginTransitionBackgroundTask()
         snapshot.status = .paused
-        updateNowPlayingInfo()
+        updateNowPlayingInfo(force: true)
         notifyStateChanged()
         if let track = snapshot.currentTrack {
             onTrackEnded?(track, snapshot.sourceType)
         }
+        // If no next track was started synchronously or asynchronously in this turn, release assertion shortly
+        let currentGen = loadGeneration
+        if currentGen == generationBeforeCallback {
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 250_000_000)
+                guard let self, self.loadGeneration == generationBeforeCallback, !self.snapshot.isPlaying else { return }
+                self.endTransitionBackgroundTask()
+            }
+        }
     }
 
     private func restartCurrentTrackForRepeat() {
+        let expectedGeneration = loadGeneration
         tracker.reset(durationSec: snapshot.durationSec)
         lastReportedEffectiveSec = 0
         snapshot.hasAutoCompleted = false
         snapshot.currentSec = 0
 
         let zero = CMTime.zero
-        player.seek(to: zero, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+        player.seek(to: zero, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
             Task { @MainActor [weak self] in
-                guard let self else { return }
+                guard let self, finished, self.loadGeneration == expectedGeneration else { return }
                 self.tracker.beginPlayback(at: 0)
                 self.player.playImmediately(atRate: Float(self.snapshot.playbackRate.rawValue))
                 self.snapshot.status = .playing
-                self.updateNowPlayingInfo()
+                self.updateNowPlayingInfo(force: true)
                 self.notifyStateChanged()
             }
         }
     }
 
+    private func handleItemPlaybackStalled() {
+        guard snapshot.isPlaying || snapshot.status == .stalled else { return }
+        guard let track = snapshot.currentTrack else { return }
+
+        snapshot.status = .stalled
+        flushListeningReportIfNeeded()
+        onPlaybackCheckpoint?(snapshot)
+        notifyStateChanged()
+
+        guard stallRetryCount < 3 else { return }
+        stallRetryCount += 1
+        let attempt = stallRetryCount
+        let delayNs: UInt64 = UInt64(attempt) * 1_500_000_000
+
+        beginTransitionBackgroundTask()
+        stallRecoveryTask?.cancel()
+        stallRecoveryTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: delayNs)
+            guard let self, !Task.isCancelled else { return }
+            guard self.snapshot.status == .stalled, self.snapshot.currentTrack?.id == track.id else {
+                self.endTransitionBackgroundTask()
+                return
+            }
+
+            // First try gently kicking the existing buffer; give AVPlayer 0.6s to resume before tearing down.
+            if attempt == 1 {
+                #if canImport(UIKit) && !os(watchOS)
+                self.activateAudioSession()
+                #endif
+                self.player.playImmediately(atRate: Float(self.snapshot.playbackRate.rawValue))
+                try? await Task.sleep(nanoseconds: 600_000_000)
+                guard !Task.isCancelled else { return }
+                if self.player.timeControlStatus == .playing {
+                    self.snapshot.status = .playing
+                    self.updateNowPlayingInfo(force: true)
+                    self.notifyStateChanged()
+                    self.endTransitionBackgroundTask()
+                    return
+                }
+                guard self.snapshot.status == .stalled, self.snapshot.currentTrack?.id == track.id else {
+                    self.endTransitionBackgroundTask()
+                    return
+                }
+            }
+
+            let resumeSec = self.currentPlayerSeconds()
+            self.tracker.pause(at: resumeSec)
+            self.loadGeneration &+= 1
+            let expectedGeneration = self.loadGeneration
+            let restarted = await self.loadAndStartItem(
+                for: track,
+                seekTo: resumeSec,
+                autoPlay: true,
+                resetTracker: false,
+                expectedGeneration: expectedGeneration
+            )
+            if !restarted && self.loadGeneration == expectedGeneration {
+                self.endTransitionBackgroundTask()
+            }
+        }
+    }
+
     private func handleItemPlaybackFailure(_ message: String) {
+        stallRecoveryTask?.cancel()
+        stallRecoveryTask = nil
         tracker.pause(at: currentPlayerSeconds())
         flushListeningReportIfNeeded()
         snapshot.status = .failed(message)
+        onPlaybackCheckpoint?(snapshot)
         notifyStateChanged()
         onError?(.playbackFailed(message))
+        endTransitionBackgroundTask()
     }
 
-    private func flushListeningReportIfNeeded() {
+    private func flushListeningReportIfNeeded(precomputedEval: EffectivePlaybackResult? = nil) {
         guard let track = snapshot.currentTrack else { return }
-        let eval = tracker.evaluate()
+        let eval = precomputedEval ?? tracker.evaluate()
         let totalEffective = Int(eval.effectiveSec.rounded(.down))
         let deltaSec = totalEffective - lastReportedEffectiveSec
         guard deltaSec > 0 else { return }
@@ -1018,6 +1309,8 @@ public final class AudioPlayerEngine {
     }
 
     private func removeItemObservers() {
+        itemStatusObservation?.invalidate()
+        itemStatusObservation = nil
         itemObservers.removeAll()
     }
 
@@ -1034,6 +1327,24 @@ public final class AudioPlayerEngine {
 
     private func notifyStateChanged() {
         onStateChanged?(snapshot)
+    }
+
+    // MARK: - Background Transition Task Protection (Extension-Safe via Injected Hooks)
+
+    private func beginTransitionBackgroundTask() {
+        guard transitionBackgroundTaskToken == nil, let handler = beginBackgroundTaskHandler else { return }
+        let token = handler("XiaoXiangTingAudioTransition") { [weak self] in
+            self?.endTransitionBackgroundTask()
+        }
+        if token >= 0 {
+            transitionBackgroundTaskToken = token
+        }
+    }
+
+    private func endTransitionBackgroundTask() {
+        guard let token = transitionBackgroundTaskToken else { return }
+        transitionBackgroundTaskToken = nil
+        endBackgroundTaskHandler?(token)
     }
 
     // MARK: - iOS AVAudioSession, MPNowPlayingInfoCenter & MPRemoteCommandCenter
@@ -1083,14 +1394,38 @@ public final class AudioPlayerEngine {
             }
         }
         sessionObservers.append(routeObs)
+
+        let resetObs = center.addObserver(
+            forName: AVAudioSession.mediaServicesWereResetNotification,
+            object: AVAudioSession.sharedInstance(),
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.handleMediaServicesReset()
+            }
+        }
+        sessionObservers.append(resetObs)
+    }
+
+    private func handleMediaServicesReset() {
+        let shouldResume = snapshot.isPlaying
+        flushCheckpointNow()
+        configureAudioSession()
+        remoteCommandsConfigured = false
+        configureRemoteCommandCenter()
+        if shouldResume {
+            _ = resume()
+        } else {
+            updateNowPlayingInfo(force: true)
+        }
     }
 
     private func handleAudioSessionInterruption(typeRaw: UInt?, optionsRaw: UInt?) {
         guard let typeRaw, let type = AVAudioSession.InterruptionType(rawValue: typeRaw) else { return }
         switch type {
         case .began:
-            wasPlayingBeforeInterruption = snapshot.isPlaying
-            if snapshot.isPlaying {
+            wasPlayingBeforeInterruption = snapshot.isPlaying || snapshot.status == .stalled
+            if snapshot.isActiveSession {
                 pause()
             }
         case .ended:
@@ -1113,53 +1448,84 @@ public final class AudioPlayerEngine {
         }
     }
 
+    private func removeRemoteCommandTargets() {
+        for (command, token) in remoteCommandTargets {
+            command.removeTarget(token)
+        }
+        remoteCommandTargets.removeAll()
+        remoteCommandsConfigured = false
+    }
+
     private func configureRemoteCommandCenter() {
         guard !remoteCommandsConfigured else { return }
+        removeRemoteCommandTargets()
         remoteCommandsConfigured = true
         let center = MPRemoteCommandCenter.shared()
 
         center.playCommand.isEnabled = true
-        center.playCommand.addTarget { [weak self] _ in
+        remoteCommandTargets.append((center.playCommand, center.playCommand.addTarget { [weak self] _ in
             Task { @MainActor [weak self] in
                 _ = self?.resume()
             }
             return .success
-        }
+        }))
 
         center.pauseCommand.isEnabled = true
-        center.pauseCommand.addTarget { [weak self] _ in
+        remoteCommandTargets.append((center.pauseCommand, center.pauseCommand.addTarget { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.pause()
             }
             return .success
-        }
+        }))
 
         center.togglePlayPauseCommand.isEnabled = true
-        center.togglePlayPauseCommand.addTarget { [weak self] _ in
+        remoteCommandTargets.append((center.togglePlayPauseCommand, center.togglePlayPauseCommand.addTarget { [weak self] _ in
             Task { @MainActor [weak self] in
                 _ = self?.togglePlayPause()
             }
             return .success
-        }
+        }))
 
         center.nextTrackCommand.isEnabled = true
-        center.nextTrackCommand.addTarget { [weak self] _ in
+        remoteCommandTargets.append((center.nextTrackCommand, center.nextTrackCommand.addTarget { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.onNextTrackRequested?()
             }
             return .success
-        }
+        }))
 
         center.previousTrackCommand.isEnabled = true
-        center.previousTrackCommand.addTarget { [weak self] _ in
+        remoteCommandTargets.append((center.previousTrackCommand, center.previousTrackCommand.addTarget { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.onPreviousTrackRequested?()
             }
             return .success
-        }
+        }))
+
+        center.skipBackwardCommand.isEnabled = true
+        center.skipBackwardCommand.preferredIntervals = [15]
+        remoteCommandTargets.append((center.skipBackwardCommand, center.skipBackwardCommand.addTarget { [weak self] event in
+            let interval = (event as? MPSkipIntervalCommandEvent)?.interval ?? 15
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.seek(to: max(0, self.currentPlayerSeconds() - interval))
+            }
+            return .success
+        }))
+
+        center.skipForwardCommand.isEnabled = true
+        center.skipForwardCommand.preferredIntervals = [15]
+        remoteCommandTargets.append((center.skipForwardCommand, center.skipForwardCommand.addTarget { [weak self] event in
+            let interval = (event as? MPSkipIntervalCommandEvent)?.interval ?? 15
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.seek(to: self.currentPlayerSeconds() + interval)
+            }
+            return .success
+        }))
 
         center.changePlaybackPositionCommand.isEnabled = true
-        center.changePlaybackPositionCommand.addTarget { [weak self] event in
+        remoteCommandTargets.append((center.changePlaybackPositionCommand, center.changePlaybackPositionCommand.addTarget { [weak self] event in
             guard let posEvent = event as? MPChangePlaybackPositionCommandEvent else {
                 return .commandFailed
             }
@@ -1168,28 +1534,40 @@ public final class AudioPlayerEngine {
                 self?.seek(to: target)
             }
             return .success
-        }
+        }))
     }
 
-    private func updateNowPlayingInfo() {
+    private func updateNowPlayingInfo(force: Bool = false) {
         guard let track = snapshot.currentTrack else {
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+            lastNowPlayingSyncAt = .distantPast
             return
         }
+        let now = Date()
+        if !force && now.timeIntervalSince(lastNowPlayingSyncAt) < 5.0 {
+            return
+        }
+        lastNowPlayingSyncAt = now
+
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: track.displayTitle,
             MPMediaItemPropertyAlbumTitle: snapshot.seriesName.isEmpty ? "小象听" : snapshot.seriesName,
             MPMediaItemPropertyArtist: "小象听英语启蒙",
             MPNowPlayingInfoPropertyElapsedPlaybackTime: snapshot.currentSec,
-            MPNowPlayingInfoPropertyPlaybackRate: snapshot.isPlaying ? snapshot.playbackRate.rawValue : 0.0
+            MPNowPlayingInfoPropertyPlaybackRate: snapshot.isPlaying ? snapshot.playbackRate.rawValue : 0.0,
+            MPNowPlayingInfoPropertyDefaultPlaybackRate: snapshot.playbackRate.rawValue
         ]
         if snapshot.durationSec > 0 {
             info[MPMediaItemPropertyPlaybackDuration] = snapshot.durationSec
         }
+        if let image = nowPlayingArtworkProvider?(track) {
+            let artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+            info[MPMediaItemPropertyArtwork] = artwork
+        }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
     }
     #else
-    private func updateNowPlayingInfo() {
+    private func updateNowPlayingInfo(force: Bool = false) {
         // No-op on macOS command-line / SwiftPM builds
     }
     #endif

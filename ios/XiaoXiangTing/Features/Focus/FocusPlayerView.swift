@@ -4,6 +4,11 @@ import XiaoXiangTingCore
 public struct FocusPlayerView: View {
     @Bindable public var vm: AppViewModel
 
+    private enum StageDragAxis {
+        case horizontal
+        case vertical
+    }
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var outputModeNamespace
     @State private var showMoreSheet = false
@@ -11,6 +16,9 @@ public struct FocusPlayerView: View {
     @State private var haloBreath = false
     @State private var ripplePhase = false
     @State private var mascotBounce = false
+    @State private var playerDragOffsetY: CGFloat = 0
+    @State private var stageDragOffsetX: CGFloat = 0
+    @State private var activeDragAxis: StageDragAxis? = nil
 
     public init(vm: AppViewModel) {
         self.vm = vm
@@ -31,11 +39,14 @@ public struct FocusPlayerView: View {
     }
 
     public var body: some View {
+        let downProgress = min(1.0, max(0.0, playerDragOffsetY / 260.0))
+
         LivingSkyStage(mood: vm.currentMood, fullScreen: true) {
             VStack(spacing: 0) {
                 topBar
                 Spacer(minLength: 8)
                 centerElephantStage
+                    .offset(x: stageDragOffsetX)
                 Spacer(minLength: 12)
                 bottomControlsDeck
             }
@@ -43,6 +54,86 @@ public struct FocusPlayerView: View {
             .padding(.bottom, vm.companionTimer.isActive ? 168 : 102)
             .animation(reduceMotion ? AppSpring.xswap : AppSpring.soft, value: vm.companionTimer.isActive)
         }
+        .clipShape(RoundedRectangle(cornerRadius: downProgress * 32, style: .continuous))
+        .scaleEffect(1.0 - downProgress * 0.04, anchor: .bottom)
+        .offset(y: playerDragOffsetY)
+        .gesture(
+            DragGesture(minimumDistance: 14)
+                .onChanged { value in
+                    if activeDragAxis == nil {
+                        if abs(value.translation.width) > abs(value.translation.height) * 1.15 {
+                            activeDragAxis = .horizontal
+                        } else if abs(value.translation.height) > abs(value.translation.width) * 1.15 {
+                            activeDragAxis = .vertical
+                        } else {
+                            return
+                        }
+                    }
+
+                    switch activeDragAxis {
+                    case .horizontal:
+                        guard vm.currentTrack != nil else { return }
+                        stageDragOffsetX = max(-72, min(72, value.translation.width * 0.45))
+                    case .vertical:
+                        if value.translation.height > 0 {
+                            playerDragOffsetY = value.translation.height
+                        } else {
+                            // Subtle upward rubber-band toward the queue sheet
+                            playerDragOffsetY = max(-24, value.translation.height * 0.22)
+                        }
+                    case nil:
+                        break
+                    }
+                }
+                .onEnded { value in
+                    let axis = activeDragAxis
+                    activeDragAxis = nil
+
+                    switch axis {
+                    case .horizontal:
+                        let dx = value.translation.width
+                        let predX = value.predictedEndTranslation.width
+                        if vm.currentTrack != nil {
+                            if dx < -52 || predX < -110 {
+                                Haptics.light()
+                                vm.skipTrack(delta: 1)
+                            } else if dx > 52 || predX > 110 {
+                                Haptics.light()
+                                vm.skipTrack(delta: -1)
+                            }
+                        }
+                        withAnimation(AppSpring.settle) {
+                            stageDragOffsetX = 0
+                        }
+                    case .vertical:
+                        let dy = value.translation.height
+                        let predY = value.predictedEndTranslation.height
+                        if dy > 84 || predY > 160 {
+                            Haptics.light()
+                            withAnimation(reduceMotion ? AppSpring.xswap : AppSpring.soft) {
+                                vm.selectedTab = vm.previousNonFocusTab
+                                vm.isDockCollapsed = false
+                            }
+                            playerDragOffsetY = 0
+                        } else if dy < -58 || predY < -120 {
+                            Haptics.light()
+                            withAnimation(AppSpring.settle) {
+                                playerDragOffsetY = 0
+                            }
+                            showQueueSheet = true
+                        } else {
+                            withAnimation(AppSpring.settle) {
+                                playerDragOffsetY = 0
+                            }
+                        }
+                    case nil:
+                        withAnimation(AppSpring.settle) {
+                            stageDragOffsetX = 0
+                            playerDragOffsetY = 0
+                        }
+                    }
+                }
+        )
         .sheet(isPresented: $showMoreSheet) {
             focusMoreSheet
                 .presentationDetents([.height(256)])
@@ -55,15 +146,45 @@ public struct FocusPlayerView: View {
                 .presentationDragIndicator(.visible)
         }
         .onAppear {
-            guard !reduceMotion else { return }
+            playerDragOffsetY = 0
+            stageDragOffsetX = 0
+            activeDragAxis = nil
+            syncAmbientAnimations()
+        }
+        .onChange(of: vm.isPlaying) { _, _ in
+            syncMascotBounce()
+        }
+        .onChange(of: reduceMotion) { _, _ in
+            syncAmbientAnimations()
+        }
+    }
+
+    private func syncAmbientAnimations() {
+        if !reduceMotion {
+            haloBreath = false
+            ripplePhase = false
             withAnimation(.easeInOut(duration: 3.4).repeatForever(autoreverses: true)) {
                 haloBreath = true
             }
             withAnimation(.easeOut(duration: 2.4).repeatForever(autoreverses: false)) {
                 ripplePhase = true
             }
+        } else {
+            haloBreath = false
+            ripplePhase = false
+        }
+        syncMascotBounce()
+    }
+
+    private func syncMascotBounce() {
+        if vm.isPlaying && !reduceMotion {
+            mascotBounce = false
             withAnimation(.easeInOut(duration: 1.45).repeatForever(autoreverses: true)) {
                 mascotBounce = true
+            }
+        } else {
+            withAnimation(.easeOut(duration: 0.2)) {
+                mascotBounce = false
             }
         }
     }
@@ -595,11 +716,26 @@ public struct FocusPlayerView: View {
             ScrollView {
                 LazyVStack(spacing: 8) {
                     if vm.todayQueue.isEmpty {
-                        EmptyStateCard(
-                            title: "今日队列已完成",
-                            subtitle: "可点击自由熏听顺序播放当前阶段素材",
-                            mood: vm.currentMood
-                        )
+                        VStack(spacing: 12) {
+                            Text("今日队列已完成")
+                                .font(AppTypography.sectionTitle)
+                                .foregroundStyle(palette.textPrimary)
+                            Button {
+                                Haptics.medium()
+                                vm.playTodayQueueNow(switchToFocus: false)
+                                showQueueSheet = false
+                            } label: {
+                                Label("自由熏听", systemImage: "play.fill")
+                                    .font(.system(size: 13.5, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 18)
+                                    .padding(.vertical, 10)
+                                    .background(Capsule().fill(palette.accentGradient))
+                            }
+                            .buttonStyle(SpringPressButtonStyle())
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 36)
                     } else {
                         ForEach(vm.todayQueue) { item in
                             let isCur = vm.currentTrack?.id == item.id

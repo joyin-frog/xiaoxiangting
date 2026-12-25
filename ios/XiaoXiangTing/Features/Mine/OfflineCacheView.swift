@@ -50,9 +50,10 @@ public struct OfflineCacheView: View {
     }
 
     private var palette: SkyPalette { vm.palette }
-    private var breakdown: CacheStorageBreakdown { vm.cacheStorageBreakdown }
 
     public var body: some View {
+        let breakdown = vm.cacheStorageBreakdown
+
         GeometryReader { outerGeo in
             let topInset = outerGeo.safeAreaInsets.top
             ZStack(alignment: .top) {
@@ -61,7 +62,7 @@ public struct OfflineCacheView: View {
                 FixedSkyGradientBackdrop(mood: vm.currentMood, height: topInset + 220)
 
                 VStack(spacing: 0) {
-                    topBar
+                    topBar(breakdown: breakdown)
                         .padding(.horizontal, AppSpacing.pageHorizontal)
                         .padding(.top, 8)
                         .padding(.bottom, 8)
@@ -71,7 +72,7 @@ public struct OfflineCacheView: View {
                             ScrollingSkyDecorations(mood: vm.currentMood, height: 140)
 
                             VStack(alignment: .leading, spacing: 20) {
-                                storageMeterCard
+                                storageMeterCard(breakdown: breakdown)
                                 quotaSelectorSection
                                 autoCacheToggleRow
                                 cachedSeriesSection
@@ -81,16 +82,12 @@ public struct OfflineCacheView: View {
                             .padding(.bottom, AppSpacing.bottomScrollClearance)
                         }
                         .trackScrollOffset(coordinateSpaceName: "offlineCacheScroll") { offset in
-                            withAnimation(AppSpring.soft) {
-                                vm.handleScrollOffset(offset)
-                            }
+                            vm.handleScrollOffset(offset)
                         }
                     }
                     .coordinateSpace(name: "offlineCacheScroll")
                     .trackAppScrollOffset { offset in
-                        withAnimation(AppSpring.soft) {
-                            vm.handleScrollOffset(offset)
-                        }
+                        vm.handleScrollOffset(offset)
                     }
                 }
             }
@@ -135,7 +132,7 @@ public struct OfflineCacheView: View {
 
     // MARK: - Top Bar (Native Circular Icon-Only Controls)
 
-    private var topBar: some View {
+    private func topBar(breakdown: CacheStorageBreakdown) -> some View {
         HStack {
             Button {
                 Haptics.light()
@@ -176,7 +173,7 @@ public struct OfflineCacheView: View {
 
     // MARK: - Interactive 3-Color Storage Meter + Morphing "一键缓存今日队列" Button
 
-    private var storageMeterCard: some View {
+    private func storageMeterCard(breakdown: CacheStorageBreakdown) -> some View {
         let usedPct = Int((breakdown.usedRatio * 100).rounded())
 
         return VStack(alignment: .leading, spacing: 14) {
@@ -208,7 +205,7 @@ public struct OfflineCacheView: View {
 
             // Highlighted Segment Floating Pill Readout
             if let seg = highlightedSegment {
-                let bytes = segmentBytes(seg)
+                let bytes = segmentBytes(seg, in: breakdown)
                 HStack(spacing: 6) {
                     Circle().fill(seg.color).frame(width: 8, height: 8)
                     Text("\(seg.label) · \(formatBytes(bytes))")
@@ -230,7 +227,11 @@ public struct OfflineCacheView: View {
 
             // 3-Color Interactive Segmented Storage Bar
             GeometryReader { geo in
-                let totalW = max(1, geo.size.width)
+                let activeSegments = (breakdown.queueBytes > 0 ? 1 : 0)
+                    + (breakdown.seriesBytes > 0 ? 1 : 0)
+                    + (breakdown.autoBytes > 0 ? 1 : 0)
+                let spacingTotal = CGFloat(max(0, activeSegments - 1)) * 3.0
+                let usableW = max(1, geo.size.width - 4 - spacingTotal)
                 let quota = Double(max(1, breakdown.quotaBytes))
                 let qRatio = min(1.0, Double(breakdown.queueBytes) / quota)
                 let sRatio = min(max(0, 1.0 - qRatio), Double(breakdown.seriesBytes) / quota)
@@ -242,17 +243,18 @@ public struct OfflineCacheView: View {
 
                     HStack(spacing: 3) {
                         if breakdown.queueBytes > 0 {
-                            segmentBar(.queue, width: max(10, totalW * qRatio))
+                            segmentBar(.queue, width: max(8, usableW * qRatio))
                         }
                         if breakdown.seriesBytes > 0 {
-                            segmentBar(.series, width: max(10, totalW * sRatio))
+                            segmentBar(.series, width: max(8, usableW * sRatio))
                         }
                         if breakdown.autoBytes > 0 {
-                            segmentBar(.auto, width: max(10, totalW * aRatio))
+                            segmentBar(.auto, width: max(8, usableW * aRatio))
                         }
                     }
                     .padding(2)
                 }
+                .clipShape(Capsule())
             }
             .frame(height: 15)
             .animation(AppSpring.settle, value: breakdown)
@@ -326,7 +328,7 @@ public struct OfflineCacheView: View {
             }
     }
 
-    private func segmentBytes(_ seg: StorageSegment) -> Int64 {
+    private func segmentBytes(_ seg: StorageSegment, in breakdown: CacheStorageBreakdown) -> Int64 {
         switch seg {
         case .queue: return breakdown.queueBytes
         case .series: return breakdown.seriesBytes
@@ -338,21 +340,37 @@ public struct OfflineCacheView: View {
         let completed = vm.todayQueueCacheProgress.completed
         let total = max(1, vm.todayQueueCacheProgress.total)
         let progressFrac = min(1.0, Double(completed) / Double(total))
+        let isQueueEmpty = vm.todayQueue.isEmpty
 
         return Button {
-            guard buttonMorphState == .idle && !vm.isCachingTodayQueue else { return }
+            guard buttonMorphState == .idle && !vm.isCachingTodayQueue && !isQueueEmpty else { return }
             Haptics.medium()
             withAnimation(AppSpring.soft) {
                 buttonMorphState = .downloading
             }
             Task {
-                await vm.cacheTodayQueue()
-                withAnimation(AppSpring.pop) {
-                    buttonMorphState = .done
-                }
-                try? await Task.sleep(nanoseconds: 1_800_000_000)
-                withAnimation(AppSpring.soft) {
-                    buttonMorphState = .idle
+                let result = await vm.cacheTodayQueue()
+                if result.failed > 0 {
+                    withAnimation(AppSpring.soft) {
+                        buttonMorphState = .idle
+                    }
+                    if result.cached > 0 {
+                        vm.showToast("已缓存 \(result.cached) 首，\(result.failed) 首失败")
+                    } else {
+                        vm.showToast("缓存失败，请检查网络连接与云盘配置")
+                    }
+                } else if result.cached > 0 {
+                    withAnimation(AppSpring.pop) {
+                        buttonMorphState = .done
+                    }
+                    try? await Task.sleep(nanoseconds: 1_800_000_000)
+                    withAnimation(AppSpring.soft) {
+                        buttonMorphState = .idle
+                    }
+                } else {
+                    withAnimation(AppSpring.soft) {
+                        buttonMorphState = .idle
+                    }
                 }
             }
         } label: {
@@ -360,7 +378,7 @@ public struct OfflineCacheView: View {
                 switch buttonMorphState {
                 case .idle:
                     Capsule()
-                        .fill(palette.accentGradient)
+                        .fill(isQueueEmpty ? AnyShapeStyle(palette.textTertiary.opacity(0.35)) : AnyShapeStyle(palette.accentGradient))
                 case .downloading:
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
@@ -381,7 +399,7 @@ public struct OfflineCacheView: View {
                     case .idle:
                         Image(systemName: "arrow.down.circle.fill")
                             .font(.system(size: 14, weight: .bold))
-                        Text("一键缓存今日队列")
+                        Text(isQueueEmpty ? "今日暂无待缓存曲目" : "一键缓存今日队列")
                             .font(.system(size: 14, weight: .bold))
                     case .downloading:
                         ProgressView()
@@ -402,6 +420,7 @@ public struct OfflineCacheView: View {
             .frame(maxWidth: .infinity)
             .frame(height: 44)
         }
+        .disabled(isQueueEmpty)
         .buttonStyle(SpringPressButtonStyle())
     }
 
@@ -409,8 +428,8 @@ public struct OfflineCacheView: View {
 
     private var quotaSelectorSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("缓存容量上限（超限时自动清理，优先保留今日与固定系列）")
-                .font(.system(size: 12, weight: .semibold))
+            Text("缓存容量上限")
+                .font(.system(size: 12.5, weight: .semibold))
                 .foregroundStyle(palette.textSecondary)
 
             HStack(spacing: 4) {
@@ -455,14 +474,9 @@ public struct OfflineCacheView: View {
             get: { vm.settings.autoCacheWhilePlaying },
             set: { vm.setAutoCacheWhilePlaying($0) }
         )) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("边播边自动离线缓存")
-                    .font(AppTypography.bodyCard)
-                    .foregroundStyle(palette.textPrimary)
-                Text("在线播放音频时自动落盘，外出无网或切网时顺滑续播")
-                    .font(AppTypography.bodyMeta)
-                    .foregroundStyle(palette.textSecondary)
-            }
+            Text("边播边自动离线缓存")
+                .font(AppTypography.bodyCard)
+                .foregroundStyle(palette.textPrimary)
         }
         .tint(palette.accent)
         .padding(16)
@@ -482,15 +496,15 @@ public struct OfflineCacheView: View {
                 .foregroundStyle(palette.textSecondary)
 
             if summaries.isEmpty {
-                EmptyStateCard(
-                    title: "暂无离线缓存",
-                    subtitle: "点击上方「一键缓存今日队列」，或在「路线」系列详情页点击「缓存本套」",
-                    mood: vm.currentMood
-                )
-                .background(
-                    RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                        .fill(palette.cardNeutral)
-                )
+                Text("暂无离线缓存")
+                    .font(AppTypography.bodyMeta)
+                    .foregroundStyle(palette.textSecondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
+                    .background(
+                        RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+                            .fill(palette.cardNeutral)
+                    )
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(summaries.enumerated()), id: \.element.id) { idx, item in

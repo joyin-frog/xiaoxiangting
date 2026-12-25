@@ -39,11 +39,14 @@ public struct CalendarStatsView: View {
     @State private var displayYear: Int
     @State private var displayMonth: Int
     @State private var selectedLogicalDate: String
+    @State private var calendarDragOffsetX: CGFloat = 0
 
     // Sheets & Alerts
     @State private var showSharePoster: Bool = false
     @State private var editingLog: CompanionLogRecord? = nil
     @State private var deletingLog: CompanionLogRecord? = nil
+    @State private var deletingAudioLog: AudioListeningSummary? = nil
+    @State private var clearingAudioDate: String? = nil
 
     public init(vm: AppViewModel) {
         self.vm = vm
@@ -117,6 +120,41 @@ public struct CalendarStatsView: View {
             }
         } message: { log in
             Text("将删除「\(log.title)」\(log.durationMin) 分钟，当日打卡与阶段小时数会立即重算。")
+        }
+        .alert(
+            "删除这条熏听记录？",
+            isPresented: Binding(
+                get: { deletingAudioLog != nil },
+                set: { if !$0 { deletingAudioLog = nil } }
+            ),
+            presenting: deletingAudioLog
+        ) { log in
+            Button("取消", role: .cancel) { deletingAudioLog = nil }
+            Button("删除", role: .destructive) {
+                Haptics.medium()
+                vm.deleteAudioListeningLog(log)
+                deletingAudioLog = nil
+            }
+        } message: { log in
+            let title = vm.trackTitle(for: log.trackId, seriesId: log.seriesId)
+            Text("将删除「\(title)」\(formatAudioDurationLabel(log.totalEffectiveSec))，当日打卡与阶段小时数会立即重算。")
+        }
+        .alert(
+            "清空当日音频熏听？",
+            isPresented: Binding(
+                get: { clearingAudioDate != nil },
+                set: { if !$0 { clearingAudioDate = nil } }
+            ),
+            presenting: clearingAudioDate
+        ) { dateStr in
+            Button("取消", role: .cancel) { clearingAudioDate = nil }
+            Button("全部清空", role: .destructive) {
+                Haptics.medium()
+                vm.deleteAllAudioListeningLogs(for: dateStr)
+                clearingAudioDate = nil
+            }
+        } message: { dateStr in
+            Text("将删除 \(dateStr) 的全部音频熏听时长记录，当日打卡与阶段小时数会立即重算。")
         }
     }
 
@@ -268,6 +306,7 @@ public struct CalendarStatsView: View {
         let monthData = buildMonthCells()
         let selectedStats = vm.dailyStats(for: selectedLogicalDate)
         let dayLogs = vm.companionLogs(for: selectedLogicalDate)
+        let dayAudioLogs = vm.audioListeningLogs(for: selectedLogicalDate)
         let weekdays = ["一", "二", "三", "四", "五", "六", "日"]
 
         return VStack(spacing: AppSpacing.sectionGap) {
@@ -369,6 +408,7 @@ public struct CalendarStatsView: View {
                         }
                     }
                 }
+                .offset(x: calendarDragOffsetX)
 
                 // Heat-map legend
                 HStack(spacing: 12) {
@@ -396,6 +436,35 @@ public struct CalendarStatsView: View {
                         RoundedRectangle(cornerRadius: AppRadius.bridge, style: .continuous)
                             .strokeBorder(palette.borderHairline, lineWidth: 1)
                     )
+            )
+            .clipped()
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 16, coordinateSpace: .local)
+                    .onChanged { value in
+                        guard abs(value.translation.width) > abs(value.translation.height) * 1.35 else { return }
+                        calendarDragOffsetX = max(-42, min(42, value.translation.width * 0.35))
+                    }
+                    .onEnded { value in
+                        let dx = value.translation.width
+                        let predX = value.predictedEndTranslation.width
+                        let isHorizontal = abs(dx) > abs(value.translation.height) * 1.2
+                        if isHorizontal {
+                            if dx < -48 || predX < -110 {
+                                Haptics.selection()
+                                withAnimation(AppSpring.settle) {
+                                    shiftMonth(by: 1)
+                                }
+                            } else if dx > 48 || predX > 110 {
+                                Haptics.selection()
+                                withAnimation(AppSpring.settle) {
+                                    shiftMonth(by: -1)
+                                }
+                            }
+                        }
+                        withAnimation(AppSpring.settle) {
+                            calendarDragOffsetX = 0
+                        }
+                    }
             )
 
             // Selected Single-Day Detail Card (Supports Direct Edit & Delete!)
@@ -439,6 +508,33 @@ public struct CalendarStatsView: View {
 
                 Divider().overlay(palette.borderHairline)
 
+                // Audio Listening Breakdown (Single-item & Day-clear Deletable)
+                if !dayAudioLogs.isEmpty {
+                    HStack {
+                        Text("当日音频熏听（\(dayAudioLogs.count)）")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(palette.textPrimary)
+                        Spacer()
+                        Button {
+                            Haptics.light()
+                            clearingAudioDate = selectedLogicalDate
+                        } label: {
+                            Text("清空当日")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(palette.destructive)
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    VStack(spacing: 10) {
+                        ForEach(dayAudioLogs) { audioLog in
+                            audioListeningLogRow(audioLog, showDate: false)
+                        }
+                    }
+
+                    Divider().overlay(palette.borderHairline)
+                }
+
                 HStack {
                     Text("当日陪读明细（\(dayLogs.count)）")
                         .font(.system(size: 13, weight: .bold))
@@ -458,12 +554,12 @@ public struct CalendarStatsView: View {
                     .buttonStyle(.plain)
                 }
 
-                if dayLogs.isEmpty {
-                    Text(selectedStats.audioSec > 0 ? "当日主要为音频自动熏听，无手动陪读记录" : "这一天休息了，没有记录")
+                if dayLogs.isEmpty && dayAudioLogs.isEmpty {
+                    Text("暂无记录")
                         .font(AppTypography.bodyMeta)
                         .foregroundStyle(palette.textSecondary)
                         .padding(.vertical, 6)
-                } else {
+                } else if !dayLogs.isEmpty {
                     VStack(spacing: 10) {
                         ForEach(dayLogs) { log in
                             companionLogRow(log)
@@ -527,8 +623,9 @@ public struct CalendarStatsView: View {
         let manualPct = max(0, 100 - audioPct)
         let qualifiedDays = vm.totalQualifiedDays(range: selectedRange)
         let readBooksCount = vm.tracks.filter { $0.isRead && !$0.isMissing }.count
-        let slices = vm.categoryBreakdown(range: selectedRange)
+        let slices: [CategoryStatSlice] = donutMode == .category ? vm.categoryBreakdown(range: selectedRange) : []
         let seriesRows = vm.seriesBreakdown(range: selectedRange)
+        let top5SeriesIds = Set(seriesRows.prefix(5).map(\.id))
 
         let activeStage = vm.activeStage
         let activeStats = vm.stageProgress(for: activeStage.id)
@@ -543,8 +640,7 @@ public struct CalendarStatsView: View {
             return "下阶段"
         }()
 
-        let divisorDays = selectedRange == .thisWeek ? 7.0 : (selectedRange == .thisMonth ? 22.0 : max(1.0, Double(vm.dailyStatsMap.count)))
-        let avgDailyMin = Int(((totalHours * 60.0) / divisorDays).rounded())
+        let avgDailyMin = vm.averageDailyMinutes(range: selectedRange)
 
         let seriesPalette: [([Color], Color)] = [
             ([Color(hex: "#5B9BFF"), Color(hex: "#2563EB")], palette.isNight ? Color(hex: "#93C5FD") : Color(hex: "#1D4ED8")),
@@ -601,6 +697,7 @@ public struct CalendarStatsView: View {
         let activeSelectedSegmentId: String? = (donutMode == .series)
             ? selectedDonutSeriesId
             : selectedDonutCategory?.rawValue
+        let hasActiveDonutFilter: Bool = activeSelectedSegmentId != nil
 
         return VStack(alignment: .leading, spacing: AppSpacing.sectionGap) {
             // 1. Morning-Sky Hero Card with Series/Category Donut + Clean Controls + Dual Track + KPI Pills
@@ -735,20 +832,31 @@ public struct CalendarStatsView: View {
                         Spacer(minLength: 4)
                         HStack(spacing: 5) {
                             Circle()
-                                .fill(palette.isAfternoon ? Color(hex: "#10B981") : Color(hex: "#F59E0B"))
+                                .fill(palette.companionColor)
                                 .frame(width: 7, height: 7)
                             Text("陪读 \(formatHours(manualHours))h (\(manualPct)%)")
                                 .font(.system(size: 11.5, weight: .bold))
                                 .monospacedDigit()
-                                .foregroundStyle(palette.isAfternoon ? palette.qualifiedText : palette.streakText)
+                                .foregroundStyle(palette.companionText)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.85)
                         }
                     }
 
                     GeometryReader { geo in
-                        let aW = totalHours > 0 ? max(audioHours > 0 ? 8 : 0, geo.size.width * (audioHours / safeTotal)) : geo.size.width * 0.5
-                        let mW = totalHours > 0 ? max(manualHours > 0 ? 8 : 0, geo.size.width - aW - (audioHours > 0 && manualHours > 0 ? 4 : 0)) : 0
+                        let innerW = max(0, geo.size.width - 4)
+                        let gap: CGFloat = (audioHours > 0 && manualHours > 0) ? 4 : 0
+                        let usableW = max(0, innerW - gap)
+                        let aW: CGFloat = {
+                            guard totalHours > 0, audioHours > 0 else { return 0 }
+                            if manualHours <= 0 { return usableW }
+                            return min(usableW - 8, max(8, usableW * (audioHours / safeTotal)))
+                        }()
+                        let mW: CGFloat = {
+                            guard totalHours > 0, manualHours > 0 else { return 0 }
+                            if audioHours <= 0 { return usableW }
+                            return max(0, usableW - aW)
+                        }()
                         ZStack(alignment: .leading) {
                             Capsule().fill(palette.isNight ? Color.white.opacity(0.10) : palette.accent.opacity(0.12))
                             HStack(spacing: 4) {
@@ -761,18 +869,17 @@ public struct CalendarStatsView: View {
                                     Capsule()
                                         .fill(
                                             LinearGradient(
-                                                colors: palette.isAfternoon
-                                                    ? [Color(hex: "#34D399"), Color(hex: "#10B981")]
-                                                    : [Color(hex: "#FBC16E"), Color(hex: "#F59E0B")],
+                                                colors: palette.companionGradientColors,
                                                 startPoint: .leading,
                                                 endPoint: .trailing
                                             )
                                         )
-                                        .frame(width: max(0, mW))
+                                        .frame(width: mW)
                                 }
                             }
                             .padding(2)
                         }
+                        .clipShape(Capsule())
                     }
                     .frame(height: 11)
                 }
@@ -833,10 +940,13 @@ public struct CalendarStatsView: View {
                             .font(AppTypography.sectionTitle)
                             .foregroundStyle(palette.textPrimary)
                         Spacer()
-                        if selectedDonutCategory != nil {
+                        if hasActiveDonutFilter {
                             Button("显示全部") {
                                 Haptics.selection()
-                                withAnimation(AppSpring.soft) { selectedDonutCategory = nil }
+                                withAnimation(AppSpring.soft) {
+                                    selectedDonutCategory = nil
+                                    selectedDonutSeriesId = nil
+                                }
                             }
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(palette.accent)
@@ -853,12 +963,19 @@ public struct CalendarStatsView: View {
                         ForEach(seriesRows) { row in
                             let cat = row.categoryKey
                             let pct = max(1, Int((row.totalHours / safeTotal * 100).rounded()))
-                            let isSelected = selectedDonutCategory == cat
+                            let targetSeriesSegId = top5SeriesIds.contains(row.id) ? row.id : "__other__"
+                            let isSelected = (donutMode == .series)
+                                ? (selectedDonutSeriesId == targetSeriesSegId)
+                                : (selectedDonutCategory == cat)
 
                             Button {
                                 Haptics.selection()
                                 withAnimation(AppSpring.settle) {
-                                    selectedDonutCategory = (selectedDonutCategory == cat) ? nil : cat
+                                    if donutMode == .series {
+                                        selectedDonutSeriesId = (selectedDonutSeriesId == targetSeriesSegId) ? nil : targetSeriesSegId
+                                    } else {
+                                        selectedDonutCategory = (selectedDonutCategory == cat) ? nil : cat
+                                    }
                                 }
                             } label: {
                                 VStack(alignment: .leading, spacing: 8) {
@@ -915,7 +1032,7 @@ public struct CalendarStatsView: View {
                                                 .strokeBorder(isSelected ? palette.accent : Color.clear, lineWidth: 2)
                                         )
                                 )
-                                .opacity(selectedDonutCategory == nil || isSelected ? 1.0 : 0.45)
+                                .opacity(!hasActiveDonutFilter || isSelected ? 1.0 : 0.45)
                             }
                             .buttonStyle(SpringPressButtonStyle(pressedScale: 0.97))
                         }
@@ -930,9 +1047,13 @@ public struct CalendarStatsView: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text("🏆 当前阶段 · \(activeStage.name)")
-                            .font(.system(size: 12.5, weight: .bold))
-                            .foregroundStyle(stStyle.pillText(isNight: palette.isNight))
+                        HStack(spacing: 5) {
+                            Image(systemName: "trophy.fill")
+                                .font(.system(size: 11.5, weight: .bold))
+                            Text("当前阶段 · \(activeStage.name)")
+                                .font(.system(size: 12.5, weight: .bold))
+                        }
+                        .foregroundStyle(stStyle.pillText(isNight: palette.isNight))
                         Spacer()
                         Text("\(formatHours(activeStats.totalHours)) / \(activeGoal)H · \(stPct)%")
                             .font(.system(size: 12.5, weight: .bold, design: .rounded))
@@ -956,15 +1077,9 @@ public struct CalendarStatsView: View {
                         .fill(stStyle.pillBackground(isNight: palette.isNight))
                 )
 
-                HStack {
-                    Text("7 阶段里程碑")
-                        .font(.system(size: 13.5, weight: .bold))
-                        .foregroundStyle(palette.textPrimary)
-                    Spacer()
-                    Text("深蓝音频 · 暖杏陪读")
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(palette.textSecondary)
-                }
+                Text("7 阶段里程碑")
+                    .font(.system(size: 13.5, weight: .bold))
+                    .foregroundStyle(palette.textPrimary)
 
                 VStack(spacing: 10) {
                     ForEach(nonBrowseStages) { st in
@@ -1059,6 +1174,32 @@ public struct CalendarStatsView: View {
                 RoundedRectangle(cornerRadius: AppRadius.bridge, style: .continuous)
                     .fill(palette.cardNeutral)
             )
+
+            // 5. Audio Listening Logs List (Deletable!)
+            VStack(alignment: .leading, spacing: 12) {
+                Text("音频熏听记录（\(vm.audioListeningLogs.count)）")
+                    .font(AppTypography.sectionTitle)
+                    .foregroundStyle(palette.textPrimary)
+
+                if vm.audioListeningLogs.isEmpty {
+                    Text("暂无音频熏听记录")
+                        .font(AppTypography.bodyMeta)
+                        .foregroundStyle(palette.textSecondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 16)
+                } else {
+                    VStack(spacing: 10) {
+                        ForEach(Array(vm.audioListeningLogs.prefix(30))) { audioLog in
+                            audioListeningLogRow(audioLog, showDate: true)
+                        }
+                    }
+                }
+            }
+            .padding(16)
+            .background(
+                RoundedRectangle(cornerRadius: AppRadius.bridge, style: .continuous)
+                    .fill(palette.cardNeutral)
+            )
         }
     }
 
@@ -1084,59 +1225,102 @@ public struct CalendarStatsView: View {
 
     private func companionLogRow(_ log: CompanionLogRecord) -> some View {
         let stageName = vm.stage(id: log.stageId)?.name ?? log.stageId
-        return HStack(spacing: 10) {
-            CategoryIconBadge(categoryKey: log.categoryKey, isNight: palette.isNight, size: 36, cornerRadius: 11)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(log.title) · \(log.durationMin)m")
-                    .font(AppTypography.bodyCard)
-                    .monospacedDigit()
-                    .foregroundStyle(palette.textPrimary)
-                    .lineLimit(1)
-
-                Text("\(log.logicalDate) · \(stageName)\(log.isCustom ? " · 库外" : "")")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(palette.textSecondary)
-                    .lineLimit(1)
-            }
-
-            Spacer(minLength: 4)
-
-            Button {
-                Haptics.light()
+        return SwipeActionRow(
+            cornerRadius: 16,
+            accentColor: palette.accent,
+            destructiveColor: palette.destructive,
+            onTap: {
                 editingLog = log
-            } label: {
-                Image(systemName: "pencil")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(palette.textSecondary)
-                    .frame(width: 30, height: 30)
-                    .background(Circle().fill(palette.isNight ? Color.white.opacity(0.08) : Color.white))
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(SpringPressButtonStyle())
-            .accessibilityLabel("编辑陪读记录")
-
-            Button {
-                Haptics.light()
+            },
+            onEdit: {
+                editingLog = log
+            },
+            onDelete: {
                 deletingLog = log
-            } label: {
-                Image(systemName: "trash")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(palette.destructive)
-                    .frame(width: 30, height: 30)
-                    .background(Circle().fill(palette.destructive.opacity(palette.isNight ? 0.16 : 0.10)))
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(SpringPressButtonStyle())
-            .accessibilityLabel("删除陪读记录")
+        ) {
+            HStack(spacing: 10) {
+                CategoryIconBadge(categoryKey: log.categoryKey, isNight: palette.isNight, size: 36, cornerRadius: 11)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(log.title) · \(log.durationMin)m")
+                        .font(AppTypography.bodyCard)
+                        .monospacedDigit()
+                        .foregroundStyle(palette.textPrimary)
+                        .lineLimit(1)
+
+                    Text("\(log.logicalDate) · \(stageName)\(log.isCustom ? " · 库外" : "")")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(palette.textSecondary)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 4)
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(palette.textMuted)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(palette.isNight ? Color.white.opacity(0.05) : Color.white.opacity(0.86))
+            )
         }
-        .padding(10)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(palette.isNight ? Color.white.opacity(0.04) : Color.white.opacity(0.76))
-        )
+    }
+
+    private func audioListeningLogRow(_ log: AudioListeningSummary, showDate: Bool) -> some View {
+        let title = vm.trackTitle(for: log.trackId, seriesId: log.seriesId)
+        let sName = vm.seriesName(for: log.seriesId)
+        let stageName = vm.stage(id: log.stageId)?.name ?? log.stageId
+        let catKey = vm.series(id: log.seriesId)?.categoryKey ?? .animation
+        let subtitle = showDate
+            ? "\(log.logicalDate) · \(sName) · \(stageName)"
+            : "\(sName) · \(stageName)"
+
+        return SwipeActionRow(
+            cornerRadius: 16,
+            accentColor: palette.accent,
+            destructiveColor: palette.destructive,
+            onDelete: {
+                deletingAudioLog = log
+            }
+        ) {
+            HStack(spacing: 10) {
+                CategoryIconBadge(categoryKey: catKey, isNight: palette.isNight, size: 36, cornerRadius: 11)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(title) · \(formatAudioDurationLabel(log.totalEffectiveSec))")
+                        .font(AppTypography.bodyCard)
+                        .monospacedDigit()
+                        .foregroundStyle(palette.textPrimary)
+                        .lineLimit(1)
+
+                    Text(subtitle)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(palette.textSecondary)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 4)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(palette.isNight ? Color.white.opacity(0.05) : Color.white.opacity(0.86))
+            )
+        }
+    }
+
+    private func formatAudioDurationLabel(_ seconds: Int) -> String {
+        let clamped = max(0, seconds)
+        if clamped < 60 {
+            return "\(clamped) 秒"
+        }
+        let mins = Int((Double(clamped) / 60.0).rounded())
+        return "\(max(1, mins)) 分钟"
     }
 }
 
@@ -1433,192 +1617,6 @@ struct SegmentedDonutChartView: View {
             .frame(width: w, height: canvasHeight)
         }
         .frame(height: canvasHeight)
-    }
-}
-
-// MARK: - Interactive Lightweight 3D Matte Clay Donut Chart
-
-public struct InteractiveClayDonutView: View {
-    public let slices: [CategoryStatSlice]
-    public let totalHours: Double
-    @Binding public var selectedCategory: CategoryKey?
-    public let isNight: Bool
-    public var size: CGFloat = 188
-    public var interactive: Bool = true
-
-    public init(
-        slices: [CategoryStatSlice],
-        totalHours: Double,
-        selectedCategory: Binding<CategoryKey?>,
-        isNight: Bool,
-        size: CGFloat = 188,
-        interactive: Bool = true
-    ) {
-        self.slices = slices
-        self.totalHours = totalHours
-        self._selectedCategory = selectedCategory
-        self.isNight = isNight
-        self.size = size
-        self.interactive = interactive
-    }
-
-    private var selectedSlice: CategoryStatSlice? {
-        guard interactive, let cat = selectedCategory else { return nil }
-        return slices.first(where: { $0.categoryKey == cat })
-    }
-
-    private var sliceRanges: [(slice: CategoryStatSlice, start: Double, end: Double)] {
-        var cursor = 0.0
-        let gap = slices.count > 1 ? 0.016 : 0.0
-        return slices.map { s in
-            let start = cursor
-            let end = min(1.0, cursor + max(0.02, s.percentage - gap))
-            cursor += s.percentage
-            return (s, start, end)
-        }
-    }
-
-    public var body: some View {
-        let wellSize = size + 18
-        let ringDiameter = size * 0.78
-        let centerDiscSize = size * 0.56
-
-        ZStack {
-            // Soft matte clay recessed well
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: isNight
-                            ? [Color.white.opacity(0.05), Color(hex: "#0B1426", alpha: 0.40)]
-                            : [Color.white.opacity(0.75), Color(hex: "#E0EEFF", alpha: 0.58)],
-                        center: .center,
-                        startRadius: 10,
-                        endRadius: wellSize / 2
-                    )
-                )
-                .frame(width: wellSize, height: wellSize)
-
-            // Base ring groove
-            Circle()
-                .stroke(isNight ? Color.white.opacity(0.07) : Color(hex: "#DCE8F9"), lineWidth: 24)
-                .frame(width: ringDiameter, height: ringDiameter)
-
-            // Gradient 3D clay arcs
-            ForEach(sliceRanges, id: \.slice.id) { seg in
-                let isSel = selectedSlice?.categoryKey == seg.slice.categoryKey
-                let dimmed = selectedSlice != nil && !isSel
-                Circle()
-                    .trim(from: seg.start, to: max(seg.start + 0.008, seg.end))
-                    .stroke(
-                        LinearGradient(
-                            colors: seg.slice.categoryKey.gradientColors,
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        style: StrokeStyle(lineWidth: isSel ? 28 : 24, lineCap: .round)
-                    )
-                    .rotationEffect(.degrees(-90))
-                    .frame(width: ringDiameter, height: ringDiameter)
-                    .shadow(
-                        color: (isNight ? Color.black : Color(hex: "#2563EB")).opacity(isNight ? 0.30 : 0.14),
-                        radius: 4,
-                        y: 2
-                    )
-                    .opacity(dimmed ? 0.32 : 1.0)
-                    .animation(AppSpring.settle, value: selectedCategory)
-            }
-
-            // Subtle specular clay rim highlight
-            Circle()
-                .stroke(
-                    LinearGradient(
-                        colors: [
-                            Color.white.opacity(isNight ? 0.22 : 0.52),
-                            Color.clear,
-                            Color(hex: "#1E3A8A", alpha: isNight ? 0.25 : 0.10)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
-                    lineWidth: 3.5
-                )
-                .frame(width: ringDiameter + 12, height: ringDiameter + 12)
-                .allowsHitTesting(false)
-
-            // Interactive hit-test overlay by angle
-            if interactive && !slices.isEmpty {
-                Color.clear
-                    .frame(width: size, height: size)
-                    .contentShape(Circle())
-                    .onTapGesture { location in
-                        let center = CGPoint(x: size / 2, y: size / 2)
-                        let dx = location.x - center.x
-                        let dy = location.y - center.y
-                        let dist = hypot(dx, dy)
-                        if dist < centerDiscSize / 2 {
-                            Haptics.selection()
-                            withAnimation(AppSpring.settle) { selectedCategory = nil }
-                            return
-                        }
-                        var angle = atan2(dy, dx) + .pi / 2
-                        if angle < 0 { angle += 2 * .pi }
-                        let fraction = angle / (2 * .pi)
-                        if let hit = sliceRanges.first(where: { fraction >= $0.start && fraction <= $0.end + 0.02 }) {
-                            Haptics.selection()
-                            withAnimation(AppSpring.settle) {
-                                selectedCategory = (selectedCategory == hit.slice.categoryKey) ? nil : hit.slice.categoryKey
-                            }
-                        }
-                    }
-            }
-
-            // Center matte clay disc
-            VStack(spacing: 3) {
-                if let sel = selectedSlice {
-                    Text(sel.categoryKey.fullLabel)
-                        .font(.system(size: 10.5, weight: .bold))
-                        .foregroundStyle(sel.categoryKey.accentColor(isNight: isNight))
-                        .lineLimit(1)
-                    Text("\(formatHours(sel.hours))h")
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(isNight ? .white : Color(hex: "#111216"))
-                    Text("占比 \(Int((sel.percentage * 100).rounded()))%")
-                        .font(.system(size: 10, weight: .bold))
-                        .monospacedDigit()
-                        .foregroundStyle(sel.categoryKey.accentColor(isNight: isNight))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(sel.categoryKey.tileColor(isNight: isNight)))
-                } else {
-                    Text("累计总投入")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(isNight ? Color.white.opacity(0.55) : Color(hex: "#64748B"))
-                    Text(formatHours(totalHours))
-                        .font(AppTypography.metricCard)
-                        .monospacedDigit()
-                        .foregroundStyle(isNight ? .white : Color(hex: "#111216"))
-                    Text("小时")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(isNight ? Color(hex: "#93C5FD") : Color(hex: "#2563EB"))
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(isNight ? Color.white.opacity(0.10) : Color(hex: "#EAF3FF")))
-                }
-            }
-            .frame(width: centerDiscSize, height: centerDiscSize)
-            .background(
-                Circle()
-                    .fill(isNight ? Color(hex: "#1A2D4F") : Color.white)
-                    .shadow(
-                        color: (isNight ? Color.black : Color(hex: "#2563EB")).opacity(isNight ? 0.30 : 0.08),
-                        radius: 8,
-                        y: 3
-                    )
-            )
-            .allowsHitTesting(false)
-        }
-        .frame(maxWidth: .infinity)
     }
 }
 

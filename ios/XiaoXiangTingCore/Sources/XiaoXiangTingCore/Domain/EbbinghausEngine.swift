@@ -371,7 +371,8 @@ public enum EbbinghausEngine: Sendable {
             }
             let fitsBookCount = selected.count < maxBooks
             let fitsDuration = (accumulatedSec + item.durationSec) <= maxDurationSec
-            if fitsBookCount && fitsDuration {
+            let allowOversizedLead = selected.isEmpty && maxBooks > 0
+            if fitsBookCount && (fitsDuration || allowOversizedLead) {
                 selected.append(item)
                 accumulatedSec += item.durationSec
             } else {

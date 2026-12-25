@@ -112,12 +112,17 @@ public final class LocalLibraryManager: Sendable {
         var discovered: [(sourceURL: URL, virtualRelativePath: String, fileSize: Int64)] = []
         var failedCount = 0
 
+        // Keep security-scoped access alive on parent picked URLs until all discovered child files are copied
+        var accessedSecurityURLs: [URL] = []
+        defer {
+            for url in accessedSecurityURLs {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+
         for pickedURL in urls {
-            let didAccess = pickedURL.startAccessingSecurityScopedResource()
-            defer {
-                if didAccess {
-                    pickedURL.stopAccessingSecurityScopedResource()
-                }
+            if pickedURL.startAccessingSecurityScopedResource() {
+                accessedSecurityURLs.append(pickedURL)
             }
 
             let isDirectory = (try? pickedURL.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
@@ -168,13 +173,6 @@ public final class LocalLibraryManager: Sendable {
         var totalBytesCopied: Int64 = 0
 
         for entry in discovered {
-            let didAccess = entry.sourceURL.startAccessingSecurityScopedResource()
-            defer {
-                if didAccess {
-                    entry.sourceURL.stopAccessingSecurityScopedResource()
-                }
-            }
-
             let webdavProxy = WebDAVFileItem(
                 relativePath: entry.virtualRelativePath,
                 isCollection: false,
@@ -194,7 +192,7 @@ public final class LocalLibraryManager: Sendable {
                 continue
             }
 
-            let trackId = UUID().uuidString.lowercased()
+            let trackId = EventIDGenerator.nextID()
             let ext = entry.sourceURL.pathExtension.isEmpty ? "mp3" : entry.sourceURL.pathExtension.lowercased()
             let storedFilename = "\(trackId).\(ext)"
             let destURL = fileURL(forLocalLibraryPath: storedFilename)
@@ -210,15 +208,19 @@ public final class LocalLibraryManager: Sendable {
             }
 
             let actualSize = Int64((try? destURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? Int(detail.fileSizeBytes))
-            totalBytesCopied += max(0, actualSize)
+            let finalSize = actualSize > 0 ? actualSize : detail.fileSizeBytes
+            let finalFingerprint = (finalSize != detail.fileSizeBytes)
+                ? matcher.fingerprint(relativePath: detail.relativePath, fileSizeBytes: finalSize)
+                : detail.fileFingerprint
+            totalBytesCopied += max(0, finalSize)
 
             let durationSec = await Self.inspectAudioDurationSeconds(at: destURL)
 
             let record = TrackRecord(
                 id: trackId,
                 relativePath: detail.relativePath,
-                fileFingerprint: detail.fileFingerprint,
-                fileSizeBytes: actualSize > 0 ? actualSize : detail.fileSizeBytes,
+                fileFingerprint: finalFingerprint,
+                fileSizeBytes: finalSize,
                 displayTitle: detail.displayTitle,
                 stageId: detail.stageId,
                 seriesId: detail.seriesId,

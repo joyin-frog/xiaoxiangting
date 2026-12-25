@@ -302,13 +302,15 @@ public final class OfflineCacheManager: @unchecked Sendable {
             onProgress: onByteProgress
         )
 
+        let existingAfterDownload = try eventStore.cacheEntry(trackId: track.id)
+        let finalPin = max(existingAfterDownload?.pinLevel ?? .auto, pinLevel)
         let entry = OfflineCacheEntry(
             trackId: track.id,
             localFilename: filename,
             sizeBytes: writtenBytes,
-            pinLevel: pinLevel,
+            pinLevel: finalPin,
             lastAccessedAt: nowMs,
-            createdAt: nowMs
+            createdAt: existingAfterDownload?.createdAt ?? nowMs
         )
         try eventStore.upsertCacheEntry(entry)
         _ = try evictIfNeeded()
@@ -346,13 +348,15 @@ public final class OfflineCacheManager: @unchecked Sendable {
         let destURL = cacheDirectory.appendingPathComponent(filename, isDirectory: false)
         let writtenBytes = try await downloader(destURL)
 
+        let existingAfterDownload = try eventStore.cacheEntry(trackId: track.id)
+        let finalPin = max(existingAfterDownload?.pinLevel ?? .auto, pinLevel)
         let entry = OfflineCacheEntry(
             trackId: track.id,
             localFilename: filename,
             sizeBytes: writtenBytes,
-            pinLevel: pinLevel,
+            pinLevel: finalPin,
             lastAccessedAt: nowMs,
-            createdAt: nowMs
+            createdAt: existingAfterDownload?.createdAt ?? nowMs
         )
         try eventStore.upsertCacheEntry(entry)
         _ = try evictIfNeeded()

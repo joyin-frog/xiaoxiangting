@@ -247,6 +247,34 @@ public final class EventSyncService: Sendable {
         return (totalUploaded, uploadedMonths, warnings)
     }
 
+    private static let shardFingerprintsSettingKey = "webdav_sync_shard_fingerprints"
+
+    private func loadShardFingerprints() -> [String: String] {
+        guard let raw = try? eventStore.appSettingValue(forKey: Self.shardFingerprintsSettingKey),
+              let data = raw.data(using: .utf8),
+              let map = try? JSONDecoder().decode([String: String].self, from: data) else {
+            return [:]
+        }
+        return map
+    }
+
+    private func saveShardFingerprints(_ map: [String: String]) {
+        guard let data = try? JSONEncoder().encode(map),
+              let raw = String(data: data, encoding: .utf8) else {
+            return
+        }
+        try? eventStore.setAppSettingValue(raw, forKey: Self.shardFingerprintsSettingKey)
+    }
+
+    private static func remoteShardFingerprint(for resource: WebDAVResource) -> String? {
+        let etag = resource.etag?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let mtime = resource.lastModified.map { String(Int64($0.timeIntervalSince1970)) } ?? ""
+        guard !etag.isEmpty || !mtime.isEmpty || resource.contentLength > 0 else {
+            return nil
+        }
+        return "\(etag)|\(mtime)|\(resource.contentLength)"
+    }
+
     private func pullAndMergeRemoteEvents(
         using client: WebDAVClient,
         nowMs: Int64
@@ -264,6 +292,8 @@ public final class EventSyncService: Sendable {
             entry.isCollection && NASMatcher.normalizePath(entry.relativePath) != normalizedRoot
         }
 
+        var cachedFingerprints = loadShardFingerprints()
+        var pendingFingerprints: [String: String] = [:]
         var collectedEvents: [EventRecord] = []
         var warnings: [String] = []
         var scannedDevices = 0
@@ -287,11 +317,20 @@ public final class EventSyncService: Sendable {
             }
 
             for file in jsonlFiles {
+                let normFilePath = NASMatcher.normalizePath(file.relativePath)
+                let remoteFP = Self.remoteShardFingerprint(for: file)
+                if let remoteFP, cachedFingerprints[normFilePath] == remoteFP {
+                    continue
+                }
                 do {
                     let (data, _) = try await client.get(path: file.relativePath)
-                    guard let text = String(data: data, encoding: .utf8), !text.isEmpty else { continue }
-                    let parsed = try EventJSONLCodec.decodeLines(text, skipInvalidLines: true)
-                    collectedEvents.append(contentsOf: parsed)
+                    if let text = String(data: data, encoding: .utf8), !text.isEmpty {
+                        let parsed = try EventJSONLCodec.decodeLines(text, skipInvalidLines: true)
+                        collectedEvents.append(contentsOf: parsed)
+                    }
+                    if let remoteFP {
+                        pendingFingerprints[normFilePath] = remoteFP
+                    }
                 } catch {
                     warnings.append("拉取事件日志 \(file.relativePath) 失败：\(error.localizedDescription)")
                 }
@@ -299,12 +338,18 @@ public final class EventSyncService: Sendable {
         }
 
         let mergedCount = try eventStore.mergeEvents(collectedEvents, markSyncedAt: nowMs)
+        if !pendingFingerprints.isEmpty {
+            for (k, v) in pendingFingerprints {
+                cachedFingerprints[k] = v
+            }
+            saveShardFingerprints(cachedFingerprints)
+        }
         return (collectedEvents.count, mergedCount, scannedDevices, warnings)
     }
 
     private static func sanitizeDeviceId(_ raw: String) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_."))
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))
         return String(trimmed.unicodeScalars.filter { allowed.contains($0) })
     }
 }
