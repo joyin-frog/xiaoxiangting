@@ -35,6 +35,7 @@ public enum AppTab: String, CaseIterable, Identifiable, Sendable {
 
 public enum AppAsset {
     public static let mascot = "blue_elephant_mascot_1024"
+    public static let mascotReading = "mascot_reading_1024"
     public static let mascotCelebrate = "mascot_celebrate_1024"
     public static let mascotSleepy = "mascot_sleepy_1024"
     public static let mascotCloud = "mascot_nas_cloud_1024"

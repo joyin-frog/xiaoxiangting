@@ -18,17 +18,40 @@ public struct RootTabView: View {
                 .ignoresSafeArea()
                 .animation(AppSpring.xswap, value: vm.currentMood)
 
-            // Active Tab Content (4 Tabs; Cold start defaults to .today)
-            Group {
-                switch vm.selectedTab {
-                case .today:
-                    TodayView(vm: vm)
-                case .focus:
+            // Active Tab Content (4 Tabs; keep previous tab under Focus for interactive pull-down reveal)
+            ZStack {
+                if vm.selectedTab == .focus {
+                    Group {
+                        switch vm.previousNonFocusTab {
+                        case .route:
+                            RouteView(vm: vm)
+                        case .mine:
+                            MineView(vm: vm)
+                        default:
+                            TodayView(vm: vm)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+
+                    Color.black.opacity(palette.isNight ? 0.28 : 0.08)
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+
                     FocusPlayerView(vm: vm)
-                case .route:
-                    RouteView(vm: vm)
-                case .mine:
-                    MineView(vm: vm)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    switch vm.selectedTab {
+                    case .today:
+                        TodayView(vm: vm)
+                    case .route:
+                        RouteView(vm: vm)
+                    case .mine:
+                        MineView(vm: vm)
+                    case .focus:
+                        EmptyView()
+                    }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -85,7 +108,9 @@ public struct RootTabView: View {
                     miniCurrentSec: vm.currentSec,
                     miniDurationSec: vm.durationSec,
                     timerTitle: vm.companionTimer.title,
-                    timerElapsedSec: vm.companionTimerElapsedSec,
+                    timerElapsedSec: vm.companionTimer.isCountdown
+                        ? max(0, (vm.companionTimer.countdownTargetSec ?? 0) - vm.companionTimerElapsedSec)
+                        : vm.companionTimerElapsedSec,
                     onSelectTab: { tab in
                         withAnimation(reduceMotion ? AppSpring.xswap : AppSpring.soft) {
                             vm.selectedTab = tab
@@ -150,20 +175,20 @@ public struct RootTabView: View {
                 .preferredColorScheme(vm.currentMood == .night ? .dark : .light)
         }
         .alert(
-            "当前有进行中的陪读计时",
+            "正在阅读计时",
             isPresented: Binding(
                 get: { vm.pendingPlayConflict != nil },
                 set: { if !$0 { vm.pendingPlayConflict = nil } }
             )
         ) {
-            Button("去结算陪读", role: .none) {
+            Button("先去结算", role: .none) {
                 vm.resolveConflictSettleTimer()
             }
-            Button("继续陪读", role: .cancel) {
+            Button("继续计时", role: .cancel) {
                 vm.resolveConflictContinueTimer()
             }
         } message: {
-            Text("熏听音频与陪读计时互斥，避免重复累计今日时长。是否先结算当前陪读计时后再开始熏听？")
+            Text("先结算当前计时再开始熏听吗？")
         }
     }
 }

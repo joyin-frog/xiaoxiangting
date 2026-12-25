@@ -33,3 +33,7 @@ android/.idea/
 ios/Config/LocalSigning.xcconfig
 *.env
 *.log
+
+# Local heavy marketing video & raw intermediate captures (keep docs & final posters in git)
+marketing/videos/
+marketing/images/raw/

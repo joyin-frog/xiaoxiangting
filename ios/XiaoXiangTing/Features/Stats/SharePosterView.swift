@@ -394,7 +394,7 @@ private struct PosterCardContent: View {
                         Circle()
                             .fill(palette.companionColor)
                             .frame(width: 7, height: 7)
-                        Text("陪读 \(formatHours(snapshot.manualHours))h (\(snapshot.manualPct)%)")
+                        Text("阅读 \(formatHours(snapshot.manualHours))h (\(snapshot.manualPct)%)")
                             .font(.system(size: 11, weight: .bold))
                             .monospacedDigit()
                             .foregroundStyle(palette.companionText)
@@ -454,7 +454,7 @@ private struct PosterCardContent: View {
                 )
                 posterKPI(
                     value: "\(snapshot.readBooksCount) 本",
-                    label: "已陪读",
+                    label: "已阅读",
                     bg: palette.isNight ? Color(hex: "#2E251F") : Color(hex: "#FFF4E8"),
                     fg: palette.isNight ? Color(hex: "#FCD34D") : Color(hex: "#B45309")
                 )

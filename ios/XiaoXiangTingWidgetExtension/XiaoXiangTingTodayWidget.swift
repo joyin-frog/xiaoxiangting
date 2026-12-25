@@ -46,9 +46,17 @@ public struct XiaoXiangTingTodayProvider: TimelineProvider {
     public func getTimeline(in context: Context, completion: @escaping (Timeline<XiaoXiangTingWidgetEntry>) -> Void) {
         let now = Date()
         let loaded = SessionPersistenceStore.shared.loadWidgetSnapshot()
-        let entry = XiaoXiangTingWidgetEntry(date: now, snapshot: loaded)
+        var entries = [XiaoXiangTingWidgetEntry(date: now, snapshot: loaded)]
         let nextRefresh = Calendar.current.date(byAdding: .minute, value: 15, to: now) ?? now.addingTimeInterval(900)
-        completion(Timeline(entries: [entry], policy: .after(nextRefresh)))
+        if let timer = loaded?.activeTimer,
+           timer.isActive,
+           timer.isRunning,
+           let endDate = timer.countdownEndDate(at: now),
+           endDate > now,
+           endDate < nextRefresh {
+            entries.append(XiaoXiangTingWidgetEntry(date: endDate, snapshot: loaded))
+        }
+        completion(Timeline(entries: entries, policy: .after(nextRefresh)))
     }
 }
 
@@ -64,7 +72,7 @@ public struct XiaoXiangTingTodayWidget: Widget {
             XiaoXiangTingTodayWidgetView(entry: entry)
         }
         .configurationDisplayName("小象听 · 今日熏听与计时")
-        .description("随时查看今日英语启蒙进度，一键启动陪读计时或继续熏听。")
+        .description("随时查看今日英语启蒙进度，一键启动阅读计时或继续熏听。")
         .supportedFamilies([
             .systemSmall,
             .systemMedium,
@@ -173,21 +181,11 @@ private struct XiaoXiangTingTodayWidgetView: View {
 
             if let timer = activeTimer {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(timer.title.isEmpty ? "亲子陪读" : timer.title)
+                    Text(timer.title.isEmpty ? "亲子阅读" : timer.title)
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(secondaryText)
                         .lineLimit(1)
-                    if timer.isRunning {
-                        Text(timer.effectiveStartDate(at: entry.date), style: .timer)
-                            .font(.system(size: 26, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(accentColor)
-                    } else {
-                        Text(WidgetClockFormat.mmss(timer.elapsedSeconds(at: entry.date)))
-                            .font(.system(size: 26, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(Color.orange)
-                    }
+                    widgetTimerClock(timer: timer, fontSize: 26, runningColor: accentColor, pausedColor: .orange)
                 }
             } else if let s = snap {
                 VStack(alignment: .leading, spacing: 4) {
@@ -212,7 +210,7 @@ private struct XiaoXiangTingTodayWidgetView: View {
                     }
                 }
             } else {
-                Text("陪读计时")
+                Text("阅读计时")
                     .font(.system(size: 18, weight: .bold))
                     .foregroundStyle(primaryText)
             }
@@ -240,24 +238,20 @@ private struct XiaoXiangTingTodayWidgetView: View {
                 Spacer(minLength: 0)
 
                 if let timer = activeTimer {
-                    Text(timer.title.isEmpty ? "亲子陪读" : timer.title)
+                    Text(timer.title.isEmpty ? "亲子阅读" : timer.title)
                         .font(.system(size: 12.5, weight: .bold))
                         .foregroundStyle(primaryText)
                         .lineLimit(1)
 
-                    if timer.isRunning {
-                        Text(timer.effectiveStartDate(at: entry.date), style: .timer)
-                            .font(.system(size: 28, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(accentColor)
-                    } else {
-                        Text(WidgetClockFormat.mmss(timer.elapsedSeconds(at: entry.date)))
-                            .font(.system(size: 28, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(Color.orange)
+                    widgetTimerClock(timer: timer, fontSize: 28, runningColor: accentColor, pausedColor: .orange)
+                    if !timer.isRunning {
                         Text("已暂停")
                             .font(.system(size: 10.5, weight: .semibold))
                             .foregroundStyle(secondaryText)
+                    } else if timer.isCountdownCompleted(at: entry.date) {
+                        Text("倒计时已结束")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(accentColor)
                     }
                 } else if let s = snap {
                     HStack(alignment: .firstTextBaseline, spacing: 3) {
@@ -273,7 +267,7 @@ private struct XiaoXiangTingTodayWidgetView: View {
                     ProgressView(value: s.dailyGoalProgress)
                         .tint(accentColor)
 
-                    Text("熏听 \(s.todayAudioMin)m · 陪读 \(s.todayCompanionMin)m")
+                    Text("熏听 \(s.todayAudioMin)m · 阅读 \(s.todayCompanionMin)m")
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(secondaryText)
                         .lineLimit(1)
@@ -291,7 +285,7 @@ private struct XiaoXiangTingTodayWidgetView: View {
                     HStack(spacing: 6) {
                         Image(systemName: activeTimer != nil ? "timer" : "stopwatch.fill")
                             .font(.system(size: 13, weight: .bold))
-                        Text(activeTimer != nil ? "查看计时" : "陪读计时")
+                        Text(activeTimer != nil ? "查看计时" : "阅读计时")
                             .font(.system(size: 13, weight: .bold))
                     }
                     .foregroundStyle(.white)
@@ -353,13 +347,31 @@ private struct XiaoXiangTingTodayWidgetView: View {
             HStack(spacing: 4) {
                 Image(systemName: activeTimer != nil ? "timer" : "headphones")
                     .font(.system(size: 11, weight: .bold))
-                Text(activeTimer != nil ? "陪读计时" : "小象听")
+                Text(activeTimer != nil ? "阅读计时" : "小象听")
                     .font(.system(size: 12, weight: .bold))
                     .lineLimit(1)
             }
 
             if let timer = activeTimer {
-                if timer.isRunning {
+                if timer.isCountdown {
+                    let startDate = timer.effectiveStartDate(at: entry.date)
+                    if timer.isRunning,
+                       let endDate = timer.countdownEndDate(at: entry.date),
+                       endDate > startDate,
+                       endDate > entry.date {
+                        Text(timerInterval: startDate...endDate, countsDown: true)
+                            .font(.system(size: 18, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                    } else if timer.isRunning {
+                        Text("\(WidgetClockFormat.mmss(0)) · 待结算")
+                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                    } else {
+                        Text("\(WidgetClockFormat.mmss(timer.remainingSeconds(at: entry.date))) · 已暂停")
+                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                    }
+                } else if timer.isRunning {
                     Text(timer.effectiveStartDate(at: entry.date), style: .timer)
                         .font(.system(size: 18, weight: .bold, design: .rounded))
                         .monospacedDigit()
@@ -380,5 +392,41 @@ private struct XiaoXiangTingTodayWidgetView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .widgetURL(URL(string: "xiaoxiangting://timer"))
+    }
+
+    @ViewBuilder
+    private func widgetTimerClock(
+        timer: PersistedCompanionTimerState,
+        fontSize: CGFloat,
+        runningColor: Color,
+        pausedColor: Color
+    ) -> some View {
+        if timer.isCountdown {
+            let startDate = timer.effectiveStartDate(at: entry.date)
+            if timer.isRunning,
+               let endDate = timer.countdownEndDate(at: entry.date),
+               endDate > startDate,
+               endDate > entry.date {
+                Text(timerInterval: startDate...endDate, countsDown: true)
+                    .font(.system(size: fontSize, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(runningColor)
+            } else {
+                Text(WidgetClockFormat.mmss(timer.remainingSeconds(at: entry.date)))
+                    .font(.system(size: fontSize, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(timer.isRunning ? runningColor : pausedColor)
+            }
+        } else if timer.isRunning {
+            Text(timer.effectiveStartDate(at: entry.date), style: .timer)
+                .font(.system(size: fontSize, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(runningColor)
+        } else {
+            Text(WidgetClockFormat.mmss(timer.elapsedSeconds(at: entry.date)))
+                .font(.system(size: fontSize, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(pausedColor)
+        }
     }
 }

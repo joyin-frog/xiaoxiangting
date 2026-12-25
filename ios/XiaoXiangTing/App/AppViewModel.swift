@@ -42,8 +42,8 @@ public enum StatsSubTab: String, CaseIterable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .calendar: return "月度日历"
-        case .distribution: return "时间分布"
+        case .calendar: return "日历"
+        case .distribution: return "统计"
         }
     }
 }
@@ -118,10 +118,16 @@ public struct CompanionTimerState: Equatable, Sendable {
     public var categoryKey: CategoryKey = .storybook
     public var title: String = ""
     public var isCustom: Bool = false
+    public var countdownTargetSec: Int? = nil
     public var checkedTrackIds: Set<String> = []
     public var sessionCreatedAt: Date = Date()
 
     public init() {}
+
+    public var isCountdown: Bool {
+        if let t = countdownTargetSec, t > 0 { return true }
+        return false
+    }
 
     /// Single-clock truth derived purely from wall-clock timestamps (zero drift across lock screen or app kill).
     public func elapsedSeconds(at now: Date = Date()) -> Int {
@@ -129,7 +135,26 @@ public struct CompanionTimerState: Equatable, Sendable {
         if isRunning, let start = startedAt {
             total += max(0, now.timeIntervalSince(start))
         }
-        return Int(total.rounded(.down))
+        let raw = Int(total.rounded(.down))
+        if let target = countdownTargetSec, target > 0 {
+            return min(target, raw)
+        }
+        return raw
+    }
+
+    public func remainingSeconds(at now: Date = Date()) -> Int {
+        guard let target = countdownTargetSec, target > 0 else { return 0 }
+        return max(0, target - elapsedSeconds(at: now))
+    }
+
+    public func countdownProgress(at now: Date = Date()) -> Double {
+        guard let target = countdownTargetSec, target > 0 else { return 0 }
+        return min(1.0, max(0.0, Double(elapsedSeconds(at: now)) / Double(target)))
+    }
+
+    public func isCountdownCompleted(at now: Date = Date()) -> Bool {
+        guard let target = countdownTargetSec, target > 0 else { return false }
+        return elapsedSeconds(at: now) >= target
     }
 
     public func isOvertimeWarningEligible(at now: Date = Date()) -> Bool {
@@ -149,6 +174,7 @@ public struct CompanionTimerState: Equatable, Sendable {
             categoryKey: categoryKey,
             title: title,
             isCustom: isCustom,
+            countdownTargetSec: countdownTargetSec,
             checkedTrackIds: Array(checkedTrackIds).sorted(),
             sessionCreatedAt: sessionCreatedAt,
             lastUpdatedAt: now
@@ -167,6 +193,7 @@ public struct CompanionTimerState: Equatable, Sendable {
         state.categoryKey = persisted.categoryKey
         state.title = persisted.title
         state.isCustom = persisted.isCustom
+        state.countdownTargetSec = persisted.countdownTargetSec
         state.checkedTrackIds = Set(persisted.checkedTrackIds)
         state.sessionCreatedAt = persisted.sessionCreatedAt
         return state
@@ -1010,7 +1037,7 @@ public final class AppViewModel {
             let isFuture = offset > 0
             return DayBarEntry(
                 logicalDate: key,
-                weekdayLabel: offset == 0 ? "今" : weekdaySymbols[max(0, min(6, wd))],
+                weekdayLabel: weekdaySymbols[max(0, min(6, wd))],
                 dayNumber: dayNum,
                 audioMin: isFuture ? 0 : Int((Double(stats?.audioSec ?? 0) / 60.0).rounded()),
                 manualMin: isFuture ? 0 : (stats?.manualMin ?? 0),
@@ -1626,7 +1653,8 @@ public final class AppViewModel {
         seriesId: String?,
         customTitle: String?,
         categoryKey: CategoryKey,
-        stageId: String
+        stageId: String,
+        countdownMinutes: Int? = nil
     ) {
         // IRON LAW: Starting companion timer automatically pauses active audio playback!
         if isPlaying || audioPlayerEngine.isActiveSession {
@@ -1643,6 +1671,9 @@ public final class AppViewModel {
         state.isRunning = true
         state.startedAt = now
         state.accumulatedSec = 0
+        if let cdMin = countdownMinutes, cdMin > 0 {
+            state.countdownTargetSec = cdMin * 60
+        }
         if let seriesId, let ser = self.series(id: seriesId) {
             state.selectedSeriesId = seriesId
             state.selectedStageId = roadmap.stageForSeries(id: seriesId)?.id ?? (stageId.isEmpty ? settings.activeStageId : stageId)
@@ -1655,7 +1686,7 @@ public final class AppViewModel {
             state.categoryKey = categoryKey
             state.title = (customTitle?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
                 ? customTitle!.trimmingCharacters(in: .whitespacesAndNewlines)
-                : "亲子陪读"
+                : "亲子阅读"
             state.isCustom = true
         }
         companionTimer = state
@@ -1683,10 +1714,13 @@ public final class AppViewModel {
 
     private func applyCompanionTimerPauseMutation() -> Bool {
         guard companionTimer.isActive else { return false }
+        let now = Date()
         if companionTimer.isRunning {
-            let now = Date()
             if let start = companionTimer.startedAt {
                 companionTimer.accumulatedSec += max(0, now.timeIntervalSince(start))
+            }
+            if let target = companionTimer.countdownTargetSec, target > 0 {
+                companionTimer.accumulatedSec = min(TimeInterval(target), companionTimer.accumulatedSec)
             }
             companionTimer.startedAt = nil
             companionTimer.isRunning = false
@@ -1694,7 +1728,8 @@ public final class AppViewModel {
             companionTickerTask?.cancel()
             companionTickerTask = nil
         } else {
-            companionTimer.startedAt = Date()
+            guard !companionTimer.isCountdownCompleted(at: now) else { return false }
+            companionTimer.startedAt = now
             companionTimer.isRunning = true
             startCompanionTicker()
         }
@@ -1857,9 +1892,15 @@ public final class AppViewModel {
         companionTickerTask?.cancel()
         companionTickerTask = Task { @MainActor [weak self] in
             while let self, !Task.isCancelled, self.companionTimer.isRunning {
-                let nextSec = self.companionTimer.elapsedSeconds(at: Date())
+                let now = Date()
+                let nextSec = self.companionTimer.elapsedSeconds(at: now)
                 if self.companionTimerElapsedSec != nextSec {
                     self.companionTimerElapsedSec = nextSec
+                }
+                if self.companionTimer.isCountdownCompleted(at: now) {
+                    Haptics.success()
+                    self.openCompanionTimerFinish()
+                    break
                 }
                 try? await Task.sleep(nanoseconds: 500_000_000)
             }
@@ -2360,7 +2401,7 @@ public final class AppViewModel {
             return parts.joined(separator: " · ")
         }
         if settings.companionOnlyMode && demoTrackCount == 0 {
-            return "仅记录陪读"
+            return "仅记录阅读"
         }
         if demoTrackCount > 0 {
             return "示例曲库"
@@ -2498,31 +2539,52 @@ public final class AppViewModel {
         // Reconcile companion timer with persisted truth (covers Lock Screen Live Activity pause/resume
         // performed while the app was suspended or backgrounded).
         var syncedWidgets = false
+        let now = Date()
         if let persisted = sessionPersistence.loadCompanionTimer(), persisted.isActive {
             let restored = CompanionTimerState.from(persisted)
             if !companionTimer.isActive
                 || companionTimer.sessionId != restored.sessionId
                 || companionTimer.isRunning != restored.isRunning
                 || abs(companionTimer.accumulatedSec - restored.accumulatedSec) > 0.5
-                || companionTimer.startedAt != restored.startedAt {
+                || companionTimer.startedAt != restored.startedAt
+                || companionTimer.countdownTargetSec != restored.countdownTargetSec {
                 companionTimer = restored
             }
-            companionTimerElapsedSec = companionTimer.elapsedSeconds(at: Date())
-            if companionTimer.isRunning {
+            companionTimerElapsedSec = companionTimer.elapsedSeconds(at: now)
+            if companionTimer.isCountdownCompleted(at: now) {
+                companionTickerTask?.cancel()
+                companionTickerTask = nil
+                if companionOverlayMode != .finish {
+                    openCompanionTimerFinish()
+                } else {
+                    persistCompanionTimerAndSyncLiveActivity()
+                }
+            } else if companionTimer.isRunning {
                 startCompanionTicker()
+                persistCompanionTimerAndSyncLiveActivity()
             } else {
                 companionTickerTask?.cancel()
                 companionTickerTask = nil
+                persistCompanionTimerAndSyncLiveActivity()
             }
-            persistCompanionTimerAndSyncLiveActivity()
             syncedWidgets = true
         } else if companionTimer.isActive {
             // Re-sync wall-clock display & Live Activity after waking from lock screen
-            companionTimerElapsedSec = companionTimer.elapsedSeconds(at: Date())
-            if companionTimer.isRunning {
-                startCompanionTicker()
+            companionTimerElapsedSec = companionTimer.elapsedSeconds(at: now)
+            if companionTimer.isCountdownCompleted(at: now) {
+                companionTickerTask?.cancel()
+                companionTickerTask = nil
+                if companionOverlayMode != .finish {
+                    openCompanionTimerFinish()
+                } else {
+                    persistCompanionTimerAndSyncLiveActivity()
+                }
+            } else {
+                if companionTimer.isRunning {
+                    startCompanionTicker()
+                }
+                persistCompanionTimerAndSyncLiveActivity()
             }
-            persistCompanionTimerAndSyncLiveActivity()
             syncedWidgets = true
         }
 
@@ -2596,14 +2658,24 @@ public final class AppViewModel {
     private func restorePersistedSessionState() {
         // 1. Restore kill-safe Companion Timer if one was active before background kill / reboot
         if let persistedTimer = sessionPersistence.loadCompanionTimer(), persistedTimer.isActive {
+            let now = Date()
             let restored = CompanionTimerState.from(persistedTimer)
             companionTimer = restored
-            companionTimerElapsedSec = restored.elapsedSeconds(at: Date())
-            if restored.isRunning {
-                startCompanionTicker()
+            companionTimerElapsedSec = restored.elapsedSeconds(at: now)
+            if restored.isCountdownCompleted(at: now) {
+                if companionTimer.isRunning {
+                    _ = applyCompanionTimerPauseMutation()
+                }
+                companionOverlayMode = .finish
+                persistCompanionTimerAndSyncLiveActivity(reloadWidgets: false)
+                showToast("倒计时已结束，可一键结算本次阅读")
+            } else {
+                if restored.isRunning {
+                    startCompanionTicker()
+                }
+                persistCompanionTimerAndSyncLiveActivity(reloadWidgets: false)
+                showToast("已自动恢复进行中的阅读计时")
             }
-            persistCompanionTimerAndSyncLiveActivity(reloadWidgets: false)
-            showToast("已自动恢复进行中的陪读计时")
         }
 
         // 2. Restore last real audio track & exact playback timestamp for 1-tap resume
@@ -2640,7 +2712,7 @@ public final class AppViewModel {
             guard let self else { return }
             if self.companionTimer.isActive {
                 self.companionOverlayMode = .running
-                self.showToast("当前正在陪读计时，先结算后再熏听哦")
+                self.showToast("当前正在阅读计时，先结算后再熏听哦")
             } else {
                 self.playTodayQueueNow(switchToFocus: true)
             }
@@ -2813,7 +2885,7 @@ public final class AppViewModel {
             if host == "play" {
                 if companionTimer.isActive {
                     companionOverlayMode = .running
-                    showToast("当前正在陪读计时，先结算后再熏听哦")
+                    showToast("当前正在阅读计时，先结算后再熏听哦")
                 } else {
                     playTodayQueueNow(switchToFocus: true)
                 }
