@@ -15,8 +15,12 @@
 # 1. 核心包单元测试
 cd ios/XiaoXiangTingCore && swift test
 
-# 2. Info.plist 校验
-plutil -lint ios/XiaoXiangTing/Resources/Info.plist
+# 2. Info.plist 与 entitlements 校验
+plutil -lint \
+  ios/XiaoXiangTing/Resources/Info.plist \
+  ios/XiaoXiangTing/Resources/XiaoXiangTing.entitlements \
+  ios/XiaoXiangTingWidgetExtension/Info.plist \
+  ios/XiaoXiangTingWidgetExtension/XiaoXiangTingWidgetExtension.entitlements
 ```
 
 随后在 Xcode 中打开 `ios/XiaoXiangTing.xcodeproj` 编译运行（如涉及 UI 变动，建议同时检查 **早安晴空 / 午后暖阳 / 晚安星空** 三种氛围）。

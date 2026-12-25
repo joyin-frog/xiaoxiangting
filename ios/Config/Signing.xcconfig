@@ -1,0 +1,6 @@
+// Default signing configuration (safe for CI unsigned builds and free Personal Team).
+// Copy LocalSigning.xcconfig.example -> LocalSigning.xcconfig (gitignored) to set your
+// Apple Developer Team ID or enable Paid Developer Program capabilities (App Groups / iCloud).
+DEVELOPMENT_TEAM =
+
+#include? "LocalSigning.xcconfig"

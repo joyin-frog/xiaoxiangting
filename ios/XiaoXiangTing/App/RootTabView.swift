@@ -107,6 +107,9 @@ public struct RootTabView: View {
                     onNextTrack: {
                         vm.skipTrack(delta: 1)
                     },
+                    onPreviousTrack: {
+                        vm.skipTrack(delta: -1)
+                    },
                     onExpandCollapsed: {
                         withAnimation(reduceMotion ? AppSpring.xswap : AppSpring.soft) {
                             vm.expandDock()

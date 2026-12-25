@@ -6,11 +6,12 @@ public enum LogicalClock: Sendable {
     public static let rolloverHour: Int = 4
     public static let qualificationThresholdMinutes: Double = 10.0
 
-    private static var utcGregorian: Calendar {
+    private static let utcTimeZone = TimeZone(secondsFromGMT: 0)!
+    private static let utcGregorian: Calendar = {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(secondsFromGMT: 0)!
         return cal
-    }
+    }()
 
     /// Computes logical date `YYYY-MM-DD` using `dt - 4 hours` in the given time zone.
     /// Times between 00:00:00 and 03:59:59 belong to the previous calendar day.
@@ -37,15 +38,20 @@ public enum LogicalClock: Sendable {
             return basic.date(from: isoString)
         }()
         guard let date = parsedDate else { return nil }
-        let tz = extractTimeZone(fromISO8601: isoString) ?? TimeZone(secondsFromGMT: 0)!
+        let tz = extractTimeZone(fromISO8601: isoString) ?? utcTimeZone
         return logicalDate(from: date, timeZone: tz, rolloverHour: rolloverHour)
     }
 
     /// Formats a Date as `YYYY-MM-DD` in the given time zone using the Gregorian calendar.
     public static func formatDate(_ date: Date, timeZone: TimeZone = .current) -> String {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = timeZone
-        let comps = cal.dateComponents([.year, .month, .day], from: date)
+        let comps: DateComponents
+        if timeZone.secondsFromGMT(for: date) == 0 && timeZone == utcTimeZone {
+            comps = utcGregorian.dateComponents([.year, .month, .day], from: date)
+        } else {
+            var cal = Calendar(identifier: .gregorian)
+            cal.timeZone = timeZone
+            comps = cal.dateComponents([.year, .month, .day], from: date)
+        }
         let y = comps.year ?? 1970
         let m = comps.month ?? 1
         let d = comps.day ?? 1
@@ -65,7 +71,7 @@ public enum LogicalClock: Sendable {
         }
         var comps = DateComponents()
         comps.calendar = utcGregorian
-        comps.timeZone = TimeZone(secondsFromGMT: 0)
+        comps.timeZone = utcTimeZone
         comps.year = year
         comps.month = month
         comps.day = day
@@ -81,7 +87,7 @@ public enum LogicalClock: Sendable {
               let shifted = utcGregorian.date(byAdding: .day, value: days, to: base) else {
             return yyyyMMdd
         }
-        return formatDate(shifted, timeZone: TimeZone(secondsFromGMT: 0)!)
+        return formatDate(shifted, timeZone: utcTimeZone)
     }
 
     /// Number of calendar days from `fromDate` to `toDate` (`toDate - fromDate`).
@@ -110,13 +116,14 @@ public enum LogicalClock: Sendable {
         asOf todayLogicalDate: String,
         requireToday: Bool = false
     ) -> Int {
+        guard parseDate(todayLogicalDate) != nil else { return 0 }
         let qualifiedDates = Set(dailyStats.filter(\.qualified).map(\.logicalDate))
         var cursor: String
         if qualifiedDates.contains(todayLogicalDate) {
             cursor = todayLogicalDate
         } else if !requireToday {
             let yesterday = addDays(-1, to: todayLogicalDate)
-            guard qualifiedDates.contains(yesterday) else { return 0 }
+            guard yesterday != todayLogicalDate, qualifiedDates.contains(yesterday) else { return 0 }
             cursor = yesterday
         } else {
             return 0
@@ -125,7 +132,9 @@ public enum LogicalClock: Sendable {
         var streak = 0
         while qualifiedDates.contains(cursor) {
             streak += 1
-            cursor = addDays(-1, to: cursor)
+            let prev = addDays(-1, to: cursor)
+            guard prev != cursor else { break }
+            cursor = prev
         }
         return streak
     }

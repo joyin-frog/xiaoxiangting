@@ -144,23 +144,17 @@ final class NASMatchingTests: XCTestCase {
                 }
             } else {
                 let detail = try XCTUnwrap(result.detail, "Case \(tc.id) should match")
+                if let expectedStage = tc.expected.stageId {
+                    XCTAssertEqual(detail.stageId, expectedStage, "Case \(tc.id) stage mismatch")
+                }
+                if let expectedSeries = tc.expected.seriesId {
+                    XCTAssertEqual(detail.seriesId, expectedSeries, "Case \(tc.id) series mismatch")
+                }
+                if let prefix = tc.expected.seriesIdPrefix {
+                    XCTAssertTrue(detail.seriesId.hasPrefix(prefix), "Case \(tc.id) series prefix mismatch: \(detail.seriesId)")
+                }
                 if tc.id == "raz-aa-leading-prefix" {
-                    // shared/roadmap_seed.json v1.1.0 places RAZ AA-A in stage-1 (`r1-raz-aa-a`)
-                    // while the older v1.0 fixture recorded stage-2/s2-raz. Verify exact alignment with loaded seed.
-                    let expectedStageId = seed.stageForSeries(id: "r1-raz-aa-a")?.id ?? tc.expected.stageId
-                    XCTAssertEqual(detail.stageId, expectedStageId, "Case \(tc.id) stage mismatch")
-                    XCTAssertEqual(detail.seriesId, "r1-raz-aa-a", "Case \(tc.id) series mismatch")
                     XCTAssertEqual(detail.subLevel, "AA")
-                } else {
-                    if let expectedStage = tc.expected.stageId {
-                        XCTAssertEqual(detail.stageId, expectedStage, "Case \(tc.id) stage mismatch")
-                    }
-                    if let expectedSeries = tc.expected.seriesId {
-                        XCTAssertEqual(detail.seriesId, expectedSeries, "Case \(tc.id) series mismatch")
-                    }
-                    if let prefix = tc.expected.seriesIdPrefix {
-                        XCTAssertTrue(detail.seriesId.hasPrefix(prefix), "Case \(tc.id) series prefix mismatch: \(detail.seriesId)")
-                    }
                 }
             }
         }

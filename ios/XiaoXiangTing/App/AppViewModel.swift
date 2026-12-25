@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 import Observation
 import XiaoXiangTingCore
 
@@ -107,6 +108,7 @@ public struct DayBarEntry: Identifiable, Equatable, Sendable {
 }
 
 public struct CompanionTimerState: Equatable, Sendable {
+    public var sessionId: String = UUID().uuidString
     public var isActive: Bool = false
     public var isRunning: Bool = false
     public var startedAt: Date? = nil
@@ -117,16 +119,57 @@ public struct CompanionTimerState: Equatable, Sendable {
     public var title: String = ""
     public var isCustom: Bool = false
     public var checkedTrackIds: Set<String> = []
+    public var sessionCreatedAt: Date = Date()
 
     public init() {}
 
-    /// Single-clock truth derived purely from wall-clock timestamps (zero drift across lock screen).
+    /// Single-clock truth derived purely from wall-clock timestamps (zero drift across lock screen or app kill).
     public func elapsedSeconds(at now: Date = Date()) -> Int {
         var total = accumulatedSec
         if isRunning, let start = startedAt {
             total += max(0, now.timeIntervalSince(start))
         }
         return Int(total.rounded(.down))
+    }
+
+    public func isOvertimeWarningEligible(at now: Date = Date()) -> Bool {
+        guard isActive else { return false }
+        return elapsedSeconds(at: now) >= PersistedCompanionTimerState.defaultOvertimeWarningThresholdSec
+    }
+
+    public func toPersisted(now: Date = Date()) -> PersistedCompanionTimerState {
+        PersistedCompanionTimerState(
+            sessionId: sessionId,
+            isActive: isActive,
+            isRunning: isRunning,
+            startedAt: startedAt,
+            accumulatedSec: accumulatedSec,
+            selectedStageId: selectedStageId,
+            selectedSeriesId: selectedSeriesId,
+            categoryKey: categoryKey,
+            title: title,
+            isCustom: isCustom,
+            checkedTrackIds: Array(checkedTrackIds).sorted(),
+            sessionCreatedAt: sessionCreatedAt,
+            lastUpdatedAt: now
+        )
+    }
+
+    public static func from(_ persisted: PersistedCompanionTimerState) -> CompanionTimerState {
+        var state = CompanionTimerState()
+        state.sessionId = persisted.sessionId
+        state.isActive = persisted.isActive
+        state.isRunning = persisted.isRunning
+        state.startedAt = persisted.startedAt
+        state.accumulatedSec = persisted.accumulatedSec
+        state.selectedStageId = persisted.selectedStageId
+        state.selectedSeriesId = persisted.selectedSeriesId
+        state.categoryKey = persisted.categoryKey
+        state.title = persisted.title
+        state.isCustom = persisted.isCustom
+        state.checkedTrackIds = Set(persisted.checkedTrackIds)
+        state.sessionCreatedAt = persisted.sessionCreatedAt
+        return state
     }
 }
 
@@ -235,7 +278,11 @@ public final class AppViewModel {
     public var showOnboarding: Bool = false
     public var showCalendarStatsSheet: Bool = false
     public var calendarStatsInitialTab: StatsSubTab = .calendar
-    public var companionOverlayMode: CompanionOverlayMode? = nil
+    public var companionOverlayMode: CompanionOverlayMode? = nil {
+        didSet {
+            syncIdleTimerDisabled()
+        }
+    }
     public var pendingPlayConflict: PendingPlayRequest? = nil
     public var currentToast: ToastItem? = nil
 
@@ -252,6 +299,7 @@ public final class AppViewModel {
     public var tracks: [TrackRecord] = []
     public var reviewSchedules: [String: ReviewSchedule] = [:]
     public var companionLogs: [CompanionLogRecord] = []
+    public var audioListeningLogs: [AudioListeningSummary] = []
     public var dailyStatsMap: [String: DailyStats] = [:]
     public var folderBindings: [FolderBinding] = []
     public var seriesPreferences: [String: SeriesPreference] = [:]
@@ -260,6 +308,10 @@ public final class AppViewModel {
     public var customSeriesHistory: [CustomSeriesHistory] = []
 
     // Cached aggregates refreshed from EventStore
+    private var tracksById: [String: TrackRecord] = [:]
+    private var cachedDynamicExtraSeries: [RoadmapSeries] = []
+    private var cachedDynamicExtraSeriesById: [String: RoadmapSeries] = [:]
+    public private(set) var todayQueue: [TodayQueueItem] = []
     private var stageTotalSecMap: [String: Int] = [:]
     private var seriesTotalSecMap: [String: Int] = [:]
     private var lastUndoReviewEventId: [String: String] = [:]
@@ -268,7 +320,6 @@ public final class AppViewModel {
     // MARK: Today View State
     public var todayLogicalDate: String = ""
     public var todayQueueFilter: QueueFilter = .all
-    public var hideDoneInQueue: Bool = false
     public var selectedWeekDayIndex: Int = 4
 
     // MARK: Playback State
@@ -283,9 +334,18 @@ public final class AppViewModel {
     public var sleepTimer: SleepTimerOption = .off
     public var deviceMode: DeviceMode = .local
 
-    // MARK: Companion Timer State (Single-Clock Timestamp Truth)
+    // MARK: Companion Timer State (Kill-Safe Single-Clock Persistence + Live Activity)
     public var companionTimer: CompanionTimerState = CompanionTimerState()
     public var companionTimerElapsedSec: Int = 0
+    public var isTimerKeepScreenAwake: Bool = UserDefaults.standard.bool(forKey: "xxt.pref.timer_keep_screen_awake") {
+        didSet {
+            UserDefaults.standard.set(isTimerKeepScreenAwake, forKey: "xxt.pref.timer_keep_screen_awake")
+            syncIdleTimerDisabled()
+        }
+    }
+    @ObservationIgnored public let sessionPersistence: SessionPersistenceStore = .shared
+    @ObservationIgnored private var lastWidgetSnapshotPublishedAt: Date = .distantPast
+    @ObservationIgnored private var isSceneActive: Bool = true
 
     // MARK: Offline Cache UI State
     public var isCachingTodayQueue: Bool = false
@@ -321,6 +381,7 @@ public final class AppViewModel {
     @ObservationIgnored private var scrollAnchorOffset: CGFloat = 0
     @ObservationIgnored private var lastScrollDirection: Int = 0 // +1 down, -1 up
     @ObservationIgnored private var demoPlaybackTickerTask: Task<Void, Never>? = nil
+    @ObservationIgnored private var playbackStartTask: Task<Void, Never>? = nil
     @ObservationIgnored private var companionTickerTask: Task<Void, Never>? = nil
     @ObservationIgnored private var moodTickerTask: Task<Void, Never>? = nil
     @ObservationIgnored private var endpointListenerTask: Task<Void, Never>? = nil
@@ -329,6 +390,16 @@ public final class AppViewModel {
     @ObservationIgnored private var sleepTimerDeadline: Date? = nil
     @ObservationIgnored private var repeat3Remaining: Int = 0
     @ObservationIgnored private var demoEffectiveTracker = EffectivePlaybackTracker()
+
+    deinit {
+        demoPlaybackTickerTask?.cancel()
+        playbackStartTask?.cancel()
+        companionTickerTask?.cancel()
+        moodTickerTask?.cancel()
+        endpointListenerTask?.cancel()
+        toastDismissTask?.cancel()
+        autoSyncTask?.cancel()
+    }
 
     // MARK: - Init
 
@@ -417,8 +488,59 @@ public final class AppViewModel {
         }
 
         self.configureAudioEngineCallbacks()
+        self.restorePersistedSessionState()
+        self.registerExternalIntentBridge()
+        self.publishWidgetSnapshot(reloadTimeline: true)
         self.startEndpointMonitoring()
         self.startMoodAutoRefreshLoop()
+    }
+
+    /// Deterministic, fully in-memory initializer for SwiftUI snapshot tests & previews.
+    /// Avoids disk I/O, Keychain access, background polling tasks, and widget/Live Activity side effects.
+    public init(snapshotMood: SkyMood, referenceLogicalDate: String = "2026-12-20") {
+        let loadedSeed = Self.loadRoadmapSeedFromBundle()
+        self.roadmap = loadedSeed
+        self.nasMatcher = NASMatcher(seed: loadedSeed)
+
+        let store = try! EventStore.inMemory()
+        self.eventStore = store
+
+        var snapSettings = AppSettings()
+        snapSettings.onboardingCompleted = true
+        switch snapshotMood {
+        case .morning: snapSettings.appearancePreference = .morning
+        case .afternoon: snapSettings.appearancePreference = .afternoon
+        case .night: snapSettings.appearancePreference = .night
+        }
+        self.settings = snapSettings
+        self.keychainStore = KeychainStore()
+        self.endpointResolver = EndpointResolver(configuration: EndpointConfiguration(settings: snapSettings, password: nil))
+        self.eventSyncService = EventSyncService(eventStore: store, deviceId: snapSettings.deviceId)
+        self.iCloudSyncService = ICloudEventSyncService(eventStore: store, deviceId: snapSettings.deviceId)
+        self.iCloudAvailability = .unavailable(reason: "")
+        self.baiduPanClient = BaiduPanClient()
+        self.localLibraryManager = nil
+        self.offlineCacheManager = nil
+        self.audioPlayerEngine = AudioPlayerEngine(
+            cacheManager: nil,
+            endpointResolver: self.endpointResolver,
+            autoCacheWhilePlaying: false,
+            rolloverHour: snapSettings.rolloverHour
+        )
+
+        self.todayLogicalDate = referenceLogicalDate
+        self.currentMood = snapshotMood
+        self.showOnboarding = false
+        self.isDemoMode = true
+        self.networkMode = .lan
+
+        self.seedDemoExperienceIntoStore()
+        self.refreshFromStore()
+        self.currentTrackId = self.todayQueue.first?.id ?? self.tracks.first?.id
+        if let first = self.currentTrack {
+            self.durationSec = Double(max(1, first.durationSec))
+            self.currentSec = min(42, self.durationSec * 0.15)
+        }
     }
 
     // MARK: - Core Store Refresh & Event Helpers
@@ -429,6 +551,7 @@ public final class AppViewModel {
         let schedules = (try? eventStore.allReviewSchedules(profileId: profile)) ?? []
         self.reviewSchedules = Dictionary(uniqueKeysWithValues: schedules.map { ($0.trackId, $0) })
         self.companionLogs = (try? eventStore.companionLogs(profileId: profile, includeDeleted: false)) ?? []
+        self.audioListeningLogs = (try? eventStore.audioListeningSummaries(profileId: profile)) ?? []
 
         let dailyList = (try? eventStore.allDailyStats(profileId: profile)) ?? []
         self.dailyStatsMap = Dictionary(uniqueKeysWithValues: dailyList.map { ($0.logicalDate, $0) })
@@ -444,10 +567,48 @@ public final class AppViewModel {
 
         self.stageTotalSecMap = (try? eventStore.allStageAccumulatedSeconds(profileId: profile)) ?? [:]
         self.seriesTotalSecMap = (try? eventStore.seriesAccumulatedSeconds(profileId: profile)) ?? [:]
+
+        rebuildDerivedCaches()
+    }
+
+    private func rebuildDerivedCaches() {
+        self.tracksById = Dictionary(uniqueKeysWithValues: tracks.map { ($0.id, $0) })
+
+        let staticIds = Set(roadmap.allSeries.map(\.id))
+        var groupedExtra: [String: TrackRecord] = [:]
+        for tr in tracks where !tr.isMissing && !staticIds.contains(tr.seriesId) {
+            if groupedExtra[tr.seriesId] == nil {
+                groupedExtra[tr.seriesId] = tr
+            }
+        }
+        let extras: [RoadmapSeries] = groupedExtra.keys.sorted().compactMap { sid in
+            guard let sample = groupedExtra[sid] else { return nil }
+            let folderName = sample.folderPath
+                .split(separator: "/")
+                .last
+                .map(String.init) ?? "自建音频"
+            let cleanName = (folderName.isEmpty || folderName == "本地导入") ? "手机导入音频" : folderName
+            return RoadmapSeries(
+                id: sid,
+                name: cleanName,
+                categoryKey: sample.categoryKey,
+                categoryLabel: sample.categoryKey.displayName,
+                externalOnly: false,
+                subLevels: ["全部"],
+                matchRule: SeriesMatchRule(dirRegex: "")
+            )
+        }
+        self.cachedDynamicExtraSeries = extras
+        self.cachedDynamicExtraSeriesById = Dictionary(uniqueKeysWithValues: extras.map { ($0.id, $0) })
+        self.todayQueue = computeTodayQueue()
     }
 
     @discardableResult
-    private func recordEvent(_ payload: EventPayload, logicalDate: String? = nil) -> EventRecord {
+    private func recordEvent(
+        _ payload: EventPayload,
+        logicalDate: String? = nil,
+        refreshAndReload: Bool = true
+    ) -> EventRecord {
         let event = EventRecord(
             profileId: settings.profileId,
             deviceId: settings.deviceId,
@@ -456,9 +617,33 @@ public final class AppViewModel {
             payload: payload
         )
         _ = try? eventStore.appendEvent(event)
+        if refreshAndReload {
+            refreshFromStore()
+            scheduleAutoSyncIfEnabled()
+            publishWidgetSnapshot(reloadTimeline: true)
+        }
+        return event
+    }
+
+    @discardableResult
+    private func recordEvents(_ payloads: [EventPayload], logicalDate: String? = nil) -> [EventRecord] {
+        guard !payloads.isEmpty else { return [] }
+        let targetDate = logicalDate ?? todayLogicalDate
+        let baseTs = Self.nowMs()
+        let events = payloads.enumerated().map { idx, payload in
+            EventRecord(
+                profileId: settings.profileId,
+                deviceId: settings.deviceId,
+                logicalDate: targetDate,
+                createdAt: baseTs + Int64(idx),
+                payload: payload
+            )
+        }
+        _ = try? eventStore.mergeEvents(events)
         refreshFromStore()
         scheduleAutoSyncIfEnabled()
-        return event
+        publishWidgetSnapshot(reloadTimeline: true)
+        return events
     }
 
     private func configureAudioEngineCallbacks() {
@@ -474,6 +659,38 @@ public final class AppViewModel {
                 switchToFocus: false,
                 isResumeToggle: false
             )
+        }
+        audioPlayerEngine.beginBackgroundTaskHandler = { name, onExpire in
+            let bgId = UIApplication.shared.beginBackgroundTask(withName: name) {
+                Task { @MainActor in
+                    onExpire()
+                }
+            }
+            return bgId == .invalid ? -1 : bgId.rawValue
+        }
+        audioPlayerEngine.endBackgroundTaskHandler = { token in
+            guard token >= 0 else { return }
+            UIApplication.shared.endBackgroundTask(UIBackgroundTaskIdentifier(rawValue: token))
+        }
+        audioPlayerEngine.nowPlayingArtworkProvider = { track in
+            UIImage(named: track.categoryKey.assetName) ?? UIImage(named: AppAsset.mascot)
+        }
+        audioPlayerEngine.onPlaybackCheckpoint = { [weak self] snap in
+            guard let self, let track = snap.currentTrack, track.sourceKind != .demo else { return }
+            let checkpoint = PersistedAudioPlaybackState(
+                trackId: track.id,
+                trackTitle: track.displayTitle,
+                seriesName: snap.seriesName,
+                sourceType: snap.sourceType,
+                positionSec: snap.currentSec,
+                durationSec: snap.durationSec,
+                loopMode: snap.loopMode,
+                playbackRate: snap.playbackRate,
+                wasPlaying: snap.isPlaying,
+                savedAt: Date()
+            )
+            self.sessionPersistence.saveAudioPlayback(checkpoint)
+            self.publishWidgetSnapshot(reloadTimeline: false)
         }
         audioPlayerEngine.externalStreamResolver = { [weak self] track in
             guard let self else { throw BaiduPanError.missingAccessToken }
@@ -531,7 +748,7 @@ public final class AppViewModel {
         }
         audioPlayerEngine.onTrackEnded = { [weak self] _, _ in
             guard let self else { return }
-            if self.loopMode == .order {
+            if self.loopMode == .order || self.loopMode == .repeat3 {
                 self.skipTrack(delta: 1)
             }
         }
@@ -551,15 +768,19 @@ public final class AppViewModel {
 
     private func startEndpointMonitoring() {
         endpointListenerTask?.cancel()
+        let resolver = endpointResolver
         endpointListenerTask = Task { [weak self] in
-            guard let self else { return }
-            await self.endpointResolver.startMonitoring()
-            let stream = await self.endpointResolver.endpointChanges(emitCurrentImmediately: true)
+            await resolver.startMonitoring()
+            let stream = await resolver.endpointChanges(emitCurrentImmediately: true)
             for await endpoint in stream {
-                await MainActor.run {
+                guard !Task.isCancelled else { break }
+                let stillAlive: Bool = await MainActor.run { [weak self] in
+                    guard let self else { return false }
                     let hasNAS = (self.settings.webdavLanBaseURL?.isEmpty == false) || (self.settings.webdavWanBaseURL?.isEmpty == false)
                     self.networkMode = hasNAS ? endpoint.mode : .lan
+                    return true
                 }
+                if !stillAlive { break }
             }
         }
     }
@@ -580,32 +801,11 @@ public final class AppViewModel {
 
     /// Dynamic series synthesized for unmatched imported / cloud folders under `stage-extra`.
     private var dynamicExtraSeries: [RoadmapSeries] {
-        let staticIds = Set(roadmap.allSeries.map(\.id))
-        var grouped: [String: [TrackRecord]] = [:]
-        for tr in tracks where !tr.isMissing && !staticIds.contains(tr.seriesId) {
-            grouped[tr.seriesId, default: []].append(tr)
-        }
-        return grouped.keys.sorted().compactMap { sid in
-            guard let sample = grouped[sid]?.first else { return nil }
-            let folderName = sample.folderPath
-                .split(separator: "/")
-                .last
-                .map(String.init) ?? "自建音频"
-            let cleanName = (folderName.isEmpty || folderName == "本地导入") ? "手机导入音频" : folderName
-            return RoadmapSeries(
-                id: sid,
-                name: cleanName,
-                categoryKey: sample.categoryKey,
-                categoryLabel: sample.categoryKey.displayName,
-                externalOnly: false,
-                subLevels: ["全部"],
-                matchRule: SeriesMatchRule(dirRegex: "")
-            )
-        }
+        cachedDynamicExtraSeries
     }
 
     public func series(id: String) -> RoadmapSeries? {
-        roadmap.series(id: id) ?? dynamicExtraSeries.first(where: { $0.id == id })
+        roadmap.series(id: id) ?? cachedDynamicExtraSeriesById[id]
     }
 
     public func seriesName(for seriesId: String) -> String {
@@ -692,15 +892,18 @@ public final class AppViewModel {
     }
 
     public func bindFolder(folderPath: String, stageId: String, seriesId: String, categoryKey: CategoryKey) {
+        let normFolder = NASMatcher.normalizePath(folderPath)
         recordEvent(.folderBound(FolderBoundPayload(
-            folderPath: folderPath,
+            folderPath: normFolder,
             stageId: stageId,
             seriesId: seriesId,
             categoryKey: categoryKey
-        )))
+        )), refreshAndReload: false)
+        let prefix = normFolder == "/" ? "/" : "\(normFolder)/"
         var updatedTracks: [TrackRecord] = []
         for var t in tracks {
-            if t.folderPath == folderPath || t.relativePath.hasPrefix(folderPath) {
+            let normPath = NASMatcher.normalizePath(t.relativePath)
+            if t.folderPath == normFolder || normPath.hasPrefix(prefix) {
                 t.stageId = stageId
                 t.seriesId = seriesId
                 t.categoryKey = categoryKey
@@ -710,8 +913,10 @@ public final class AppViewModel {
         }
         if !updatedTracks.isEmpty {
             try? eventStore.upsertTracks(updatedTracks)
-            refreshFromStore()
         }
+        refreshFromStore()
+        scheduleAutoSyncIfEnabled()
+        publishWidgetSnapshot(reloadTimeline: true)
     }
 
     public var favoriteTracks: [TrackRecord] {
@@ -720,7 +925,7 @@ public final class AppViewModel {
 
     // MARK: - Today Queue (Powered by EbbinghausEngine) & Weekly History
 
-    public var todayQueue: [TodayQueueItem] {
+    private func computeTodayQueue() -> [TodayQueueItem] {
         let today = todayLogicalDate
         let visibleTracksById = Dictionary(
             uniqueKeysWithValues: tracks
@@ -858,7 +1063,12 @@ public final class AppViewModel {
         }
     }
 
-    private func completeReviewSchedule(trackId: String, trigger: ReviewTrigger, showUndo: Bool) {
+    private func completeReviewSchedule(
+        trackId: String,
+        trigger: ReviewTrigger,
+        showUndo: Bool,
+        refreshAndReload: Bool = true
+    ) {
         guard let sched = reviewSchedules[trackId] else { return }
         lastUndoPrevLastCompletedDate[trackId] = sched.lastCompletedDate
 
@@ -867,22 +1077,22 @@ public final class AppViewModel {
             on: todayLogicalDate,
             trigger: trigger
         )
-        let event = recordEvent(.reviewCompleted(completion.payload))
+        let event = recordEvent(.reviewCompleted(completion.payload), refreshAndReload: refreshAndReload)
         lastUndoReviewEventId[trackId] = event.eventId
 
-        if todayQueuePendingCount == 0 {
+        if refreshAndReload && todayQueuePendingCount == 0 {
             Haptics.success()
         }
 
         if showUndo {
-            let title = tracks.first(where: { $0.id == trackId })?.displayTitle ?? "本曲"
+            let title = tracksById[trackId]?.displayTitle ?? "本曲"
             showToast("已完成「\(title)」", undoTitle: "撤销") { [weak self] in
                 self?.revertQueueItemDone(trackId)
             }
         }
     }
 
-    public func revertQueueItemDone(_ trackId: String) {
+    public func revertQueueItemDone(_ trackId: String, refreshAndReload: Bool = true) {
         let targetEventId = lastUndoReviewEventId[trackId] ?? reviewSchedules[trackId]?.lastReviewEventId
         if let targetId = targetEventId,
            let origEvent = try? eventStore.event(id: targetId),
@@ -890,7 +1100,7 @@ public final class AppViewModel {
             from: origEvent,
             previousLastCompletedDate: lastUndoPrevLastCompletedDate[trackId] ?? nil
            ) {
-            recordEvent(.reviewReverted(revertPayload))
+            recordEvent(.reviewReverted(revertPayload), refreshAndReload: refreshAndReload)
             return
         }
 
@@ -903,7 +1113,7 @@ public final class AppViewModel {
                 restoredDueDate: todayLogicalDate,
                 restoredLastCompletedDate: nil
             )
-            recordEvent(.reviewReverted(fallback))
+            recordEvent(.reviewReverted(fallback), refreshAndReload: refreshAndReload)
         }
     }
 
@@ -914,30 +1124,36 @@ public final class AppViewModel {
         let affectedIds = queue.filter { allDone ? $0.isDone : !$0.isDone }.map(\.id)
         for id in affectedIds {
             if allDone {
-                revertQueueItemDone(id)
+                revertQueueItemDone(id, refreshAndReload: false)
             } else {
-                completeReviewSchedule(trackId: id, trigger: .manualCheck, showUndo: false)
+                completeReviewSchedule(trackId: id, trigger: .manualCheck, showUndo: false, refreshAndReload: false)
             }
         }
+        refreshFromStore()
+        scheduleAutoSyncIfEnabled()
+        publishWidgetSnapshot(reloadTimeline: true)
         if !allDone {
             Haptics.success()
             showToast("已全部标为已听（\(affectedIds.count) 本）", undoTitle: "撤销") { [weak self] in
                 guard let self else { return }
                 for id in affectedIds {
-                    self.revertQueueItemDone(id)
+                    self.revertQueueItemDone(id, refreshAndReload: false)
                 }
+                self.refreshFromStore()
+                self.scheduleAutoSyncIfEnabled()
+                self.publishWidgetSnapshot(reloadTimeline: true)
             }
         }
     }
 
     public func toggleTrackRead(_ trackId: String) {
-        guard let track = tracks.first(where: { $0.id == trackId }) else { return }
+        guard let track = tracksById[trackId] else { return }
         let nextRead = !track.isRead
         recordEvent(.trackReadToggled(TrackReadToggledPayload(trackId: trackId, isRead: nextRead)))
     }
 
     public func toggleTrackFavorite(_ trackId: String) {
-        guard let track = tracks.first(where: { $0.id == trackId }) else { return }
+        guard let track = tracksById[trackId] else { return }
         let nextFav = !track.isFavorite
         recordEvent(.trackFavoriteToggled(TrackFavoriteToggledPayload(trackId: trackId, isFavorite: nextFav)))
     }
@@ -945,7 +1161,7 @@ public final class AppViewModel {
     // MARK: - Audio Playback & Mutual Exclusion Iron Law
 
     public var currentTrack: TrackRecord? {
-        if let id = currentTrackId, let found = tracks.first(where: { $0.id == id }) {
+        if let id = currentTrackId, let found = tracksById[id] {
             return found
         }
         return todayQueue.first?.track ?? tracks.first
@@ -977,13 +1193,93 @@ public final class AppViewModel {
     }
 
     public func playTodayQueueNow(switchToFocus: Bool = false) {
-        if let nextPending = todayQueue.first(where: { !$0.isDone })?.track {
+        let pendingTracks = todayQueue.filter { !$0.isDone }.map(\.track)
+        if let nextPending = pendingTracks.first {
+            if pushTodayQueueToXiaoMusicIfConfigured(pendingTracks: pendingTracks, switchToFocus: switchToFocus) {
+                return
+            }
             playTrack(nextPending, source: .daily, switchToFocus: switchToFocus)
         } else if let freeTrack = nextFreeListenTrack() {
             playTrack(freeTrack, source: .free, switchToFocus: switchToFocus)
         } else if let anyTrack = tracks.first {
             playTrack(anyTrack, source: .free, switchToFocus: switchToFocus)
         }
+    }
+
+    private func pushTodayQueueToXiaoMusicIfConfigured(
+        pendingTracks: [TrackRecord],
+        switchToFocus: Bool
+    ) -> Bool {
+        guard !companionTimer.isActive else { return false }
+        guard deviceMode == .xiaomusic,
+              settings.xiaoMusicEnabled,
+              settings.xiaoMusicAutoSyncQueue,
+              let rawBase = settings.xiaoMusicBaseURL,
+              let xmURL = URL(string: rawBase) else {
+            return false
+        }
+        let webdavTracks = pendingTracks.filter { $0.sourceKind == .webdav }
+        guard !webdavTracks.isEmpty, let leadTrack = webdavTracks.first else {
+            return false
+        }
+
+        playbackStartTask?.cancel()
+        playbackStartTask = nil
+        demoPlaybackTickerTask?.cancel()
+        demoPlaybackTickerTask = nil
+        audioPlayerEngine.pause()
+
+        currentTrackId = leadTrack.id
+        playbackSource = .daily
+        durationSec = Double(max(1, leadTrack.durationSec))
+        currentSec = 0
+        effectiveRanges = []
+        repeat3Remaining = (loopMode == .repeat3) ? 2 : 0
+        if switchToFocus {
+            selectedTab = .focus
+            isDockCollapsed = false
+        }
+
+        let leadSeriesName = seriesName(for: leadTrack.seriesId)
+        playbackStartTask = Task { @MainActor [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            let xmClient = XiaoMusicClient(baseURL: xmURL, deviceId: self.settings.xiaoMusicDeviceId)
+            if let webdav = await self.endpointResolver.makeActiveWebDAVClient() {
+                let queueItems: [(track: TrackRecord, streamURL: URL)] = webdavTracks.compactMap { tr in
+                    guard let url = try? webdav.resourceURL(for: tr.relativePath) else { return nil }
+                    return (track: tr, streamURL: url)
+                }
+                if !queueItems.isEmpty,
+                   let res = try? await xmClient.pushQueue(
+                    queueItems,
+                    sourceType: .daily,
+                    logicalDate: self.todayLogicalDate,
+                    localDeviceId: self.settings.deviceId,
+                    activeStageId: self.settings.activeStageId,
+                    profileId: self.settings.profileId
+                   ) {
+                    guard !Task.isCancelled else { return }
+                    _ = try? self.eventStore.mergeEvents(res.estimatedEvents)
+                    self.refreshFromStore()
+                    self.scheduleAutoSyncIfEnabled()
+                    self.publishWidgetSnapshot(reloadTimeline: true)
+                    self.showToast(res.message)
+                    return
+                }
+            }
+            guard !Task.isCancelled else { return }
+            self.showToast("小爱队列推送暂不可达，已切回本机播放")
+            let started = await self.audioPlayerEngine.play(
+                track: leadTrack,
+                seriesName: leadSeriesName,
+                sourceType: .daily,
+                startAt: 0
+            )
+            guard !Task.isCancelled, started else { return }
+            self.prefetchUpcomingTrackIfNeeded(after: leadTrack)
+            self.publishWidgetSnapshot(reloadTimeline: true)
+        }
+        return true
     }
 
     public func togglePlayPause() {
@@ -1007,7 +1303,7 @@ public final class AppViewModel {
         if isCurrentTrackDemo {
             if let track = currentTrack {
                 if currentTrackId != track.id {
-                    startPlaybackUnchecked(track: track, source: todayQueuePendingCount > 0 ? .daily : .free, switchToFocus: false)
+                    startPlaybackUnchecked(track: track, source: playbackSource, switchToFocus: false)
                 } else {
                     isPlaying = true
                     demoEffectiveTracker.beginPlayback(at: currentSec)
@@ -1018,12 +1314,20 @@ public final class AppViewModel {
             if audioPlayerEngine.currentTrack?.id == currentTrack?.id {
                 _ = audioPlayerEngine.resume()
             } else if let track = currentTrack {
-                startPlaybackUnchecked(track: track, source: todayQueuePendingCount > 0 ? .daily : .free, switchToFocus: false)
+                let resumeAt = (currentTrackId == track.id && currentSec > 1 && currentSec + 3 < durationSec) ? currentSec : 0
+                startPlaybackUnchecked(
+                    track: track,
+                    source: playbackSource,
+                    switchToFocus: false,
+                    startAt: resumeAt
+                )
             }
         }
     }
 
     public func pauseAudio() {
+        playbackStartTask?.cancel()
+        playbackStartTask = nil
         if currentTrack?.sourceKind == .demo {
             demoEffectiveTracker.pause(at: currentSec)
             isPlaying = false
@@ -1033,6 +1337,7 @@ public final class AppViewModel {
             audioPlayerEngine.pause()
             isPlaying = false
         }
+        publishWidgetSnapshot(reloadTimeline: true)
     }
 
     public func skipTrack(delta: Int) {
@@ -1093,20 +1398,28 @@ public final class AppViewModel {
 
     public func resolveConflictSettleTimer() {
         pendingPlayConflict = nil
-        companionOverlayMode = .finish
+        openCompanionTimerFinish()
     }
 
-    private func startPlaybackUnchecked(track: TrackRecord, source: PlaybackSourceType, switchToFocus: Bool) {
-        let needsNetwork = (track.sourceKind == .webdav || track.sourceKind == .baiduPan)
-        if needsNetwork && track.sourceKind == .webdav && networkMode == .offline && !track.isCachedLocally && offlineCacheEntries[track.id] == nil {
+    private func startPlaybackUnchecked(
+        track: TrackRecord,
+        source: PlaybackSourceType,
+        switchToFocus: Bool,
+        startAt startSec: Double = 0
+    ) {
+        if track.sourceKind == .webdav && networkMode == .offline && !track.isCachedLocally && offlineCacheEntries[track.id] == nil {
             showToast("当前离线，该曲目尚未缓存")
             return
         }
 
+        playbackStartTask?.cancel()
+        playbackStartTask = nil
+
         currentTrackId = track.id
         playbackSource = source
         durationSec = Double(max(1, track.durationSec))
-        currentSec = 0
+        let clampedStart = min(max(0, startSec), max(0, durationSec - 1))
+        currentSec = clampedStart
         effectiveRanges = []
         repeat3Remaining = (loopMode == .repeat3) ? 2 : 0
         if source == .free {
@@ -1118,12 +1431,16 @@ public final class AppViewModel {
             isDockCollapsed = false
         }
 
-        // XiaoMusic remote push mode (for WebDAV tracks)
+        // XiaoMusic remote push mode (for WebDAV tracks): only fall back to local playback on push failure
         if deviceMode == .xiaomusic && settings.xiaoMusicEnabled && track.sourceKind == .webdav,
            let rawBase = settings.xiaoMusicBaseURL,
            let xmURL = URL(string: rawBase) {
-            Task { [weak self] in
-                guard let self else { return }
+            demoPlaybackTickerTask?.cancel()
+            demoPlaybackTickerTask = nil
+            audioPlayerEngine.pause()
+            let sName = seriesName(for: track.seriesId)
+            playbackStartTask = Task { @MainActor [weak self] in
+                guard let self, !Task.isCancelled else { return }
                 let xmClient = XiaoMusicClient(baseURL: xmURL, deviceId: self.settings.xiaoMusicDeviceId)
                 if let webdav = await self.endpointResolver.makeActiveWebDAVClient(),
                    let streamURL = try? webdav.resourceURL(for: track.relativePath) {
@@ -1133,35 +1450,58 @@ public final class AppViewModel {
                         sourceType: source,
                         logicalDate: self.todayLogicalDate,
                         localDeviceId: self.settings.deviceId,
+                        activeStageId: self.settings.activeStageId,
                         profileId: self.settings.profileId
                     ) {
+                        guard !Task.isCancelled else { return }
                         for evt in res.estimatedEvents {
                             _ = try? self.eventStore.appendEvent(evt)
                         }
                         self.refreshFromStore()
                         self.scheduleAutoSyncIfEnabled()
+                        self.publishWidgetSnapshot(reloadTimeline: true)
                         return
                     }
                 }
+                guard !Task.isCancelled else { return }
                 self.showToast("小爱推送暂不可达，已切回本机播放")
+                let started = await self.audioPlayerEngine.play(track: track, seriesName: sName, sourceType: source, startAt: clampedStart)
+                guard !Task.isCancelled, started else { return }
+                self.prefetchUpcomingTrackIfNeeded(after: track)
+                self.publishWidgetSnapshot(reloadTimeline: true)
             }
+            return
         }
 
         if track.sourceKind == .demo {
             audioPlayerEngine.pause()
             isPlaying = true
             demoEffectiveTracker.reset(durationSec: durationSec)
-            demoEffectiveTracker.beginPlayback(at: 0)
+            demoEffectiveTracker.beginPlayback(at: clampedStart)
             startDemoPlaybackTicker()
         } else {
             demoPlaybackTickerTask?.cancel()
             demoPlaybackTickerTask = nil
             let sName = seriesName(for: track.seriesId)
-            Task { [weak self] in
-                guard let self else { return }
-                _ = await self.audioPlayerEngine.play(track: track, seriesName: sName, sourceType: source, startAt: 0)
+            playbackStartTask = Task { @MainActor [weak self] in
+                guard let self, !Task.isCancelled else { return }
+                let started = await self.audioPlayerEngine.play(track: track, seriesName: sName, sourceType: source, startAt: clampedStart)
+                guard !Task.isCancelled, started else { return }
+                self.prefetchUpcomingTrackIfNeeded(after: track)
+                self.publishWidgetSnapshot(reloadTimeline: true)
             }
         }
+    }
+
+    private func prefetchUpcomingTrackIfNeeded(after current: TrackRecord) {
+        let playlist = currentPlaylist()
+        guard playlist.count > 1,
+              let idx = playlist.firstIndex(where: { $0.id == current.id }) else {
+            return
+        }
+        let nextTrack = playlist[(idx + 1) % playlist.count]
+        guard nextTrack.id != current.id else { return }
+        audioPlayerEngine.prefetchNextTrack(nextTrack)
     }
 
     private func currentPlaylist() -> [TrackRecord] {
@@ -1295,20 +1635,23 @@ public final class AppViewModel {
             showToast("已自动暂停熏听")
         }
 
+        let now = Date()
         var state = CompanionTimerState()
+        state.sessionId = UUID().uuidString
+        state.sessionCreatedAt = now
         state.isActive = true
         state.isRunning = true
-        state.startedAt = Date()
+        state.startedAt = now
         state.accumulatedSec = 0
-        if let seriesId, let ser = roadmap.series(id: seriesId) {
+        if let seriesId, let ser = self.series(id: seriesId) {
             state.selectedSeriesId = seriesId
-            state.selectedStageId = roadmap.stageForSeries(id: seriesId)?.id ?? stageId
+            state.selectedStageId = roadmap.stageForSeries(id: seriesId)?.id ?? (stageId.isEmpty ? settings.activeStageId : stageId)
             state.categoryKey = ser.categoryKey
             state.title = ser.name
             state.isCustom = false
         } else {
             state.selectedSeriesId = nil
-            state.selectedStageId = settings.activeStageId
+            state.selectedStageId = stageId.isEmpty ? settings.activeStageId : stageId
             state.categoryKey = categoryKey
             state.title = (customTitle?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
                 ? customTitle!.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1320,10 +1663,26 @@ public final class AppViewModel {
         companionOverlayMode = .running
         isDockCollapsed = false
         startCompanionTicker()
+        persistCompanionTimerAndSyncLiveActivity()
+        syncIdleTimerDisabled()
     }
 
     public func toggleCompanionTimerPause() {
-        guard companionTimer.isActive else { return }
+        guard applyCompanionTimerPauseMutation() else { return }
+        persistCompanionTimerAndSyncLiveActivity()
+        syncIdleTimerDisabled()
+    }
+
+    /// Async variant invoked by Lock Screen / Dynamic Island `ToggleCompanionTimerIntent`
+    /// so ActivityKit updates are awaited before iOS suspends the background process.
+    public func toggleCompanionTimerPauseAwaitingLiveActivity() async {
+        guard applyCompanionTimerPauseMutation() else { return }
+        await persistCompanionTimerAndSyncLiveActivityAwaiting()
+        syncIdleTimerDisabled()
+    }
+
+    private func applyCompanionTimerPauseMutation() -> Bool {
+        guard companionTimer.isActive else { return false }
         if companionTimer.isRunning {
             let now = Date()
             if let start = companionTimer.startedAt {
@@ -1339,10 +1698,12 @@ public final class AppViewModel {
             companionTimer.isRunning = true
             startCompanionTicker()
         }
+        return true
     }
 
     public func minimizeCompanionTimer() {
         companionOverlayMode = nil
+        syncIdleTimerDisabled()
     }
 
     public func openCompanionTimerFinish() {
@@ -1350,6 +1711,7 @@ public final class AppViewModel {
             toggleCompanionTimerPause()
         }
         companionOverlayMode = .finish
+        syncIdleTimerDisabled()
     }
 
     public func discardCompanionTimer() {
@@ -1358,6 +1720,11 @@ public final class AppViewModel {
         companionTimer = CompanionTimerState()
         companionTimerElapsedSec = 0
         companionOverlayMode = nil
+        sessionPersistence.clearCompanionTimer()
+        LiveActivityManager.shared.endAllCompanionActivities()
+        LiveActivityManager.shared.cancelOvertimeReminder()
+        publishWidgetSnapshot(reloadTimeline: true)
+        syncIdleTimerDisabled()
     }
 
     public func toggleTimerCheckedTrack(_ trackId: String) {
@@ -1366,26 +1733,41 @@ public final class AppViewModel {
         } else {
             companionTimer.checkedTrackIds.insert(trackId)
         }
+        if companionTimer.isActive {
+            persistCompanionTimerAndSyncLiveActivity()
+        }
     }
 
     public func commitCompanionTimer(adjustedMinutes: Int, enqueueD1: Bool) {
         let minutes = max(1, adjustedMinutes)
         let linked = Array(companionTimer.checkedTrackIds)
-        logManualCompanion(
-            stageId: companionTimer.selectedStageId,
-            seriesId: companionTimer.selectedSeriesId,
-            categoryKey: companionTimer.categoryKey,
-            title: companionTimer.title,
-            durationMin: minutes,
-            isCustom: companionTimer.isCustom,
-            linkedTrackIds: linked,
-            enqueueD1: enqueueD1
-        )
+        let stageId = companionTimer.selectedStageId
+        let seriesId = companionTimer.selectedSeriesId
+        let categoryKey = companionTimer.categoryKey
+        let title = companionTimer.title
+        let isCustom = companionTimer.isCustom
+
+        // Clear timer state BEFORE recording event so the single widget reload reflects settled state
         companionTickerTask?.cancel()
         companionTickerTask = nil
         companionTimer = CompanionTimerState()
         companionTimerElapsedSec = 0
         companionOverlayMode = nil
+        sessionPersistence.clearCompanionTimer()
+        LiveActivityManager.shared.endAllCompanionActivities()
+        LiveActivityManager.shared.cancelOvertimeReminder()
+        syncIdleTimerDisabled()
+
+        logManualCompanion(
+            stageId: stageId,
+            seriesId: seriesId,
+            categoryKey: categoryKey,
+            title: title,
+            durationMin: minutes,
+            isCustom: isCustom,
+            linkedTrackIds: linked,
+            enqueueD1: enqueueD1
+        )
     }
 
     /// Manual companion log — NEVER interrupts active background audio!
@@ -1454,6 +1836,7 @@ public final class AppViewModel {
             tracks: tracks,
             companionLogs: companionLogs,
             now: Date(),
+            rolloverHour: settings.rolloverHour,
             limit: 4
         )
         return recs.map { rec in
@@ -1474,7 +1857,10 @@ public final class AppViewModel {
         companionTickerTask?.cancel()
         companionTickerTask = Task { @MainActor [weak self] in
             while let self, !Task.isCancelled, self.companionTimer.isRunning {
-                self.companionTimerElapsedSec = self.companionTimer.elapsedSeconds(at: Date())
+                let nextSec = self.companionTimer.elapsedSeconds(at: Date())
+                if self.companionTimerElapsedSec != nextSec {
+                    self.companionTimerElapsedSec = nextSec
+                }
                 try? await Task.sleep(nanoseconds: 500_000_000)
             }
         }
@@ -1497,6 +1883,37 @@ public final class AppViewModel {
 
     public var activeCompanionLogs: [CompanionLogRecord] {
         companionLogs.filter { !$0.isDeleted }
+    }
+
+    public func audioListeningLogs(for logicalDate: String) -> [AudioListeningSummary] {
+        audioListeningLogs.filter { $0.logicalDate == logicalDate }
+    }
+
+    public func trackTitle(for trackId: String, seriesId: String) -> String {
+        if let tr = tracks.first(where: { $0.id == trackId }) {
+            return tr.displayTitle
+        }
+        return seriesName(for: seriesId)
+    }
+
+    public func deleteAudioListeningLog(_ summary: AudioListeningSummary) {
+        guard !summary.eventIds.isEmpty else { return }
+        recordEvent(
+            .trackListenedDeleted(TrackListenedDeletedPayload(targetEventIds: summary.eventIds)),
+            logicalDate: summary.logicalDate
+        )
+        showToast("已删除该条熏听记录")
+    }
+
+    public func deleteAllAudioListeningLogs(for logicalDate: String) {
+        let dayLogs = audioListeningLogs(for: logicalDate)
+        let ids = dayLogs.flatMap(\.eventIds)
+        guard !ids.isEmpty else { return }
+        recordEvent(
+            .trackListenedDeleted(TrackListenedDeletedPayload(targetEventIds: ids)),
+            logicalDate: logicalDate
+        )
+        showToast("已清空当日音频熏听记录")
     }
 
     private func rangeBounds(for range: StatsTimeRange) -> (start: String?, end: String?) {
@@ -1537,6 +1954,22 @@ public final class AppViewModel {
         dailyStatsMap.values.filter { dateFilterMatches($0.logicalDate, range: range) && $0.qualified }.count
     }
 
+    public func averageDailyMinutes(range: StatsTimeRange) -> Int {
+        let totalHours = totalAudioHours(range: range) + totalManualHours(range: range)
+        let days: Double
+        switch range {
+        case .thisWeek:
+            days = 7.0
+        case .thisMonth:
+            let dayOfMonth = Int(todayLogicalDate.suffix(2)) ?? 1
+            days = Double(max(1, dayOfMonth))
+        case .all:
+            let recordedDays = dailyStatsMap.values.filter { $0.totalMinutes > 0 }.count
+            days = Double(max(1, recordedDays))
+        }
+        return Int((totalHours * 60.0 / days).rounded())
+    }
+
     public func categoryBreakdown(range: StatsTimeRange) -> [CategoryStatSlice] {
         let bounds = rangeBounds(for: range)
         let seriesSecs = (try? eventStore.seriesAccumulatedSeconds(
@@ -1547,11 +1980,11 @@ public final class AppViewModel {
 
         var hoursMap: [CategoryKey: Double] = [:]
         for (seriesId, sec) in seriesSecs {
-            let cat = roadmap.series(id: seriesId)?.categoryKey ?? .explore
+            let cat = self.series(id: seriesId)?.categoryKey ?? .explore
             hoursMap[cat, default: 0] += Double(sec) / 3600.0
         }
         // Custom out-of-library companion logs (seriesId == nil)
-        for log in companionLogs where !log.isDeleted && log.seriesId == nil && dateFilterMatches(log.logicalDate, range: range) {
+        for log in companionLogs where !log.isDeleted && log.seriesId == nil && dateMatchesBounds(log.logicalDate, bounds: bounds) {
             hoursMap[log.categoryKey, default: 0] += Double(log.durationMin) / 60.0
         }
 
@@ -1571,31 +2004,52 @@ public final class AppViewModel {
             to: bounds.end
         )) ?? [:]
 
-        var rows: [SeriesStatRow] = []
-        for stage in orderedStages {
-            for ser in stage.series {
-                let totalSec = seriesSecs[ser.id] ?? 0
-                let manualMin = companionLogs
-                    .filter { !$0.isDeleted && $0.seriesId == ser.id && dateFilterMatches($0.logicalDate, range: range) }
-                    .reduce(0) { $0 + $1.durationMin }
-                let audioSec = max(0, totalSec - manualMin * 60)
-                let aHrs = Double(audioSec) / 3600.0
-                let mHrs = Double(manualMin) / 60.0
-                if aHrs + mHrs > 0.01 {
-                    rows.append(
-                        SeriesStatRow(
-                            id: ser.id,
-                            name: ser.name,
-                            stageId: stage.id,
-                            categoryKey: ser.categoryKey,
-                            audioHours: aHrs,
-                            manualHours: mHrs
-                        )
-                    )
-                }
+        var manualMinBySeries: [String: Int] = [:]
+        for log in companionLogs where !log.isDeleted && dateMatchesBounds(log.logicalDate, bounds: bounds) {
+            if let sid = log.seriesId {
+                manualMinBySeries[sid, default: 0] += log.durationMin
             }
         }
+
+        var rows: [SeriesStatRow] = []
+        var seenSeriesIds = Set<String>()
+
+        func appendRow(series ser: RoadmapSeries, stageId: String) {
+            guard seenSeriesIds.insert(ser.id).inserted else { return }
+            let totalSec = seriesSecs[ser.id] ?? 0
+            let manualMin = manualMinBySeries[ser.id] ?? 0
+            let audioSec = max(0, totalSec - manualMin * 60)
+            let aHrs = Double(audioSec) / 3600.0
+            let mHrs = Double(manualMin) / 60.0
+            if aHrs + mHrs > 0.01 {
+                rows.append(
+                    SeriesStatRow(
+                        id: ser.id,
+                        name: ser.name,
+                        stageId: stageId,
+                        categoryKey: ser.categoryKey,
+                        audioHours: aHrs,
+                        manualHours: mHrs
+                    )
+                )
+            }
+        }
+
+        for stage in orderedStages {
+            for ser in stage.series {
+                appendRow(series: ser, stageId: stage.id)
+            }
+        }
+        for extra in dynamicExtraSeries {
+            appendRow(series: extra, stageId: "stage-extra")
+        }
         return rows.sorted { $0.totalHours > $1.totalHours }
+    }
+
+    private func dateMatchesBounds(_ date: String, bounds: (start: String?, end: String?)) -> Bool {
+        if let s = bounds.start, date < s { return false }
+        if let e = bounds.end, date > e { return false }
+        return true
     }
 
     // MARK: - Offline Cache Management
@@ -1625,17 +2079,21 @@ public final class AppViewModel {
     }
 
     public var cachedSeriesSummaries: [CachedSeriesSummary] {
+        var totalTracksBySeries: [String: Int] = [:]
+        for tr in tracks where !tr.isMissing {
+            totalTracksBySeries[tr.seriesId, default: 0] += 1
+        }
         var grouped: [String: (count: Int, bytes: Int64)] = [:]
         for (tid, entry) in offlineCacheEntries {
-            guard let track = tracks.first(where: { $0.id == tid }) else { continue }
+            guard let track = tracksById[tid] else { continue }
             var cur = grouped[track.seriesId] ?? (0, 0)
             cur.count += 1
             cur.bytes += entry.sizeBytes
             grouped[track.seriesId] = cur
         }
         return grouped.compactMap { sid, val in
-            let ser = roadmap.series(id: sid)
-            let totalCount = tracks(forSeries: sid).count
+            let ser = self.series(id: sid)
+            let totalCount = totalTracksBySeries[sid] ?? 0
             return CachedSeriesSummary(
                 seriesId: sid,
                 seriesName: ser?.name ?? sid,
@@ -1666,36 +2124,51 @@ public final class AppViewModel {
         persistSettings()
     }
 
-    public func cacheTodayQueue() async {
+    @discardableResult
+    public func cacheTodayQueue() async -> (cached: Int, failed: Int) {
         let queueTracks = todayQueue.map(\.track)
-        guard !queueTracks.isEmpty else { return }
+        guard !queueTracks.isEmpty else { return (0, 0) }
         isCachingTodayQueue = true
         todayQueueCacheProgress = (0, queueTracks.count)
 
         let webdavClient = await endpointResolver.makeActiveWebDAVClient()
         let token = baiduPanAccessToken
         var completed = 0
+        var cachedCount = 0
+        var failedCount = 0
 
         for track in queueTracks {
             switch track.sourceKind {
             case .local:
                 // Permanently stored in local sandbox; already offline-ready
-                completed += 1
+                cachedCount += 1
             case .baiduPan:
                 if let mgr = offlineCacheManager,
                    let fsIdStr = track.remoteFileId,
                    let fsId = UInt64(fsIdStr),
                    !token.isEmpty {
-                    _ = try? await mgr.cacheTrackFromExternalDownload(track, pinLevel: .queue) { destURL in
-                        try await self.baiduPanClient.downloadFile(fsId: fsId, accessToken: token, to: destURL)
+                    do {
+                        _ = try await mgr.cacheTrackFromExternalDownload(track, pinLevel: .queue) { destURL in
+                            try await self.baiduPanClient.downloadFile(fsId: fsId, accessToken: token, to: destURL)
+                        }
+                        cachedCount += 1
+                    } catch {
+                        failedCount += 1
                     }
+                } else {
+                    failedCount += 1
                 }
-                completed += 1
             case .webdav:
                 if let mgr = offlineCacheManager, let client = webdavClient {
-                    _ = try? await mgr.cacheTrack(track, using: client, pinLevel: .queue)
+                    do {
+                        _ = try await mgr.cacheTrack(track, using: client, pinLevel: .queue)
+                        cachedCount += 1
+                    } catch {
+                        failedCount += 1
+                    }
+                } else {
+                    failedCount += 1
                 }
-                completed += 1
             case .demo:
                 try? await Task.sleep(nanoseconds: 140_000_000)
                 let entry = OfflineCacheEntry(
@@ -1706,15 +2179,25 @@ public final class AppViewModel {
                     lastAccessedAt: Self.nowMs(),
                     createdAt: Self.nowMs()
                 )
-                try? eventStore.upsertCacheEntry(entry)
-                completed += 1
+                do {
+                    try eventStore.upsertCacheEntry(entry)
+                    cachedCount += 1
+                } catch {
+                    failedCount += 1
+                }
             }
+            completed += 1
             todayQueueCacheProgress = (completed, queueTracks.count)
         }
 
         refreshFromStore()
         isCachingTodayQueue = false
-        Haptics.success()
+        if cachedCount > 0 && failedCount == 0 {
+            Haptics.success()
+        } else if failedCount > 0 {
+            Haptics.warning()
+        }
+        return (cachedCount, failedCount)
     }
 
     public func cacheSeries(_ seriesId: String) async {
@@ -1940,6 +2423,7 @@ public final class AppViewModel {
         audioPlayerEngine.rolloverHour = clampedHour
         todayLogicalDate = LogicalClock.logicalDate(from: Date(), rolloverHour: clampedHour)
         persistSettings()
+        rebuildDerivedCaches()
         Haptics.success()
     }
 
@@ -1953,9 +2437,10 @@ public final class AppViewModel {
         xiaoMusicTestSucceeded = nil
     }
 
-    /// Personal Development Teams do not support the iCloud capability.
-    /// Flip to `true` and set `CODE_SIGN_ENTITLEMENTS = XiaoXiangTing/Resources/XiaoXiangTing.entitlements`
-    /// in the Xcode target when signing with a paid Apple Developer Program team.
+    /// Personal Development Teams do not support iCloud or App Group capabilities.
+    /// When signing with a paid Apple Developer Program team, flip to `true` and set
+    /// `CODE_SIGN_ENTITLEMENTS` on BOTH `XiaoXiangTing` (`XiaoXiangTing/Resources/XiaoXiangTing.entitlements`)
+    /// and `XiaoXiangTingWidgetExtension` (`XiaoXiangTingWidgetExtension/XiaoXiangTingWidgetExtension.entitlements`).
     public static let isICloudSyncFeatureEnabled: Bool = false
 
     public var availableSyncModes: [SyncMode] {
@@ -1974,7 +2459,13 @@ public final class AppViewModel {
             iCloudAvailability = .unavailable(reason: "")
             return
         }
-        iCloudAvailability = iCloudSyncService.availability()
+        let service = iCloudSyncService
+        Task.detached(priority: .utility) { [weak self] in
+            let status = service.availability()
+            await MainActor.run { [weak self] in
+                self?.iCloudAvailability = status
+            }
+        }
     }
 
     public func setSyncMode(_ mode: SyncMode) {
@@ -1992,25 +2483,279 @@ public final class AppViewModel {
         }
     }
 
-    public func setWebDAVSyncEnabled(_ enabled: Bool) {
-        settings.webdavSyncEnabled = enabled
-        if enabled {
-            settings.syncMode = .webdav
-        } else if settings.syncMode == .webdav {
-            settings.syncMode = .localOnly
+    // MARK: - Scene Lifecycle, Kill-Safe Session Recovery & Live Activity Sync
+
+    public func handleSceneDidBecomeActive() {
+        isSceneActive = true
+        let nextDate = LogicalClock.logicalDate(from: Date(), rolloverHour: settings.rolloverHour)
+        if todayLogicalDate != nextDate {
+            todayLogicalDate = nextDate
+            rebuildDerivedCaches()
         }
-        persistSettings()
-        if effectiveSyncMode != .localOnly {
-            scheduleAutoSyncIfEnabled(delayNanoseconds: 0)
-        } else {
-            autoSyncTask?.cancel()
-            autoSyncTask = nil
+        refreshICloudAvailability()
+        scheduleAutoSyncIfEnabled(delayNanoseconds: 0)
+
+        // Reconcile companion timer with persisted truth (covers Lock Screen Live Activity pause/resume
+        // performed while the app was suspended or backgrounded).
+        var syncedWidgets = false
+        if let persisted = sessionPersistence.loadCompanionTimer(), persisted.isActive {
+            let restored = CompanionTimerState.from(persisted)
+            if !companionTimer.isActive
+                || companionTimer.sessionId != restored.sessionId
+                || companionTimer.isRunning != restored.isRunning
+                || abs(companionTimer.accumulatedSec - restored.accumulatedSec) > 0.5
+                || companionTimer.startedAt != restored.startedAt {
+                companionTimer = restored
+            }
+            companionTimerElapsedSec = companionTimer.elapsedSeconds(at: Date())
+            if companionTimer.isRunning {
+                startCompanionTicker()
+            } else {
+                companionTickerTask?.cancel()
+                companionTickerTask = nil
+            }
+            persistCompanionTimerAndSyncLiveActivity()
+            syncedWidgets = true
+        } else if companionTimer.isActive {
+            // Re-sync wall-clock display & Live Activity after waking from lock screen
+            companionTimerElapsedSec = companionTimer.elapsedSeconds(at: Date())
+            if companionTimer.isRunning {
+                startCompanionTicker()
+            }
+            persistCompanionTimerAndSyncLiveActivity()
+            syncedWidgets = true
+        }
+
+        consumePendingExternalActionIfNeeded()
+        if !syncedWidgets {
+            publishWidgetSnapshot(reloadTimeline: true)
+        }
+        syncIdleTimerDisabled()
+    }
+
+    public func handleSceneWillResignActive() {
+        isSceneActive = false
+        flushActiveAudioAndPersistCheckpoints()
+    }
+
+    public func handleSceneDidEnterBackground() {
+        isSceneActive = false
+        flushActiveAudioAndPersistCheckpoints()
+        // Never hold screen awake while backgrounded
+        UIApplication.shared.isIdleTimerDisabled = false
+        publishWidgetSnapshot(reloadTimeline: true)
+    }
+
+    public func handleApplicationWillTerminate() {
+        isSceneActive = false
+        flushActiveAudioAndPersistCheckpoints()
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    public func syncIdleTimerDisabled() {
+        let shouldKeepAwake = isSceneActive
+            && isTimerKeepScreenAwake
+            && companionTimer.isActive
+            && companionTimer.isRunning
+            && companionOverlayMode == .running
+        UIApplication.shared.isIdleTimerDisabled = shouldKeepAwake
+    }
+
+    private func flushActiveAudioAndPersistCheckpoints() {
+        if companionTimer.isActive {
+            sessionPersistence.saveCompanionTimer(companionTimer.toPersisted(now: Date()))
+        }
+
+        if let track = currentTrack {
+            if track.sourceKind == .demo {
+                if isPlaying {
+                    demoEffectiveTracker.pause(at: currentSec)
+                    let eval = demoEffectiveTracker.evaluate()
+                    if eval.effectiveSec >= 1 {
+                        let stageId = (track.stageId == "stage-extra") ? settings.activeStageId : track.stageId
+                        recordEvent(.trackListened(TrackListenedPayload(
+                            trackId: track.id,
+                            stageId: stageId,
+                            seriesId: track.seriesId,
+                            effectiveSec: Int(eval.effectiveSec.rounded()),
+                            completionRatio: eval.completionRatio,
+                            sourceType: playbackSource,
+                            deviceMode: deviceMode
+                        )))
+                        demoEffectiveTracker.reset(durationSec: durationSec)
+                    }
+                    // Always resume tracking while demo playback remains active
+                    demoEffectiveTracker.beginPlayback(at: currentSec)
+                }
+            } else {
+                audioPlayerEngine.flushCheckpointNow()
+            }
         }
     }
 
-    public func handleSceneDidBecomeActive() {
-        refreshICloudAvailability()
-        scheduleAutoSyncIfEnabled(delayNanoseconds: 0)
+    private func restorePersistedSessionState() {
+        // 1. Restore kill-safe Companion Timer if one was active before background kill / reboot
+        if let persistedTimer = sessionPersistence.loadCompanionTimer(), persistedTimer.isActive {
+            let restored = CompanionTimerState.from(persistedTimer)
+            companionTimer = restored
+            companionTimerElapsedSec = restored.elapsedSeconds(at: Date())
+            if restored.isRunning {
+                startCompanionTicker()
+            }
+            persistCompanionTimerAndSyncLiveActivity(reloadWidgets: false)
+            showToast("已自动恢复进行中的陪读计时")
+        }
+
+        // 2. Restore last real audio track & exact playback timestamp for 1-tap resume
+        if let checkpoint = sessionPersistence.loadAudioPlayback(),
+           tracksById[checkpoint.trackId] != nil {
+            currentTrackId = checkpoint.trackId
+            playbackSource = checkpoint.sourceType
+            durationSec = max(1, checkpoint.durationSec)
+            currentSec = min(max(0, checkpoint.positionSec), durationSec)
+            loopMode = checkpoint.loopMode
+            playbackRate = checkpoint.playbackRate
+            audioPlayerEngine.setLoopMode(checkpoint.loopMode)
+            audioPlayerEngine.setPlaybackRate(checkpoint.playbackRate)
+        }
+    }
+
+    private func registerExternalIntentBridge() {
+        let bridge = CompanionTimerIntentBridge.shared
+        bridge.onTogglePause = { [weak self] in
+            await self?.toggleCompanionTimerPauseAwaitingLiveActivity()
+        }
+        bridge.onOpenFinish = { [weak self] in
+            guard let self else { return }
+            if self.companionTimer.isActive {
+                self.openCompanionTimerFinish()
+            } else {
+                self.openCompanionLauncher(seriesId: nil, initialTab: .timer)
+            }
+        }
+        bridge.onOpenTimer = { [weak self] in
+            self?.openCompanionLauncher(seriesId: nil, initialTab: .timer)
+        }
+        bridge.onPlayTodayQueue = { [weak self] in
+            guard let self else { return }
+            if self.companionTimer.isActive {
+                self.companionOverlayMode = .running
+                self.showToast("当前正在陪读计时，先结算后再熏听哦")
+            } else {
+                self.playTodayQueueNow(switchToFocus: true)
+            }
+        }
+        consumePendingExternalActionIfNeeded()
+    }
+
+    private func consumePendingExternalActionIfNeeded() {
+        guard let action = sessionPersistence.consumePendingExternalAction() else { return }
+        switch action {
+        case .openTimer:
+            openCompanionLauncher(seriesId: nil, initialTab: .timer)
+        case .openTimerFinish:
+            if companionTimer.isActive {
+                openCompanionTimerFinish()
+            } else {
+                openCompanionLauncher(seriesId: nil, initialTab: .timer)
+            }
+        case .toggleTimerPause:
+            if companionTimer.isActive {
+                toggleCompanionTimerPause()
+            }
+        case .playTodayQueue:
+            if companionTimer.isActive {
+                companionOverlayMode = .running
+            } else {
+                playTodayQueueNow(switchToFocus: true)
+            }
+        }
+    }
+
+    private func persistCompanionTimerAndSyncLiveActivity(reloadWidgets: Bool = true) {
+        let now = Date()
+        if companionTimer.isActive {
+            let persisted = companionTimer.toPersisted(now: now)
+            sessionPersistence.saveCompanionTimer(persisted)
+            let stageName = stage(id: companionTimer.selectedStageId)?.name ?? activeStage.name
+            LiveActivityManager.shared.syncCompanionTimer(
+                persisted,
+                stageName: stageName,
+                todayTotalMin: todayTotalMin,
+                dailyGoalMin: 30,
+                mood: currentMood
+            )
+        } else {
+            sessionPersistence.clearCompanionTimer()
+            LiveActivityManager.shared.endAllCompanionActivities()
+        }
+        if reloadWidgets {
+            publishWidgetSnapshot(reloadTimeline: true)
+        }
+    }
+
+    private func persistCompanionTimerAndSyncLiveActivityAwaiting() async {
+        let now = Date()
+        if companionTimer.isActive {
+            let persisted = companionTimer.toPersisted(now: now)
+            sessionPersistence.saveCompanionTimer(persisted)
+            let stageName = stage(id: companionTimer.selectedStageId)?.name ?? activeStage.name
+            await LiveActivityManager.shared.syncCompanionTimerAwaitingUpdate(
+                persisted,
+                stageName: stageName,
+                todayTotalMin: todayTotalMin,
+                dailyGoalMin: 30,
+                mood: currentMood
+            )
+        } else {
+            sessionPersistence.clearCompanionTimer()
+            await LiveActivityManager.shared.syncCompanionTimerAwaitingUpdate(
+                nil,
+                stageName: activeStage.name,
+                todayTotalMin: todayTotalMin,
+                dailyGoalMin: 30,
+                mood: currentMood
+            )
+        }
+        publishWidgetSnapshot(reloadTimeline: true)
+    }
+
+    public func publishWidgetSnapshot(reloadTimeline: Bool) {
+        let now = Date()
+        if !reloadTimeline && now.timeIntervalSince(lastWidgetSnapshotPublishedAt) < 10 {
+            return
+        }
+        lastWidgetSnapshotPublishedAt = now
+
+        let stage = activeStage
+        let stageStats = stageProgress(for: stage.id)
+        let targetH = targetHours(for: stage.id)
+        let nextTrack = todayQueue.first(where: { !$0.isDone })?.track.displayTitle
+        let activePersisted: PersistedCompanionTimerState? = companionTimer.isActive
+            ? companionTimer.toPersisted(now: now)
+            : nil
+
+        let snap = WidgetSummarySnapshot(
+            todayTotalMin: todayTotalMin,
+            dailyGoalMin: 30,
+            todayAudioMin: todayAudioMin,
+            todayCompanionMin: todayManualMin,
+            streakDays: streakDays,
+            stageName: stage.name,
+            stageCompletedHours: stageStats.totalHours,
+            stageTargetHours: targetH,
+            pendingQueueCount: todayQueuePendingCount,
+            nextTrackTitle: nextTrack,
+            isAudioPlaying: isPlaying,
+            currentAudioTitle: isPlaying ? currentTrack?.displayTitle : nil,
+            activeTimer: activePersisted,
+            mood: currentMood,
+            updatedAt: now
+        )
+        sessionPersistence.saveWidgetSnapshot(snap)
+        if reloadTimeline {
+            LiveActivityManager.shared.reloadWidgets()
+        }
     }
 
     public func scheduleAutoSyncIfEnabled(delayNanoseconds: UInt64 = 2_000_000_000) {
@@ -2035,12 +2780,44 @@ public final class AppViewModel {
         }
     }
 
-    // MARK: - Local Audio Import (Copy to Sandbox + Open-In Handler)
+    // MARK: - Deep Links (OAuth + Live Activity / Widget URLs) & Local Audio Import
 
     public func handleIncomingURL(_ url: URL) async {
         if url.scheme?.lowercased() == "xiaoxiangting" {
-            if url.host?.lowercased() == "oauth" && url.path.lowercased().contains("baidu") {
+            let host = url.host?.lowercased() ?? ""
+            let path = url.path.lowercased()
+
+            if host == "oauth" && path.contains("baidu") {
                 await completeBaiduPanOAuth(callbackURL: url)
+                return
+            }
+            if host == "timer" {
+                if path.contains("finish") {
+                    if companionTimer.isActive {
+                        openCompanionTimerFinish()
+                    } else {
+                        openCompanionLauncher(seriesId: nil, initialTab: .timer)
+                    }
+                } else if path.contains("toggle") {
+                    if companionTimer.isActive {
+                        toggleCompanionTimerPause()
+                        companionOverlayMode = .running
+                    } else {
+                        openCompanionLauncher(seriesId: nil, initialTab: .timer)
+                    }
+                } else {
+                    openCompanionLauncher(seriesId: nil, initialTab: .timer)
+                }
+                return
+            }
+            if host == "play" {
+                if companionTimer.isActive {
+                    companionOverlayMode = .running
+                    showToast("当前正在陪读计时，先结算后再熏听哦")
+                } else {
+                    playTodayQueueNow(switchToFocus: true)
+                }
+                return
             }
             return
         }
@@ -2300,7 +3077,14 @@ public final class AppViewModel {
         }
     }
 
-    public func saveWebDAVConfig(lanURL: String, wanURL: String, rootPath: String, username: String, password: String) {
+    public func saveWebDAVConfig(
+        lanURL: String,
+        wanURL: String,
+        rootPath: String,
+        username: String,
+        password: String,
+        resolveEndpoint: Bool = true
+    ) {
         let lan = lanURL.trimmingCharacters(in: .whitespacesAndNewlines)
         let wan = wanURL.trimmingCharacters(in: .whitespacesAndNewlines)
         let root = rootPath.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -2313,57 +3097,78 @@ public final class AppViewModel {
         webdavPassword = password
         if !password.isEmpty {
             try? keychainStore.saveWebDAVPassword(password)
+        } else {
+            try? keychainStore.deleteWebDAVPassword()
         }
         if lan.isEmpty && wan.isEmpty {
             isDemoMode = true
+            networkMode = .lan
         }
         persistSettings()
 
         let cfg = EndpointConfiguration(settings: settings, password: password.isEmpty ? nil : password)
-        Task {
-            let resolved = await endpointResolver.updateConfiguration(cfg, resolveImmediately: true)
-            await MainActor.run {
-                if !lan.isEmpty || !wan.isEmpty {
-                    self.networkMode = resolved.mode
+        if resolveEndpoint {
+            Task { [weak self] in
+                guard let self else { return }
+                await self.endpointResolver.updateConfiguration(cfg, resolveImmediately: true)
+                let resolved = await self.endpointResolver.currentEndpoint
+                await MainActor.run {
+                    self.networkMode = (!lan.isEmpty || !wan.isEmpty) ? resolved.mode : .lan
                 }
             }
         }
     }
 
     public func testWebDAVConnection(lanURL: String, wanURL: String, rootPath: String, username: String, password: String) async -> Bool {
-        saveWebDAVConfig(lanURL: lanURL, wanURL: wanURL, rootPath: rootPath, username: username, password: password)
+        saveWebDAVConfig(lanURL: lanURL, wanURL: wanURL, rootPath: rootPath, username: username, password: password, resolveEndpoint: false)
         isTestingConnection = true
         connectionTestMessage = "正在探测家庭 NAS WebDAV…"
         connectionTestSucceeded = nil
 
-        let target = settings.webdavLanBaseURL ?? settings.webdavWanBaseURL ?? ""
-        guard let url = URL(string: target), !target.isEmpty else {
+        var candidates: [(url: URL, mode: NetworkEndpointMode)] = []
+        if let lan = settings.webdavLanBaseURL, let u = URL(string: lan) {
+            candidates.append((u, .lan))
+        }
+        if let wan = settings.webdavWanBaseURL, let u = URL(string: wan) {
+            candidates.append((u, .wan))
+        }
+        guard !candidates.isEmpty else {
             isTestingConnection = false
             connectionTestSucceeded = false
             connectionTestMessage = "请先填写有效的局域网或外网 WebDAV 地址（如 http://192.168.1.10:5005）"
             return false
         }
 
-        let client = WebDAVClient(
-            baseURL: url,
-            rootPath: settings.webdavRootPath,
-            username: settings.webdavUsername,
-            password: password.isEmpty ? nil : password,
-            timeoutInterval: 3.5
-        )
-        do {
-            try await client.testConnection(timeout: 3.5)
-            isTestingConnection = false
-            connectionTestSucceeded = true
-            connectionTestMessage = "连接成功，可开始扫描家庭 NAS 英文曲库"
-            networkMode = (settings.webdavLanBaseURL != nil) ? .lan : .wan
-            return true
-        } catch {
-            isTestingConnection = false
-            connectionTestSucceeded = false
-            connectionTestMessage = error.localizedDescription
-            return false
+        let cfg = EndpointConfiguration(settings: settings, password: password.isEmpty ? nil : password)
+        await endpointResolver.updateConfiguration(cfg, resolveImmediately: false)
+
+        var lastErrorMessage = "连接失败"
+        for candidate in candidates {
+            let client = WebDAVClient(
+                baseURL: candidate.url,
+                rootPath: settings.webdavRootPath,
+                username: settings.webdavUsername,
+                password: password.isEmpty ? nil : password,
+                timeoutInterval: candidate.mode == .lan ? 2.5 : 4.5
+            )
+            do {
+                try await client.testConnection(timeout: candidate.mode == .lan ? 2.5 : 4.5)
+                isTestingConnection = false
+                connectionTestSucceeded = true
+                connectionTestMessage = candidate.mode == .lan
+                    ? "局域网连接成功"
+                    : "外网连接成功"
+                networkMode = candidate.mode
+                return true
+            } catch {
+                lastErrorMessage = error.localizedDescription
+            }
         }
+
+        isTestingConnection = false
+        connectionTestSucceeded = false
+        connectionTestMessage = lastErrorMessage
+        return false
     }
 
     public func scanNASLibrary() async {
@@ -2439,13 +3244,6 @@ public final class AppViewModel {
     }
 
     public func completeOnboarding() {
-        settings.onboardingCompleted = true
-        showOnboarding = false
-        selectedTab = .today
-        persistSettings()
-    }
-
-    public func skipOnboardingForCompanionOnly() {
         settings.onboardingCompleted = true
         showOnboarding = false
         selectedTab = .today
@@ -2611,7 +3409,11 @@ public final class AppViewModel {
                         self.currentMood = target
                     }
                 }
-                self.todayLogicalDate = LogicalClock.logicalDate(from: Date(), rolloverHour: self.settings.rolloverHour)
+                let nextDate = LogicalClock.logicalDate(from: Date(), rolloverHour: self.settings.rolloverHour)
+                if self.todayLogicalDate != nextDate {
+                    self.todayLogicalDate = nextDate
+                    self.rebuildDerivedCaches()
+                }
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
             }
         }

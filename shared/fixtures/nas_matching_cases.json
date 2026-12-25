@@ -25,8 +25,8 @@
       "relative_path": "/英语学习/01 RAZ 主线/AA 整本回听 MP3/AA-69 At the Lake.mp3",
       "is_collection": false,
       "expected": {
-        "stage_id": "stage-2",
-        "series_id_prefix": "s2-raz",
+        "stage_id": "stage-1",
+        "series_id_prefix": "r1-raz-aa-a",
         "ignored": false
       },
       "note": "RAZ in parent folder, AA in child folder and filename leading prefix."

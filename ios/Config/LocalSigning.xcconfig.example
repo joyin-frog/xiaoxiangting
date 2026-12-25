@@ -1,0 +1,9 @@
+// Copy this file to LocalSigning.xcconfig (gitignored) for local device signing.
+// Replace with your own 10-character Apple Developer Team ID:
+DEVELOPMENT_TEAM = YOUR_TEAM_ID
+
+// If you have a paid Apple Developer Program membership and want cross-process
+// Home Screen Widget snapshots + iCloud Drive sync, uncomment the following lines:
+// CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*] = XiaoXiangTing/Resources/XiaoXiangTing.entitlements
+// (For XiaoXiangTingWidgetExtension, set CODE_SIGN_ENTITLEMENTS in target Signing & Capabilities
+// to XiaoXiangTingWidgetExtension/XiaoXiangTingWidgetExtension.entitlements.)

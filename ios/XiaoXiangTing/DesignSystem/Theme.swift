@@ -34,9 +34,7 @@ public enum AppTab: String, CaseIterable, Identifiable, Sendable {
 // MARK: - Asset Registry (100% Synced with Resources/Assets.xcassets)
 
 public enum AppAsset {
-    public static let appIcon = "app_icon_1024"
     public static let mascot = "blue_elephant_mascot_1024"
-    public static let splashMascot = "splash_mascot_1024"
     public static let mascotCelebrate = "mascot_celebrate_1024"
     public static let mascotSleepy = "mascot_sleepy_1024"
     public static let mascotCloud = "mascot_nas_cloud_1024"
@@ -47,11 +45,9 @@ public enum AppAsset {
     public static let categoryApp = "icon_tablet_1024"
     public static let categoryExplore = "icon_explore_1024"
 
-    public static let speaker = "speaker"
     public static let nas = "icon_nas_1024"
     public static let streakFire = "icon_streak_fire_1024"
     public static let timer = "icon_timer_1024"
-    public static let offlineCache = "icon_offline_cache_1024"
 }
 
 /// Renders a 3D matte clay asset from Assets.xcassets with graceful SF Symbol fallback.
@@ -164,101 +160,120 @@ public struct SkyPalette: Sendable {
         )
     }
 
+    /// Unified companion-reading indicator color across Today, Stats, and Poster.
+    /// Switches to emerald in Afternoon mood so it never clashes with warm-orange accent.
+    public var companionColor: Color {
+        isAfternoon ? Color(hex: "#10B981") : Color(hex: "#F59E0B")
+    }
+
+    public var companionGradientColors: [Color] {
+        isAfternoon
+            ? [Color(hex: "#34D399"), Color(hex: "#10B981")]
+            : [Color(hex: "#FBC16E"), Color(hex: "#F59E0B")]
+    }
+
+    public var companionText: Color {
+        isAfternoon ? qualifiedText : streakText
+    }
+
+    private static let morningPalette = SkyPalette(
+        mood: .morning,
+        isNight: false,
+        isAfternoon: false,
+        canvas: Color(hex: "#FFFFFF"),
+        skyTop: Color(hex: "#DDEEFF"),
+        skyMid: Color(hex: "#EFF7FF"),
+        skyBottom: Color(hex: "#FFFFFF"),
+        sunGlow: Color(hex: "#FFFCE4", alpha: 0.78),
+        cloud: Color(hex: "#FFFFFF", alpha: 0.56),
+        accent: Color(hex: "#2563EB"),
+        accentGradientStart: Color(hex: "#4F8BFF"),
+        accentGradientEnd: Color(hex: "#2563EB"),
+        accentSoft: Color(hex: "#E8F2FF"),
+        cardNeutral: Color(hex: "#F4F7FC"),
+        cardElevated: Color(hex: "#FFFFFF", alpha: 0.96),
+        glassDockSolid: Color(hex: "#FFFFFF", alpha: 0.92),
+        borderHairline: Color.black.opacity(0.05),
+        textPrimary: Color(hex: "#111216"),
+        textSecondary: Color(hex: "#64748B"),
+        textMuted: Color(hex: "#CBD5E1"),
+        shadowColor: Color(hex: "#2563EB", alpha: 0.08),
+        qualifiedText: Color(hex: "#15803D"),
+        qualifiedBg: Color(hex: "#DDF7E8"),
+        streakText: Color(hex: "#B45309"),
+        streakBg: Color(hex: "#FFF5E6"),
+        destructive: Color(hex: "#EF4444"),
+        timerAmberStart: Color(hex: "#FBBF24"),
+        timerAmberEnd: Color(hex: "#EA580C")
+    )
+
+    private static let afternoonPalette = SkyPalette(
+        mood: .afternoon,
+        isNight: false,
+        isAfternoon: true,
+        canvas: Color(hex: "#FFFAF4"),
+        skyTop: Color(hex: "#FFE6C7"),
+        skyMid: Color(hex: "#FFF4E6"),
+        skyBottom: Color(hex: "#FFFCF8"),
+        sunGlow: Color(hex: "#FFF1B4", alpha: 0.92),
+        cloud: Color(hex: "#FFFFFF", alpha: 0.62),
+        accent: Color(hex: "#EA580C"),
+        accentGradientStart: Color(hex: "#FB923C"),
+        accentGradientEnd: Color(hex: "#EA580C"),
+        accentSoft: Color(hex: "#FFF1E4"),
+        cardNeutral: Color(hex: "#FFF5EB"),
+        cardElevated: Color(hex: "#FFFFFF", alpha: 0.96),
+        glassDockSolid: Color(hex: "#FFFAF4", alpha: 0.94),
+        borderHairline: Color(hex: "#AA6014", alpha: 0.08),
+        textPrimary: Color(hex: "#111216"),
+        textSecondary: Color(hex: "#786452"),
+        textMuted: Color(hex: "#D6C5B5"),
+        shadowColor: Color(hex: "#AA6014", alpha: 0.09),
+        qualifiedText: Color(hex: "#15803D"),
+        qualifiedBg: Color(hex: "#DDF7E8"),
+        streakText: Color(hex: "#B45309"),
+        streakBg: Color(hex: "#FFF5E6"),
+        destructive: Color(hex: "#EF4444"),
+        timerAmberStart: Color(hex: "#FBBF24"),
+        timerAmberEnd: Color(hex: "#EA580C")
+    )
+
+    private static let nightPalette = SkyPalette(
+        mood: .night,
+        isNight: true,
+        isAfternoon: false,
+        canvas: Color(hex: "#0D1426"),
+        skyTop: Color(hex: "#101A3B"),
+        skyMid: Color(hex: "#1A2852"),
+        skyBottom: Color(hex: "#0D1426"),
+        sunGlow: Color(hex: "#FDE68A", alpha: 0.22),
+        cloud: Color(hex: "#94A3B8", alpha: 0.08),
+        accent: Color(hex: "#60A5FA"),
+        accentGradientStart: Color(hex: "#3B82F6"),
+        accentGradientEnd: Color(hex: "#2563EB"),
+        accentSoft: Color(hex: "#3B82F6", alpha: 0.18),
+        cardNeutral: Color(hex: "#162238"),
+        cardElevated: Color(hex: "#162238", alpha: 0.92),
+        glassDockSolid: Color(hex: "#121D33", alpha: 0.94),
+        borderHairline: Color.white.opacity(0.07),
+        textPrimary: Color.white,
+        textSecondary: Color.white.opacity(0.58),
+        textMuted: Color.white.opacity(0.22),
+        shadowColor: Color.black.opacity(0.36),
+        qualifiedText: Color(hex: "#34D399"),
+        qualifiedBg: Color(hex: "#152B33"),
+        streakText: Color(hex: "#FCD34D"),
+        streakBg: Color(hex: "#2E251F"),
+        destructive: Color(hex: "#F87171"),
+        timerAmberStart: Color(hex: "#FBBF24"),
+        timerAmberEnd: Color(hex: "#EA580C")
+    )
+
     public static func palette(for mood: SkyMood) -> SkyPalette {
         switch mood {
-        case .morning:
-            return SkyPalette(
-                mood: .morning,
-                isNight: false,
-                isAfternoon: false,
-                canvas: Color(hex: "#FFFFFF"),
-                skyTop: Color(hex: "#DDEEFF"),
-                skyMid: Color(hex: "#EFF7FF"),
-                skyBottom: Color(hex: "#FFFFFF"),
-                sunGlow: Color(hex: "#FFFCE4", alpha: 0.78),
-                cloud: Color(hex: "#FFFFFF", alpha: 0.56),
-                accent: Color(hex: "#2563EB"),
-                accentGradientStart: Color(hex: "#4F8BFF"),
-                accentGradientEnd: Color(hex: "#2563EB"),
-                accentSoft: Color(hex: "#E8F2FF"),
-                cardNeutral: Color(hex: "#F4F7FC"),
-                cardElevated: Color(hex: "#FFFFFF", alpha: 0.96),
-                glassDockSolid: Color(hex: "#FFFFFF", alpha: 0.92),
-                borderHairline: Color.black.opacity(0.05),
-                textPrimary: Color(hex: "#111216"),
-                textSecondary: Color(hex: "#64748B"),
-                textMuted: Color(hex: "#CBD5E1"),
-                shadowColor: Color(hex: "#2563EB", alpha: 0.08),
-                qualifiedText: Color(hex: "#15803D"),
-                qualifiedBg: Color(hex: "#DDF7E8"),
-                streakText: Color(hex: "#B45309"),
-                streakBg: Color(hex: "#FFF5E6"),
-                destructive: Color(hex: "#EF4444"),
-                timerAmberStart: Color(hex: "#FBBF24"),
-                timerAmberEnd: Color(hex: "#EA580C")
-            )
-        case .afternoon:
-            return SkyPalette(
-                mood: .afternoon,
-                isNight: false,
-                isAfternoon: true,
-                canvas: Color(hex: "#FFFAF4"),
-                skyTop: Color(hex: "#FFE6C7"),
-                skyMid: Color(hex: "#FFF4E6"),
-                skyBottom: Color(hex: "#FFFCF8"),
-                sunGlow: Color(hex: "#FFF1B4", alpha: 0.92),
-                cloud: Color(hex: "#FFFFFF", alpha: 0.62),
-                accent: Color(hex: "#EA580C"),
-                accentGradientStart: Color(hex: "#FB923C"),
-                accentGradientEnd: Color(hex: "#EA580C"),
-                accentSoft: Color(hex: "#FFF1E4"),
-                cardNeutral: Color(hex: "#FFF5EB"),
-                cardElevated: Color(hex: "#FFFFFF", alpha: 0.96),
-                glassDockSolid: Color(hex: "#FFFAF4", alpha: 0.94),
-                borderHairline: Color(hex: "#AA6014", alpha: 0.08),
-                textPrimary: Color(hex: "#111216"),
-                textSecondary: Color(hex: "#786452"),
-                textMuted: Color(hex: "#D6C5B5"),
-                shadowColor: Color(hex: "#AA6014", alpha: 0.09),
-                qualifiedText: Color(hex: "#15803D"),
-                qualifiedBg: Color(hex: "#DDF7E8"),
-                streakText: Color(hex: "#B45309"),
-                streakBg: Color(hex: "#FFF5E6"),
-                destructive: Color(hex: "#EF4444"),
-                timerAmberStart: Color(hex: "#FBBF24"),
-                timerAmberEnd: Color(hex: "#EA580C")
-            )
-        case .night:
-            return SkyPalette(
-                mood: .night,
-                isNight: true,
-                isAfternoon: false,
-                canvas: Color(hex: "#0D1426"),
-                skyTop: Color(hex: "#101A3B"),
-                skyMid: Color(hex: "#1A2852"),
-                skyBottom: Color(hex: "#0D1426"),
-                sunGlow: Color(hex: "#FDE68A", alpha: 0.22),
-                cloud: Color(hex: "#94A3B8", alpha: 0.08),
-                accent: Color(hex: "#60A5FA"),
-                accentGradientStart: Color(hex: "#3B82F6"),
-                accentGradientEnd: Color(hex: "#2563EB"),
-                accentSoft: Color(hex: "#3B82F6", alpha: 0.18),
-                cardNeutral: Color(hex: "#162238"),
-                cardElevated: Color(hex: "#162238", alpha: 0.92),
-                glassDockSolid: Color(hex: "#121D33", alpha: 0.94),
-                borderHairline: Color.white.opacity(0.07),
-                textPrimary: Color.white,
-                textSecondary: Color.white.opacity(0.58),
-                textMuted: Color.white.opacity(0.22),
-                shadowColor: Color.black.opacity(0.36),
-                qualifiedText: Color(hex: "#34D399"),
-                qualifiedBg: Color(hex: "#152B33"),
-                streakText: Color(hex: "#FCD34D"),
-                streakBg: Color(hex: "#2E251F"),
-                destructive: Color(hex: "#F87171"),
-                timerAmberStart: Color(hex: "#FBBF24"),
-                timerAmberEnd: Color(hex: "#EA580C")
-            )
+        case .morning: return morningPalette
+        case .afternoon: return afternoonPalette
+        case .night: return nightPalette
         }
     }
 }

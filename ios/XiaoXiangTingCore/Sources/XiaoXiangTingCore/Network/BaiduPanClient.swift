@@ -318,16 +318,23 @@ public final class BaiduPanClient: Sendable {
         for (k, v) in resolved.headers {
             req.setValue(v, forHTTPHeaderField: k)
         }
-        let (data, response) = try await transport.data(for: req)
+        let (written, response) = try await transport.download(for: req, to: destinationURL)
         guard (200..<300).contains(response.statusCode) else {
+            try? FileManager.default.removeItem(at: destinationURL)
             throw BaiduPanError.apiError(errno: response.statusCode, message: "下载音频失败")
         }
-        try FileManager.default.createDirectory(
-            at: destinationURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        try data.write(to: destinationURL, options: [.atomic])
-        return Int64(data.count)
+        let contentType = response.value(forHTTPHeaderField: "Content-Type")?.lowercased() ?? ""
+        if contentType.contains("application/json") || contentType.contains("text/json") || written < 4096 {
+            if let smallData = try? Data(contentsOf: destinationURL),
+               smallData.first == UInt8(ascii: "{"),
+               let json = try? JSONSerialization.jsonObject(with: smallData) as? [String: Any],
+               let errno = json["errno"] as? Int, errno != 0 {
+                try? FileManager.default.removeItem(at: destinationURL)
+                let errmsg = (json["errmsg"] as? String) ?? "下载链接已失效或受限"
+                throw BaiduPanError.apiError(errno: errno, message: errmsg)
+            }
+        }
+        return written
     }
 
     // MARK: - Reconcile Baidu Pan Files via Shared NASMatcher

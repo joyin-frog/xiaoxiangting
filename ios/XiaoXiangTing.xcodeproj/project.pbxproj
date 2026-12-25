@@ -20,13 +20,54 @@
 		89D161D517252C4FE67BFAAA /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A87475E6EC430CCD31EA7B /* OnboardingView.swift */; };
 		94304FC235A8BDB58497AD67 /* OfflineCacheView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 400D055AACDB78F0E59E8BBF /* OfflineCacheView.swift */; };
 		984F54934284FC4DA0E2941B /* FocusPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F1CC2E9BEAD1EED4756EBC9 /* FocusPlayerView.swift */; };
+		A20000010000000000000001 /* LiveActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000001 /* LiveActivityManager.swift */; };
+		A20000010000000000000002 /* LiveActivityIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000002 /* LiveActivityIntents.swift */; };
+		A20000010000000000000003 /* LiveActivityIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000002 /* LiveActivityIntents.swift */; };
+		A20000010000000000000004 /* XiaoXiangTingWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000003 /* XiaoXiangTingWidgetBundle.swift */; };
+		A20000010000000000000005 /* CompanionTimerLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000004 /* CompanionTimerLiveActivity.swift */; };
+		A20000010000000000000006 /* XiaoXiangTingTodayWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000005 /* XiaoXiangTingTodayWidget.swift */; };
+		A20000010000000000000007 /* XiaoXiangTingCore in Frameworks */ = {isa = PBXBuildFile; productRef = A70000010000000000000001 /* XiaoXiangTingCore */; };
+		A20000010000000000000008 /* XiaoXiangTingWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000010000000000000008 /* XiaoXiangTingWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		ACF35BF1E284B389BBEBD3B8 /* RootTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0CB392FE0FE25FCC46960CF /* RootTabView.swift */; };
 		D805631D305553967886D7D9 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31813F3690E87A831C40BD37 /* TodayView.swift */; };
 		E3EA3404003A6CC1B067909E /* SharedComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D917D12889641B3BE547C67 /* SharedComponents.swift */; };
 		EB576D3441C0C5210B283CA3 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0D6EFF7BC7BAD0BA3D93EE2A /* Assets.xcassets */; };
 		EB9DDF99ED24442DA48AD6BE /* XiaoXiangTingCore in Frameworks */ = {isa = PBXBuildFile; productRef = 7739C04F7812AFAA33A30788 /* XiaoXiangTingCore */; };
 		F4F9C6C083DC67B05A27C1AD /* AppViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 968B9AE1D81D34149C4CC63B /* AppViewModel.swift */; };
+		B20000010000000000000001 /* SwiftUISnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000010000000000000001 /* SwiftUISnapshotTests.swift */; };
+		B20000010000000000000002 /* XiaoXiangTingCore in Frameworks */ = {isa = PBXBuildFile; productRef = B70000010000000000000001 /* XiaoXiangTingCore */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A40000010000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F64EB5AD1DC8CFD267AB3459 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A50000010000000000000001;
+			remoteInfo = XiaoXiangTingWidgetExtension;
+		};
+		B40000010000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F64EB5AD1DC8CFD267AB3459 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AB21670964CD28B31446D6ED;
+			remoteInfo = XiaoXiangTing;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A30000010000000000000001 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A20000010000000000000008 /* XiaoXiangTingWidgetExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		05E8D7A70B73102448C86646 /* XiaoXiangTingApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = XiaoXiangTingApp.swift; path = XiaoXiangTing/App/XiaoXiangTingApp.swift; sourceTree = SOURCE_ROOT; };
@@ -47,17 +88,44 @@
 		869F71508FBE68161CB0825B /* XiaoXiangTing.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = XiaoXiangTing.entitlements; path = XiaoXiangTing/Resources/XiaoXiangTing.entitlements; sourceTree = SOURCE_ROOT; };
 		968B9AE1D81D34149C4CC63B /* AppViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppViewModel.swift; path = XiaoXiangTing/App/AppViewModel.swift; sourceTree = SOURCE_ROOT; };
 		96BB2F70DFAFECE405D40AE7 /* XiaoXiangTing.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = XiaoXiangTing.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000010000000000000001 /* LiveActivityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveActivityManager.swift; path = XiaoXiangTing/App/LiveActivityManager.swift; sourceTree = SOURCE_ROOT; };
+		A10000010000000000000002 /* LiveActivityIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveActivityIntents.swift; path = XiaoXiangTingShared/LiveActivityIntents.swift; sourceTree = SOURCE_ROOT; };
+		A10000010000000000000003 /* XiaoXiangTingWidgetBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = XiaoXiangTingWidgetBundle.swift; path = XiaoXiangTingWidgetExtension/XiaoXiangTingWidgetBundle.swift; sourceTree = SOURCE_ROOT; };
+		A10000010000000000000004 /* CompanionTimerLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CompanionTimerLiveActivity.swift; path = XiaoXiangTingWidgetExtension/CompanionTimerLiveActivity.swift; sourceTree = SOURCE_ROOT; };
+		A10000010000000000000005 /* XiaoXiangTingTodayWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = XiaoXiangTingTodayWidget.swift; path = XiaoXiangTingWidgetExtension/XiaoXiangTingTodayWidget.swift; sourceTree = SOURCE_ROOT; };
+		A10000010000000000000006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = XiaoXiangTingWidgetExtension/Info.plist; sourceTree = SOURCE_ROOT; };
+		A10000010000000000000007 /* XiaoXiangTingWidgetExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = XiaoXiangTingWidgetExtension.entitlements; path = XiaoXiangTingWidgetExtension/XiaoXiangTingWidgetExtension.entitlements; sourceTree = SOURCE_ROOT; };
+		A10000010000000000000008 /* XiaoXiangTingWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = XiaoXiangTingWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000010000000000000009 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Signing.xcconfig; path = Config/Signing.xcconfig; sourceTree = SOURCE_ROOT; };
 		D7A87475E6EC430CCD31EA7B /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OnboardingView.swift; path = XiaoXiangTing/Features/Onboarding/OnboardingView.swift; sourceTree = SOURCE_ROOT; };
 		DFE404B3E64053986E0C2156 /* roadmap_seed.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = roadmap_seed.json; path = XiaoXiangTing/Resources/roadmap_seed.json; sourceTree = SOURCE_ROOT; };
 		E0CB392FE0FE25FCC46960CF /* RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RootTabView.swift; path = XiaoXiangTing/App/RootTabView.swift; sourceTree = SOURCE_ROOT; };
+		B10000010000000000000001 /* SwiftUISnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SwiftUISnapshotTests.swift; path = XiaoXiangTingSnapshotTests/SwiftUISnapshotTests.swift; sourceTree = SOURCE_ROOT; };
+		B10000010000000000000002 /* XiaoXiangTingSnapshotTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = XiaoXiangTingSnapshotTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		A50000010000000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A20000010000000000000007 /* XiaoXiangTingCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		CF5BDB0BEAFE176F9629192A /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				EB9DDF99ED24442DA48AD6BE /* XiaoXiangTingCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B50000010000000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B20000010000000000000002 /* XiaoXiangTingCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -89,6 +157,7 @@
 				05E8D7A70B73102448C86646 /* XiaoXiangTingApp.swift */,
 				968B9AE1D81D34149C4CC63B /* AppViewModel.swift */,
 				E0CB392FE0FE25FCC46960CF /* RootTabView.swift */,
+				A10000010000000000000001 /* LiveActivityManager.swift */,
 			);
 			name = App;
 			sourceTree = "<group>";
@@ -146,6 +215,8 @@
 			isa = PBXGroup;
 			children = (
 				96BB2F70DFAFECE405D40AE7 /* XiaoXiangTing.app */,
+				A10000010000000000000008 /* XiaoXiangTingWidgetExtension.appex */,
+				B10000010000000000000002 /* XiaoXiangTingSnapshotTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -187,17 +258,69 @@
 			name = Today;
 			sourceTree = "<group>";
 		};
+		A80000010000000000000001 /* XiaoXiangTingShared */ = {
+			isa = PBXGroup;
+			children = (
+				A10000010000000000000002 /* LiveActivityIntents.swift */,
+			);
+			name = XiaoXiangTingShared;
+			sourceTree = "<group>";
+		};
+		A80000010000000000000002 /* XiaoXiangTingWidgetExtension */ = {
+			isa = PBXGroup;
+			children = (
+				A10000010000000000000003 /* XiaoXiangTingWidgetBundle.swift */,
+				A10000010000000000000004 /* CompanionTimerLiveActivity.swift */,
+				A10000010000000000000005 /* XiaoXiangTingTodayWidget.swift */,
+				A10000010000000000000006 /* Info.plist */,
+				A10000010000000000000007 /* XiaoXiangTingWidgetExtension.entitlements */,
+			);
+			name = XiaoXiangTingWidgetExtension;
+			sourceTree = "<group>";
+		};
 		ADCF10F76EBF2A74473E9DC4 = {
 			isa = PBXGroup;
 			children = (
+				A10000010000000000000009 /* Signing.xcconfig */,
 				01BCEA50B93E203391BE9E47 /* XiaoXiangTing */,
+				A80000010000000000000001 /* XiaoXiangTingShared */,
+				A80000010000000000000002 /* XiaoXiangTingWidgetExtension */,
+				B80000010000000000000001 /* XiaoXiangTingSnapshotTests */,
 				5151B46607EBC8890D8DFCC2 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		B80000010000000000000001 /* XiaoXiangTingSnapshotTests */ = {
+			isa = PBXGroup;
+			children = (
+				B10000010000000000000001 /* SwiftUISnapshotTests.swift */,
+			);
+			name = XiaoXiangTingSnapshotTests;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		A50000010000000000000001 /* XiaoXiangTingWidgetExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A60000010000000000000003 /* Build configuration list for PBXNativeTarget "XiaoXiangTingWidgetExtension" */;
+			buildPhases = (
+				A50000010000000000000002 /* Sources */,
+				A50000010000000000000003 /* Frameworks */,
+				A50000010000000000000004 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = XiaoXiangTingWidgetExtension;
+			packageProductDependencies = (
+				A70000010000000000000001 /* XiaoXiangTingCore */,
+			);
+			productName = XiaoXiangTingWidgetExtension;
+			productReference = A10000010000000000000008 /* XiaoXiangTingWidgetExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		AB21670964CD28B31446D6ED /* XiaoXiangTing */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 7ADE71700E9404B10E13B577 /* Build configuration list for PBXNativeTarget "XiaoXiangTing" */;
@@ -205,10 +328,12 @@
 				1CDF2F71A52B082132B04DFF /* Sources */,
 				CF5BDB0BEAFE176F9629192A /* Frameworks */,
 				C02F1309AF4906C92F1EAD44 /* Resources */,
+				A30000010000000000000001 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A40000010000000000000002 /* PBXTargetDependency */,
 			);
 			name = XiaoXiangTing;
 			packageProductDependencies = (
@@ -217,6 +342,27 @@
 			productName = XiaoXiangTing;
 			productReference = 96BB2F70DFAFECE405D40AE7 /* XiaoXiangTing.app */;
 			productType = "com.apple.product-type.application";
+		};
+		B50000010000000000000001 /* XiaoXiangTingSnapshotTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B60000010000000000000003 /* Build configuration list for PBXNativeTarget "XiaoXiangTingSnapshotTests" */;
+			buildPhases = (
+				B50000010000000000000002 /* Sources */,
+				B50000010000000000000003 /* Frameworks */,
+				B50000010000000000000004 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B40000010000000000000002 /* PBXTargetDependency */,
+			);
+			name = XiaoXiangTingSnapshotTests;
+			packageProductDependencies = (
+				B70000010000000000000001 /* XiaoXiangTingCore */,
+			);
+			productName = XiaoXiangTingSnapshotTests;
+			productReference = B10000010000000000000002 /* XiaoXiangTingSnapshotTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -228,8 +374,15 @@
 				LastSwiftUpdateCheck = 1600;
 				LastUpgradeCheck = 2700;
 				TargetAttributes = {
+					A50000010000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+					};
 					AB21670964CD28B31446D6ED = {
 						CreatedOnToolsVersion = 16.0;
+					};
+					B50000010000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = AB21670964CD28B31446D6ED;
 					};
 				};
 			};
@@ -251,11 +404,20 @@
 			projectRoot = "";
 			targets = (
 				AB21670964CD28B31446D6ED /* XiaoXiangTing */,
+				A50000010000000000000001 /* XiaoXiangTingWidgetExtension */,
+				B50000010000000000000001 /* XiaoXiangTingSnapshotTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		A50000010000000000000004 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		C02F1309AF4906C92F1EAD44 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -263,6 +425,13 @@
 				EB576D3441C0C5210B283CA3 /* Assets.xcassets in Resources */,
 				54E1B593A737BCA703E9094F /* roadmap_seed.json in Resources */,
 				80554A01E3F849F790595FB4 /* design_tokens.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B50000010000000000000004 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -276,6 +445,8 @@
 				80EAD79983D67E8FD12473DB /* XiaoXiangTingApp.swift in Sources */,
 				F4F9C6C083DC67B05A27C1AD /* AppViewModel.swift in Sources */,
 				ACF35BF1E284B389BBEBD3B8 /* RootTabView.swift in Sources */,
+				A20000010000000000000001 /* LiveActivityManager.swift in Sources */,
+				A20000010000000000000002 /* LiveActivityIntents.swift in Sources */,
 				427D090600C36B1F17F7494B /* Theme.swift in Sources */,
 				2AF651D57EE66544102D48E5 /* SkyBackdrop.swift in Sources */,
 				E3EA3404003A6CC1B067909E /* SharedComponents.swift in Sources */,
@@ -291,7 +462,39 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A50000010000000000000002 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A20000010000000000000003 /* LiveActivityIntents.swift in Sources */,
+				A20000010000000000000004 /* XiaoXiangTingWidgetBundle.swift in Sources */,
+				A20000010000000000000005 /* CompanionTimerLiveActivity.swift in Sources */,
+				A20000010000000000000006 /* XiaoXiangTingTodayWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B50000010000000000000002 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B20000010000000000000001 /* SwiftUISnapshotTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A40000010000000000000002 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A50000010000000000000001 /* XiaoXiangTingWidgetExtension */;
+			targetProxy = A40000010000000000000001 /* PBXContainerItemProxy */;
+		};
+		B40000010000000000000002 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AB21670964CD28B31446D6ED /* XiaoXiangTing */;
+			targetProxy = B40000010000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		1E0DDAF384B911BF23BC77ED /* Debug */ = {
@@ -323,6 +526,7 @@
 		};
 		877A6BA951A2EA0025A2ABE8 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000010000000000000009 /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -351,7 +555,6 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = BR362PV6U8;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
@@ -380,6 +583,7 @@
 		};
 		959134B361DD7E21ADEA3164 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000010000000000000009 /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -408,7 +612,6 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = BR362PV6U8;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
@@ -454,6 +657,110 @@
 			};
 			name = Release;
 		};
+		A60000010000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = XiaoXiangTingWidgetExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.xiaoxiangting.app.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A60000010000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = XiaoXiangTingWidgetExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.xiaoxiangting.app.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		B60000010000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.xiaoxiangting.app.snapshottests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/XiaoXiangTing.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/XiaoXiangTing";
+			};
+			name = Debug;
+		};
+		B60000010000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.xiaoxiangting.app.snapshottests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/XiaoXiangTing.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/XiaoXiangTing";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -475,6 +782,24 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		A60000010000000000000003 /* Build configuration list for PBXNativeTarget "XiaoXiangTingWidgetExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A60000010000000000000001 /* Debug */,
+				A60000010000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B60000010000000000000003 /* Build configuration list for PBXNativeTarget "XiaoXiangTingSnapshotTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B60000010000000000000001 /* Debug */,
+				B60000010000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -486,6 +811,16 @@
 
 /* Begin XCSwiftPackageProductDependency section */
 		7739C04F7812AFAA33A30788 /* XiaoXiangTingCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8A5CB719940F3C3CBAFDCAD3 /* XCLocalSwiftPackageReference "XiaoXiangTingCore" */;
+			productName = XiaoXiangTingCore;
+		};
+		A70000010000000000000001 /* XiaoXiangTingCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8A5CB719940F3C3CBAFDCAD3 /* XCLocalSwiftPackageReference "XiaoXiangTingCore" */;
+			productName = XiaoXiangTingCore;
+		};
+		B70000010000000000000001 /* XiaoXiangTingCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 8A5CB719940F3C3CBAFDCAD3 /* XCLocalSwiftPackageReference "XiaoXiangTingCore" */;
 			productName = XiaoXiangTingCore;

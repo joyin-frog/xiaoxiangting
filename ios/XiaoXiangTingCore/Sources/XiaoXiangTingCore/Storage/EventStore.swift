@@ -42,7 +42,7 @@ public final class EventStore: @unchecked Sendable {
 
         CREATE TABLE IF NOT EXISTS tracks (
             id TEXT PRIMARY KEY,
-            relative_path TEXT NOT NULL UNIQUE,
+            relative_path TEXT NOT NULL,
             file_fingerprint TEXT NOT NULL,
             file_size_bytes INTEGER NOT NULL DEFAULT 0,
             display_title TEXT NOT NULL,
@@ -58,19 +58,21 @@ public final class EventStore: @unchecked Sendable {
             source_kind TEXT NOT NULL DEFAULT 'webdav',
             local_library_path TEXT NULL,
             remote_file_id TEXT NULL,
-            updated_at INTEGER NOT NULL
+            updated_at INTEGER NOT NULL,
+            UNIQUE(source_kind, relative_path)
         );
         CREATE INDEX IF NOT EXISTS idx_tracks_stage_series ON tracks(stage_id, series_id);
         CREATE INDEX IF NOT EXISTS idx_tracks_fingerprint ON tracks(file_fingerprint);
 
         CREATE TABLE IF NOT EXISTS review_schedules (
-            track_id TEXT PRIMARY KEY,
+            track_id TEXT NOT NULL,
             profile_id TEXT NOT NULL DEFAULT 'default',
             step_index INTEGER NOT NULL,
             next_due_date TEXT NOT NULL,
             last_completed_date TEXT NULL,
             last_review_event_id TEXT NULL,
-            updated_at INTEGER NOT NULL
+            updated_at INTEGER NOT NULL,
+            PRIMARY KEY (profile_id, track_id)
         );
         CREATE INDEX IF NOT EXISTS idx_review_due ON review_schedules(profile_id, next_due_date);
 
@@ -90,6 +92,22 @@ public final class EventStore: @unchecked Sendable {
             updated_at INTEGER NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_companion_profile_date ON companion_logs(profile_id, logical_date);
+
+        CREATE TABLE IF NOT EXISTS audio_listening_logs (
+            event_id TEXT PRIMARY KEY,
+            profile_id TEXT NOT NULL DEFAULT 'default',
+            logical_date TEXT NOT NULL,
+            track_id TEXT NOT NULL,
+            stage_id TEXT NOT NULL,
+            series_id TEXT NOT NULL,
+            effective_sec INTEGER NOT NULL,
+            source_type TEXT NOT NULL,
+            device_mode TEXT NOT NULL DEFAULT 'local',
+            is_deleted INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_audio_logs_profile_date ON audio_listening_logs(profile_id, logical_date);
+        CREATE INDEX IF NOT EXISTS idx_audio_logs_profile_active ON audio_listening_logs(profile_id, is_deleted);
 
         CREATE TABLE IF NOT EXISTS folder_bindings (
             folder_path TEXT PRIMARY KEY,
@@ -143,9 +161,139 @@ public final class EventStore: @unchecked Sendable {
             key TEXT PRIMARY KEY,
             value TEXT NOT NULL
         );
+
+        CREATE INDEX IF NOT EXISTS idx_events_device_date
+            ON events(device_id, logical_date);
         """
         try database.executeScript(ddl)
         try migrateTracksSchemaIfNeeded()
+        try migrateToSchemaV2IfNeeded()
+        try backfillAudioListeningLogsIfNeeded()
+    }
+
+    private func migrateToSchemaV2IfNeeded() throws {
+        let version = try database.query("PRAGMA user_version;").first?.int("user_version") ?? 0
+        guard version < 2 else { return }
+
+        try database.inTransaction {
+            // 1. Rebuild `tracks` if legacy single-column UNIQUE(relative_path) is present
+            if let tracksSQL = try database.query(
+                "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'tracks';"
+            ).first?.optionalString("sql"),
+               !tracksSQL.contains("UNIQUE(source_kind, relative_path)") {
+                try database.executeScript(
+                    """
+                    CREATE TABLE tracks_v2 (
+                        id TEXT PRIMARY KEY,
+                        relative_path TEXT NOT NULL,
+                        file_fingerprint TEXT NOT NULL,
+                        file_size_bytes INTEGER NOT NULL DEFAULT 0,
+                        display_title TEXT NOT NULL,
+                        stage_id TEXT NOT NULL,
+                        series_id TEXT NOT NULL,
+                        category_key TEXT NOT NULL,
+                        sub_level TEXT NULL,
+                        duration_sec INTEGER NOT NULL DEFAULT 0,
+                        is_favorite INTEGER NOT NULL DEFAULT 0,
+                        is_read INTEGER NOT NULL DEFAULT 0,
+                        is_missing INTEGER NOT NULL DEFAULT 0,
+                        cached_local_path TEXT NULL,
+                        source_kind TEXT NOT NULL DEFAULT 'webdav',
+                        local_library_path TEXT NULL,
+                        remote_file_id TEXT NULL,
+                        updated_at INTEGER NOT NULL,
+                        UNIQUE(source_kind, relative_path)
+                    );
+                    INSERT INTO tracks_v2 (
+                        id, relative_path, file_fingerprint, file_size_bytes, display_title,
+                        stage_id, series_id, category_key, sub_level, duration_sec,
+                        is_favorite, is_read, is_missing, cached_local_path,
+                        source_kind, local_library_path, remote_file_id, updated_at
+                    )
+                    SELECT
+                        id, relative_path, file_fingerprint, file_size_bytes, display_title,
+                        stage_id, series_id, category_key, sub_level, duration_sec,
+                        is_favorite, is_read, is_missing, cached_local_path,
+                        source_kind, local_library_path, remote_file_id, updated_at
+                    FROM tracks;
+                    DROP TABLE tracks;
+                    ALTER TABLE tracks_v2 RENAME TO tracks;
+                    CREATE INDEX IF NOT EXISTS idx_tracks_stage_series ON tracks(stage_id, series_id);
+                    CREATE INDEX IF NOT EXISTS idx_tracks_fingerprint ON tracks(file_fingerprint);
+                    """
+                )
+            }
+
+            // 2. Rebuild `review_schedules` if legacy single-column PRIMARY KEY(track_id) is present
+            if let rsSQL = try database.query(
+                "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'review_schedules';"
+            ).first?.optionalString("sql"),
+               !rsSQL.contains("PRIMARY KEY (profile_id, track_id)") {
+                try database.executeScript(
+                    """
+                    CREATE TABLE review_schedules_v2 (
+                        track_id TEXT NOT NULL,
+                        profile_id TEXT NOT NULL DEFAULT 'default',
+                        step_index INTEGER NOT NULL,
+                        next_due_date TEXT NOT NULL,
+                        last_completed_date TEXT NULL,
+                        last_review_event_id TEXT NULL,
+                        updated_at INTEGER NOT NULL,
+                        PRIMARY KEY (profile_id, track_id)
+                    );
+                    INSERT INTO review_schedules_v2 (
+                        track_id, profile_id, step_index, next_due_date,
+                        last_completed_date, last_review_event_id, updated_at
+                    )
+                    SELECT
+                        track_id, profile_id, step_index, next_due_date,
+                        last_completed_date, last_review_event_id, updated_at
+                    FROM review_schedules;
+                    DROP TABLE review_schedules;
+                    ALTER TABLE review_schedules_v2 RENAME TO review_schedules;
+                    CREATE INDEX IF NOT EXISTS idx_review_due ON review_schedules(profile_id, next_due_date);
+                    """
+                )
+            }
+
+            try database.execute("PRAGMA user_version = 2;")
+        }
+    }
+
+    private func backfillAudioListeningLogsIfNeeded() throws {
+        let logCount = try database.query("SELECT COUNT(*) AS cnt FROM audio_listening_logs;").first?.int("cnt") ?? 0
+        guard logCount == 0 else { return }
+        let eventCount = try database.query(
+            "SELECT COUNT(*) AS cnt FROM events WHERE event_type = ?;",
+            bindings: [.text(EventType.trackListened.rawValue)]
+        ).first?.int("cnt") ?? 0
+        guard eventCount > 0 else { return }
+
+        try database.inTransaction {
+            let rows = try database.query(
+                "SELECT * FROM events WHERE event_type IN (?, ?) ORDER BY created_at ASC, event_id ASC;",
+                bindings: [
+                    .text(EventType.trackListened.rawValue),
+                    .text(EventType.trackListenedDeleted.rawValue)
+                ]
+            )
+            for row in rows {
+                let event = try decodeEventRow(row)
+                switch event.payload {
+                case .trackListened(let p):
+                    try insertAudioListeningLog(event: event, payload: p)
+                case .trackListenedDeleted(let p):
+                    for targetId in p.targetEventIds {
+                        try database.execute(
+                            "UPDATE audio_listening_logs SET is_deleted = 1 WHERE event_id = ?;",
+                            bindings: [.text(targetId)]
+                        )
+                    }
+                default:
+                    break
+                }
+            }
+        }
     }
 
     private func migrateTracksSchemaIfNeeded() throws {
@@ -553,19 +701,76 @@ public final class EventStore: @unchecked Sendable {
         ).map(decodeDailyStatsRow)
     }
 
-    /// Computes total accumulated seconds per stage from `events` (`track_listened`) + active `companion_logs`.
-    /// Deleted/missing tracks still retain 100% of their historical duration via `events`.
+    /// Returns active (non-deleted) audio listening summaries grouped per `(logicalDate, trackId, stageId, seriesId)`
+    /// so 30-second incremental checkpoints appear as one clean deletable row per track per day.
+    public func audioListeningSummaries(
+        profileId: String = EventRecord.defaultProfileId,
+        logicalDate: String? = nil
+    ) throws -> [AudioListeningSummary] {
+        var conditions = ["profile_id = ?", "is_deleted = 0"]
+        var bindings: [SQLiteValue] = [.text(profileId)]
+        if let logicalDate {
+            conditions.append("logical_date = ?")
+            bindings.append(.text(logicalDate))
+        }
+        let rows = try database.query(
+            """
+            SELECT event_id, profile_id, logical_date, track_id, stage_id, series_id, effective_sec, created_at
+            FROM audio_listening_logs
+            WHERE \(conditions.joined(separator: " AND "))
+            ORDER BY created_at DESC, event_id DESC;
+            """,
+            bindings: bindings
+        )
+
+        var grouped: [String: AudioListeningSummary] = [:]
+        var orderedKeys: [String] = []
+        for row in rows {
+            let lDate = row.string("logical_date")
+            let trackId = row.string("track_id")
+            let stageId = row.string("stage_id")
+            let seriesId = row.string("series_id")
+            let eventId = row.string("event_id")
+            let sec = row.int("effective_sec")
+            let createdAt = row.int64("created_at")
+            let key = "\(lDate)|\(trackId)|\(stageId)|\(seriesId)"
+
+            if var existing = grouped[key] {
+                existing.totalEffectiveSec += sec
+                existing.eventIds.append(eventId)
+                if createdAt > existing.latestCreatedAt {
+                    existing.latestCreatedAt = createdAt
+                }
+                grouped[key] = existing
+            } else {
+                orderedKeys.append(key)
+                grouped[key] = AudioListeningSummary(
+                    profileId: row.string("profile_id"),
+                    logicalDate: lDate,
+                    trackId: trackId,
+                    stageId: stageId,
+                    seriesId: seriesId,
+                    totalEffectiveSec: sec,
+                    eventIds: [eventId],
+                    latestCreatedAt: createdAt
+                )
+            }
+        }
+        return orderedKeys.compactMap { grouped[$0] }.filter { $0.totalEffectiveSec > 0 }
+    }
+
+    /// Computes total accumulated seconds per stage from active `audio_listening_logs` + active `companion_logs`.
+    /// Deleted/missing tracks still retain 100% of their historical duration unless explicitly deleted via `track_listened_deleted`.
     public func allStageAccumulatedSeconds(profileId: String = EventRecord.defaultProfileId) throws -> [String: Int] {
         var totals: [String: Int] = [:]
 
         let listenedRows = try database.query(
-            "SELECT payload_json FROM events WHERE profile_id = ? AND event_type = ?;",
-            bindings: [.text(profileId), .text(EventType.trackListened.rawValue)]
+            "SELECT stage_id, SUM(effective_sec) AS total_sec FROM audio_listening_logs WHERE profile_id = ? AND is_deleted = 0 GROUP BY stage_id;",
+            bindings: [.text(profileId)]
         )
         for row in listenedRows {
-            if case .trackListened(let payload) = try EventPayload.decode(type: .trackListened, fromJSON: row.string("payload_json")) {
-                totals[payload.stageId, default: 0] += payload.effectiveSec
-            }
+            let sid = row.string("stage_id")
+            totals[sid, default: 0] += row.int("total_sec")
         }
 
         let companionRows = try database.query(
@@ -581,7 +786,17 @@ public final class EventStore: @unchecked Sendable {
     }
 
     public func stageAccumulatedSeconds(stageId: String, profileId: String = EventRecord.defaultProfileId) throws -> Int {
-        try allStageAccumulatedSeconds(profileId: profileId)[stageId] ?? 0
+        let audioRows = try database.query(
+            "SELECT COALESCE(SUM(effective_sec), 0) AS total_sec FROM audio_listening_logs WHERE profile_id = ? AND stage_id = ? AND is_deleted = 0;",
+            bindings: [.text(profileId), .text(stageId)]
+        )
+        let companionRows = try database.query(
+            "SELECT COALESCE(SUM(duration_min), 0) AS total_min FROM companion_logs WHERE profile_id = ? AND stage_id = ? AND is_deleted = 0;",
+            bindings: [.text(profileId), .text(stageId)]
+        )
+        let audioSec = audioRows.first?.int("total_sec") ?? 0
+        let manualSec = (companionRows.first?.int("total_min") ?? 0) * 60
+        return audioSec + manualSec
     }
 
     /// Computes total accumulated seconds per series in an optional `[startDate, endDate]` logical date range.
@@ -592,24 +807,23 @@ public final class EventStore: @unchecked Sendable {
     ) throws -> [String: Int] {
         var totals: [String: Int] = [:]
 
-        var eventConditions = ["profile_id = ?", "event_type = ?"]
-        var eventBindings: [SQLiteValue] = [.text(profileId), .text(EventType.trackListened.rawValue)]
+        var audioConditions = ["profile_id = ?", "is_deleted = 0"]
+        var audioBindings: [SQLiteValue] = [.text(profileId)]
         if let startDate {
-            eventConditions.append("logical_date >= ?")
-            eventBindings.append(.text(startDate))
+            audioConditions.append("logical_date >= ?")
+            audioBindings.append(.text(startDate))
         }
         if let endDate {
-            eventConditions.append("logical_date <= ?")
-            eventBindings.append(.text(endDate))
+            audioConditions.append("logical_date <= ?")
+            audioBindings.append(.text(endDate))
         }
         let listenedRows = try database.query(
-            "SELECT payload_json FROM events WHERE \(eventConditions.joined(separator: " AND "));",
-            bindings: eventBindings
+            "SELECT series_id, SUM(effective_sec) AS total_sec FROM audio_listening_logs WHERE \(audioConditions.joined(separator: " AND ")) GROUP BY series_id;",
+            bindings: audioBindings
         )
         for row in listenedRows {
-            if case .trackListened(let payload) = try EventPayload.decode(type: .trackListened, fromJSON: row.string("payload_json")) {
-                totals[payload.seriesId, default: 0] += payload.effectiveSec
-            }
+            let sid = row.string("series_id")
+            totals[sid, default: 0] += row.int("total_sec")
         }
 
         var compConditions = ["profile_id = ?", "is_deleted = 0", "series_id IS NOT NULL"]
@@ -772,6 +986,30 @@ public final class EventStore: @unchecked Sendable {
         }
     }
 
+    public func appSettingValue(forKey key: String) throws -> String? {
+        try database.query(
+            "SELECT value FROM app_settings WHERE key = ? LIMIT 1;",
+            bindings: [.text(key)]
+        ).first?.optionalString("value")
+    }
+
+    public func setAppSettingValue(_ value: String?, forKey key: String) throws {
+        if let value {
+            try database.execute(
+                """
+                INSERT INTO app_settings (key, value) VALUES (?, ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                """,
+                bindings: [.text(key), .text(value)]
+            )
+        } else {
+            try database.execute(
+                "DELETE FROM app_settings WHERE key = ?;",
+                bindings: [.text(key)]
+            )
+        }
+    }
+
     // MARK: - Private Projection Engine
 
     private func insertEventRow(_ event: EventRecord, syncedAt: Int64?) throws -> Bool {
@@ -805,6 +1043,7 @@ public final class EventStore: @unchecked Sendable {
 
         try database.execute("DELETE FROM review_schedules;")
         try database.execute("DELETE FROM companion_logs;")
+        try database.execute("DELETE FROM audio_listening_logs;")
         try database.execute("DELETE FROM folder_bindings;")
         try database.execute("DELETE FROM series_preferences;")
         try database.execute("DELETE FROM stage_goals;")
@@ -826,15 +1065,62 @@ public final class EventStore: @unchecked Sendable {
         }
     }
 
+    private func insertAudioListeningLog(event: EventRecord, payload p: TrackListenedPayload) throws {
+        try database.execute(
+            """
+            INSERT OR REPLACE INTO audio_listening_logs (
+                event_id, profile_id, logical_date, track_id, stage_id, series_id,
+                effective_sec, source_type, device_mode, is_deleted, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?);
+            """,
+            bindings: [
+                .text(event.eventId),
+                .text(event.profileId),
+                .text(event.logicalDate),
+                .text(p.trackId),
+                .text(p.stageId),
+                .text(p.seriesId),
+                .int(p.effectiveSec),
+                .text(p.sourceType.rawValue),
+                .text(p.deviceMode.rawValue),
+                .integer(event.createdAt)
+            ]
+        )
+    }
+
     private func applyEventToProjections(_ event: EventRecord) throws {
         switch event.payload {
         case .trackListened(let p):
+            try insertAudioListeningLog(event: event, payload: p)
             try adjustDailyStats(
                 logicalDate: event.logicalDate,
                 profileId: event.profileId,
                 audioSecDelta: p.effectiveSec,
                 manualMinDelta: 0
             )
+
+        case .trackListenedDeleted(let p):
+            for targetId in p.targetEventIds {
+                let rows = try database.query(
+                    "SELECT profile_id, logical_date, effective_sec FROM audio_listening_logs WHERE event_id = ? AND is_deleted = 0 LIMIT 1;",
+                    bindings: [.text(targetId)]
+                )
+                guard let row = rows.first else { continue }
+                let profileId = row.string("profile_id")
+                let logicalDate = row.string("logical_date")
+                let effectiveSec = row.int("effective_sec")
+
+                try database.execute(
+                    "UPDATE audio_listening_logs SET is_deleted = 1 WHERE event_id = ?;",
+                    bindings: [.text(targetId)]
+                )
+                try adjustDailyStats(
+                    logicalDate: logicalDate,
+                    profileId: profileId,
+                    audioSecDelta: -effectiveSec,
+                    manualMinDelta: 0
+                )
+            }
 
         case .trackReadToggled(let p):
             try database.execute(
@@ -998,6 +1284,35 @@ public final class EventStore: @unchecked Sendable {
                     lastUsedAt: event.createdAt
                 )
             }
+            let oldLinked = (old.enqueueD1 && !old.isCustom) ? Set(old.linkedTrackIds) : []
+            let newLinked = (p.enqueueD1 && !p.isCustom) ? Set(p.linkedTrackIds) : []
+            for addedTrackId in newLinked.subtracting(oldLinked).sorted() {
+                try database.execute(
+                    "UPDATE tracks SET is_read = 1, updated_at = ? WHERE id = ?;",
+                    bindings: [.integer(event.createdAt), .text(addedTrackId)]
+                )
+                if try reviewSchedule(trackId: addedTrackId, profileId: old.profileId) == nil {
+                    let initial = EbbinghausEngine.initialSchedule(
+                        trackId: addedTrackId,
+                        markedReadDate: old.logicalDate,
+                        profileId: old.profileId,
+                        updatedAt: event.createdAt
+                    )
+                    try upsertReviewSchedule(initial)
+                }
+            }
+            let expectedInitialDue = LogicalClock.addDays(EbbinghausEngine.intervalsDays[0], to: old.logicalDate)
+            for removedTrackId in oldLinked.subtracting(newLinked).sorted() {
+                if let sched = try reviewSchedule(trackId: removedTrackId, profileId: old.profileId),
+                   sched.stepIndex == 0,
+                   sched.lastCompletedDate == nil,
+                   sched.nextDueDate == expectedInitialDue {
+                    try database.execute(
+                        "DELETE FROM review_schedules WHERE track_id = ? AND profile_id = ?;",
+                        bindings: [.text(removedTrackId), .text(old.profileId)]
+                    )
+                }
+            }
 
         case .companionDeleted(let p):
             guard let old = try companionLog(eventId: p.targetEventId), !old.isDeleted else {
@@ -1043,17 +1358,18 @@ public final class EventStore: @unchecked Sendable {
                     .integer(event.createdAt)
                 ]
             )
-            let prefix = normFolder == "/" ? "/%" : "\(normFolder)/%"
+            let prefix = normFolder == "/" ? "/" : "\(normFolder)/"
             try database.execute(
                 """
                 UPDATE tracks SET stage_id = ?, series_id = ?, category_key = ?, updated_at = ?
-                WHERE relative_path LIKE ?;
+                WHERE substr(relative_path, 1, length(?)) = ?;
                 """,
                 bindings: [
                     .text(p.stageId),
                     .text(p.seriesId),
                     .text(p.categoryKey.rawValue),
                     .integer(event.createdAt),
+                    .text(prefix),
                     .text(prefix)
                 ]
             )
@@ -1100,8 +1416,7 @@ public final class EventStore: @unchecked Sendable {
                 track_id, profile_id, step_index, next_due_date,
                 last_completed_date, last_review_event_id, updated_at
             ) VALUES (?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(track_id) DO UPDATE SET
-                profile_id = excluded.profile_id,
+            ON CONFLICT(profile_id, track_id) DO UPDATE SET
                 step_index = excluded.step_index,
                 next_due_date = excluded.next_due_date,
                 last_completed_date = excluded.last_completed_date,

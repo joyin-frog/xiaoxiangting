@@ -31,6 +31,7 @@ public enum CompanionRecommender: Sendable {
         companionLogs: [CompanionLogRecord] = [],
         now: Date = Date(),
         calendar: Calendar = .current,
+        rolloverHour: Int = LogicalClock.rolloverHour,
         limit: Int = 4
     ) -> [CompanionRecommendation] {
         let activeLogs = companionLogs.filter { !$0.isDeleted }
@@ -51,7 +52,7 @@ public enum CompanionRecommender: Sendable {
             )
         }
 
-        let todayLogical = LogicalClock.logicalDate(from: now, timeZone: calendar.timeZone)
+        let todayLogical = LogicalClock.logicalDate(from: now, timeZone: calendar.timeZone, rolloverHour: rolloverHour)
         let hour = calendar.component(.hour, from: now)
 
         // Precompute track completion stats per series

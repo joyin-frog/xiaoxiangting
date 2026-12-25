@@ -5,6 +5,22 @@ import CryptoKit
 
 public protocol HTTPTransport: Sendable {
     func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse)
+    func download(for request: URLRequest, to destinationURL: URL) async throws -> (Int64, HTTPURLResponse)
+}
+
+public extension HTTPTransport {
+    func download(for request: URLRequest, to destinationURL: URL) async throws -> (Int64, HTTPURLResponse) {
+        let (data, response) = try await data(for: request)
+        guard (200..<300).contains(response.statusCode) else {
+            return (0, response)
+        }
+        try FileManager.default.createDirectory(
+            at: destinationURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try data.write(to: destinationURL, options: [.atomic])
+        return (Int64(data.count), response)
+    }
 }
 
 public final class URLSessionHTTPTransport: HTTPTransport, @unchecked Sendable {
@@ -24,6 +40,30 @@ public final class URLSessionHTTPTransport: HTTPTransport, @unchecked Sendable {
             throw WebDAVError.invalidResponse
         }
         return (data, http)
+    }
+
+    public func download(for request: URLRequest, to destinationURL: URL) async throws -> (Int64, HTTPURLResponse) {
+        let (tempURL, response) = try await session.download(for: request)
+        defer { try? FileManager.default.removeItem(at: tempURL) }
+        guard let http = response as? HTTPURLResponse else {
+            throw WebDAVError.invalidResponse
+        }
+        guard (200..<300).contains(http.statusCode) else {
+            return (0, http)
+        }
+        let fm = FileManager.default
+        try fm.createDirectory(
+            at: destinationURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        if fm.fileExists(atPath: destinationURL.path) {
+            _ = try fm.replaceItemAt(destinationURL, withItemAt: tempURL)
+        } else {
+            try fm.moveItem(at: tempURL, to: destinationURL)
+        }
+        let attrs = try? fm.attributesOfItem(atPath: destinationURL.path)
+        let size = (attrs?[.size] as? NSNumber)?.int64Value ?? 0
+        return (size, http)
     }
 }
 
@@ -154,6 +194,25 @@ public final class WebDAVXMLParser: NSObject, XMLParserDelegate {
     private var textBuffer: String = ""
     private var parseErrorMessage: String?
 
+    private lazy var httpDateFormatters: [DateFormatter] = {
+        let formats = [
+            "EEE, dd MMM yyyy HH:mm:ss zzz",
+            "EEEE, dd-MMM-yy HH:mm:ss zzz",
+            "EEE MMM d HH:mm:ss yyyy"
+        ]
+        return formats.map { format in
+            let df = DateFormatter()
+            df.locale = Locale(identifier: "en_US_POSIX")
+            df.timeZone = TimeZone(secondsFromGMT: 0)
+            df.dateFormat = format
+            return df
+        }
+    }()
+
+    private lazy var isoDateFormatter: ISO8601DateFormatter = {
+        ISO8601DateFormatter()
+    }()
+
     public static func parseMultistatus(
         data: Data,
         baseURLPathPrefix: String = ""
@@ -260,7 +319,7 @@ public final class WebDAVXMLParser: NSObject, XMLParserDelegate {
                 currentPropstat?.contentLength = max(0, len)
             }
         case "getlastmodified":
-            if let date = Self.parseHTTPDate(text) {
+            if let date = parseHTTPDate(text) {
                 currentPropstat?.lastModified = date
             }
         case "getetag":
@@ -342,23 +401,14 @@ public final class WebDAVXMLParser: NSObject, XMLParserDelegate {
         return normalized
     }
 
-    private static func parseHTTPDate(_ value: String) -> Date? {
+    private func parseHTTPDate(_ value: String) -> Date? {
         guard !value.isEmpty else { return nil }
-        let formats = [
-            "EEE, dd MMM yyyy HH:mm:ss zzz",
-            "EEEE, dd-MMM-yy HH:mm:ss zzz",
-            "EEE MMM d HH:mm:ss yyyy"
-        ]
-        for format in formats {
-            let df = DateFormatter()
-            df.locale = Locale(identifier: "en_US_POSIX")
-            df.timeZone = TimeZone(secondsFromGMT: 0)
-            df.dateFormat = format
+        for df in httpDateFormatters {
             if let date = df.date(from: value) {
                 return date
             }
         }
-        return ISO8601DateFormatter().date(from: value)
+        return isoDateFormatter.date(from: value)
     }
 }
 
@@ -532,7 +582,7 @@ public final class WebDAVClient: Sendable {
         return (data, http)
     }
 
-    /// Downloads a remote file and writes it atomically to `destinationURL`.
+    /// Downloads a remote file by streaming directly to `destinationURL` without buffering the whole file in RAM.
     @discardableResult
     public func downloadFile(
         path: String,
@@ -540,12 +590,16 @@ public final class WebDAVClient: Sendable {
         timeout: TimeInterval? = nil,
         onProgress: (@Sendable (_ bytesReceived: Int64, _ expectedBytes: Int64?) -> Void)? = nil
     ) async throws -> Int64 {
-        let (data, response) = try await get(path: path, range: nil, timeout: timeout ?? max(60.0, configuration.timeoutInterval))
-        let expected = response.expectedContentLength > 0 ? response.expectedContentLength : Int64(data.count)
-        let parentDir = destinationURL.deletingLastPathComponent()
-        try FileManager.default.createDirectory(at: parentDir, withIntermediateDirectories: true)
-        try data.write(to: destinationURL, options: [.atomic])
-        let written = Int64(data.count)
+        let url = try resourceURL(for: path, isCollection: false)
+        let req = makeRequest(url: url, method: "GET", timeout: timeout ?? max(60.0, configuration.timeoutInterval))
+        let (written, response) = try await performDownload(req, to: destinationURL)
+        do {
+            try validateHTTPStatus(response, path: path, allowedCodes: [200, 206])
+        } catch {
+            try? FileManager.default.removeItem(at: destinationURL)
+            throw error
+        }
+        let expected = response.expectedContentLength > 0 ? response.expectedContentLength : written
         onProgress?(written, expected)
         return written
     }
@@ -666,14 +720,14 @@ public final class WebDAVClient: Sendable {
             let (data, response) = try await transport.data(for: request)
             // Support Digest Auth challenge fallback when server rejects Basic with 401 + WWW-Authenticate: Digest
             if response.statusCode == 401,
-               let challenge = response.value(forHTTPHeaderField: "WWW-Authenticate"),
-               challenge.lowercased().hasPrefix("digest "),
+               let rawChallenge = response.value(forHTTPHeaderField: "WWW-Authenticate"),
+               let digestChallenge = Self.extractDigestChallenge(from: rawChallenge),
                let username = configuration.username, !username.isEmpty,
                let password = configuration.password,
                let digestHeader = Self.buildDigestAuthHeader(
-                   challenge: challenge,
+                   challenge: digestChallenge,
                    method: request.httpMethod ?? "GET",
-                   uri: request.url?.path ?? "/",
+                   uri: Self.digestRequestURI(for: request.url),
                    username: username,
                    password: password
                ) {
@@ -682,6 +736,40 @@ public final class WebDAVClient: Sendable {
                 return try await transport.data(for: retryReq)
             }
             return (data, response)
+        } catch let err as WebDAVError {
+            throw err
+        } catch is CancellationError {
+            throw WebDAVError.cancelled
+        } catch let urlErr as URLError {
+            if urlErr.code == .cancelled {
+                throw WebDAVError.cancelled
+            }
+            throw WebDAVError.networkError(urlErr.localizedDescription)
+        } catch {
+            throw WebDAVError.networkError(error.localizedDescription)
+        }
+    }
+
+    private func performDownload(_ request: URLRequest, to destinationURL: URL) async throws -> (Int64, HTTPURLResponse) {
+        do {
+            let (written, response) = try await transport.download(for: request, to: destinationURL)
+            if response.statusCode == 401,
+               let rawChallenge = response.value(forHTTPHeaderField: "WWW-Authenticate"),
+               let digestChallenge = Self.extractDigestChallenge(from: rawChallenge),
+               let username = configuration.username, !username.isEmpty,
+               let password = configuration.password,
+               let digestHeader = Self.buildDigestAuthHeader(
+                   challenge: digestChallenge,
+                   method: request.httpMethod ?? "GET",
+                   uri: Self.digestRequestURI(for: request.url),
+                   username: username,
+                   password: password
+               ) {
+                var retryReq = request
+                retryReq.setValue(digestHeader, forHTTPHeaderField: "Authorization")
+                return try await transport.download(for: retryReq, to: destinationURL)
+            }
+            return (written, response)
         } catch let err as WebDAVError {
             throw err
         } catch is CancellationError {
@@ -721,6 +809,24 @@ public final class WebDAVClient: Sendable {
         let raw = "\(username):\(password)"
         guard let data = raw.data(using: .utf8) else { return nil }
         return "Basic \(data.base64EncodedString())"
+    }
+
+    private static func digestRequestURI(for url: URL?) -> String {
+        guard let url, let comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return "/"
+        }
+        let path = comps.percentEncodedPath.isEmpty ? "/" : comps.percentEncodedPath
+        if let query = comps.percentEncodedQuery, !query.isEmpty {
+            return "\(path)?\(query)"
+        }
+        return path
+    }
+
+    private static func extractDigestChallenge(from header: String) -> String? {
+        guard let range = header.range(of: "Digest ", options: .caseInsensitive) else {
+            return nil
+        }
+        return String(header[range.lowerBound...])
     }
 
     // Minimal RFC 2617/7616 Digest Auth support for NAS servers requiring Digest
@@ -766,6 +872,9 @@ public final class WebDAVClient: Sendable {
             "uri=\"\(uri)\"",
             "response=\"\(responseHash)\""
         ]
+        if let rawAlgo = params["algorithm"], !rawAlgo.isEmpty {
+            parts.append("algorithm=\(rawAlgo)")
+        }
         if let qop {
             parts.append("qop=\(qop)")
             parts.append("nc=\(nc)")

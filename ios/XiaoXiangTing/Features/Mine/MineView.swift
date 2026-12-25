@@ -47,16 +47,12 @@ public struct MineView: View {
                             .padding(.bottom, AppSpacing.bottomScrollClearance)
                         }
                         .trackScrollOffset(coordinateSpaceName: "mineScroll") { offset in
-                            withAnimation(reduceMotion ? AppSpring.xswap : AppSpring.soft) {
-                                vm.handleScrollOffset(offset)
-                            }
+                            vm.handleScrollOffset(offset)
                         }
                     }
                     .coordinateSpace(name: "mineScroll")
                     .trackAppScrollOffset { offset in
-                        withAnimation(reduceMotion ? AppSpring.xswap : AppSpring.soft) {
-                            vm.handleScrollOffset(offset)
-                        }
+                        vm.handleScrollOffset(offset)
                     }
                     .ignoresSafeArea(edges: .top)
 
@@ -92,20 +88,20 @@ public struct MineView: View {
             }
         }()
 
-        return Button {
-            Haptics.light()
-            vm.openCalendarStats(initialTab: .calendar)
-        } label: {
-            ZStack(alignment: .topTrailing) {
-                Circle()
-                    .fill(palette.isNight ? Color(hex: "#3B82F6", alpha: 0.22) : (palette.isAfternoon ? Color(hex: "#FDBA74", alpha: 0.28) : Color(hex: "#93C5FD", alpha: 0.34)))
-                    .frame(width: 140, height: 140)
-                    .blur(radius: 26)
-                    .offset(x: 36, y: -42)
-                    .allowsHitTesting(false)
+        return ZStack(alignment: .topTrailing) {
+            Circle()
+                .fill(palette.isNight ? Color(hex: "#3B82F6", alpha: 0.22) : (palette.isAfternoon ? Color(hex: "#FDBA74", alpha: 0.28) : Color(hex: "#93C5FD", alpha: 0.34)))
+                .frame(width: 140, height: 140)
+                .blur(radius: 26)
+                .offset(x: 36, y: -42)
+                .allowsHitTesting(false)
 
-                VStack(spacing: 16) {
-                    HStack(spacing: 12) {
+            VStack(spacing: 16) {
+                HStack(spacing: 12) {
+                    Button {
+                        Haptics.light()
+                        vm.openCalendarStats(initialTab: .calendar)
+                    } label: {
                         ZStack {
                             RoundedRectangle(cornerRadius: 16, style: .continuous)
                                 .fill(palette.isNight ? Color.white.opacity(0.10) : Color.white)
@@ -114,86 +110,105 @@ public struct MineView: View {
                                 .padding(6)
                         }
                         .frame(width: 54, height: 54)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("查看成长统计")
 
-                        VStack(alignment: .leading, spacing: 5) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Button {
+                            Haptics.light()
+                            vm.openCalendarStats(initialTab: .calendar)
+                        } label: {
                             Text("宝贝的小象听")
                                 .font(.system(size: 18, weight: .bold, design: .rounded))
                                 .foregroundStyle(palette.textPrimary)
-
-                            Button {
-                                Haptics.selection()
-                                showStageSwitcher = true
-                            } label: {
-                                HStack(spacing: 5) {
-                                    Circle().fill(stageStyle.dot).frame(width: 6.5, height: 6.5)
-                                    Text(stage.name)
-                                        .font(.system(size: 11.5, weight: .semibold))
-                                    Image(systemName: "chevron.down")
-                                        .font(.system(size: 9, weight: .bold))
-                                }
-                                .foregroundStyle(stageStyle.pillText(isNight: palette.isNight))
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 4.5)
-                                .background(
-                                    Capsule()
-                                        .fill(palette.isNight ? stageStyle.pillDark : Color.white.opacity(0.92))
-                                )
-                            }
-                            .buttonStyle(SpringPressButtonStyle())
                         }
+                        .buttonStyle(.plain)
 
-                        Spacer()
-                    }
-
-                    // 3-Column Metrics
-                    HStack(spacing: 0) {
-                        heroMetric(value: formatHours(totalHoursAll), unit: "H", label: "累计输入")
-                        Divider()
-                            .frame(height: 28)
-                            .overlay(palette.borderHairline)
-                        heroMetric(value: "\(vm.streakDays)", unit: "天", label: "连续熏听")
-                        Divider()
-                            .frame(height: 28)
-                            .overlay(palette.borderHairline)
-                        heroMetric(value: "\(readBooksCount)", unit: "本", label: "已陪读")
-                    }
-
-                    // Dual-Tone Stage Progress Hairline
-                    GeometryReader { geo in
-                        let aRatio = stageGoal > 0 ? min(1.0, (Double(stageStats.audioSec) / 3600.0) / Double(stageGoal)) : 0
-                        let mRatio = stageGoal > 0 ? min(max(0, 1.0 - aRatio), (Double(stageStats.manualMin) / 60.0) / Double(stageGoal)) : 0
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(palette.isNight ? Color.white.opacity(0.10) : Color.black.opacity(0.06))
-                            HStack(spacing: 1) {
-                                if aRatio > 0 {
-                                    Capsule()
-                                        .fill(palette.accent)
-                                        .frame(width: max(4, geo.size.width * aRatio))
-                                }
-                                if mRatio > 0 {
-                                    Capsule()
-                                        .fill(palette.accent.opacity(0.45))
-                                        .frame(width: max(4, geo.size.width * mRatio))
-                                }
+                        Button {
+                            Haptics.selection()
+                            showStageSwitcher = true
+                        } label: {
+                            HStack(spacing: 5) {
+                                Circle().fill(stageStyle.dot).frame(width: 6.5, height: 6.5)
+                                Text(stage.name)
+                                    .font(.system(size: 11.5, weight: .semibold))
+                                Image(systemName: "chevron.down")
+                                    .font(.system(size: 9, weight: .bold))
                             }
+                            .foregroundStyle(stageStyle.pillText(isNight: palette.isNight))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4.5)
+                            .background(
+                                Capsule()
+                                    .fill(palette.isNight ? stageStyle.pillDark : Color.white.opacity(0.92))
+                            )
                         }
+                        .buttonStyle(SpringPressButtonStyle())
                     }
-                    .frame(height: 6)
+
+                    Spacer()
                 }
-                .padding(18)
+
+                Button {
+                    Haptics.light()
+                    vm.openCalendarStats(initialTab: .calendar)
+                } label: {
+                    VStack(spacing: 16) {
+                        // 3-Column Metrics
+                        HStack(spacing: 0) {
+                            heroMetric(value: formatHours(totalHoursAll), unit: "H", label: "累计输入")
+                            Divider()
+                                .frame(height: 28)
+                                .overlay(palette.borderHairline)
+                            heroMetric(value: "\(vm.streakDays)", unit: "天", label: "连续熏听")
+                            Divider()
+                                .frame(height: 28)
+                                .overlay(palette.borderHairline)
+                            heroMetric(value: "\(readBooksCount)", unit: "本", label: "已陪读")
+                        }
+
+                        // Dual-Tone Stage Progress Hairline
+                        GeometryReader { geo in
+                            let aRatio = stageGoal > 0 ? min(1.0, (Double(stageStats.audioSec) / 3600.0) / Double(stageGoal)) : 0
+                            let mRatio = stageGoal > 0 ? min(max(0, 1.0 - aRatio), (Double(stageStats.manualMin) / 60.0) / Double(stageGoal)) : 0
+                            let gap: CGFloat = (aRatio > 0 && mRatio > 0) ? 1 : 0
+                            let usableW = max(0, geo.size.width - gap)
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(palette.isNight ? Color.white.opacity(0.10) : Color.black.opacity(0.06))
+                                HStack(spacing: 1) {
+                                    if aRatio > 0 {
+                                        Capsule()
+                                            .fill(palette.accent)
+                                            .frame(width: max(4, usableW * aRatio))
+                                    }
+                                    if mRatio > 0 {
+                                        Capsule()
+                                            .fill(palette.accent.opacity(0.45))
+                                            .frame(width: max(4, usableW * mRatio))
+                                    }
+                                }
+                            }
+                            .clipShape(Capsule())
+                        }
+                        .frame(height: 6)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
-            .background(
-                RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous)
-                    .fill(LinearGradient(colors: heroGradientColors, startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous)
-                            .strokeBorder(palette.borderHairline, lineWidth: 1)
-                    )
-                    .shadow(color: palette.shadowColor, radius: 14, y: 6)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous))
+            .padding(18)
         }
-        .buttonStyle(SpringPressButtonStyle(pressedScale: 0.98))
+        .background(
+            RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous)
+                .fill(LinearGradient(colors: heroGradientColors, startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(
+                    RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous)
+                        .strokeBorder(palette.borderHairline, lineWidth: 1)
+                )
+                .shadow(color: palette.shadowColor, radius: 14, y: 6)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous))
     }
 
     private func heroMetric(value: String, unit: String, label: String) -> some View {
@@ -761,7 +776,7 @@ public struct SettingsView: View {
 
                         Spacer()
 
-                        Toggle("", isOn: Binding(
+                        Toggle("小爱音箱", isOn: Binding(
                             get: { vm.settings.xiaoMusicEnabled },
                             set: { enabled in
                                 Haptics.selection()
@@ -822,7 +837,7 @@ public struct SettingsView: View {
 
                     Spacer()
 
-                    Toggle("", isOn: Binding(
+                    Toggle("减少底栏透明", isOn: Binding(
                         get: { vm.settings.reduceTransparency },
                         set: { enabled in
                             Haptics.selection()
@@ -1209,14 +1224,12 @@ public struct AudioSourcesManagerSheet: View {
                                                 .background(Capsule().fill(palette.qualifiedBg))
                                         }
                                     }
-                                    Text(
-                                        vm.settings.baiduPanConnected
-                                            ? "\(vm.settings.baiduPanUserName ?? "已登录") · \(vm.baiduPanTrackCount) 首"
-                                            : "授权后直接选网盘目录"
-                                    )
-                                    .font(.system(size: 12, weight: .medium))
-                                    .foregroundStyle(palette.textSecondary)
-                                    .lineLimit(1)
+                                    if vm.settings.baiduPanConnected {
+                                        Text("\(vm.settings.baiduPanUserName ?? "已登录") · \(vm.baiduPanTrackCount) 首")
+                                            .font(.system(size: 12, weight: .medium))
+                                            .foregroundStyle(palette.textSecondary)
+                                            .lineLimit(1)
+                                    }
                                 }
 
                                 Spacer()
@@ -1234,7 +1247,7 @@ public struct AudioSourcesManagerSheet: View {
                                 .fill(palette.cardNeutral)
                         )
 
-                        // 3. 家庭云盘（进阶）
+                        // 3. 家庭云盘
                         Button {
                             Haptics.light()
                             showWebDAVSheet = true
@@ -1251,21 +1264,19 @@ public struct AudioSourcesManagerSheet: View {
                                         Text("家庭云盘")
                                             .font(.system(size: 15, weight: .bold))
                                             .foregroundStyle(palette.textPrimary)
-                                        Text(vm.hasNASConfigured ? vm.networkMode.displayName : "进阶")
+                                        Text(vm.hasNASConfigured ? vm.networkMode.displayName : "WebDAV")
                                             .font(.system(size: 10, weight: .semibold))
                                             .foregroundStyle(vm.hasNASConfigured ? palette.accent : palette.textSecondary)
                                             .padding(.horizontal, 6)
                                             .padding(.vertical, 2)
                                             .background(Capsule().fill(vm.hasNASConfigured ? palette.accentSoft : (palette.isNight ? Color.white.opacity(0.08) : Color.black.opacity(0.05))))
                                     }
-                                    Text(
-                                        vm.hasNASConfigured
-                                            ? "\(vm.configuredNASHostDisplay ?? "") · \(vm.webdavTrackCount) 首"
-                                            : "NAS / AList（WebDAV）"
-                                    )
-                                    .font(.system(size: 12, weight: .medium))
-                                    .foregroundStyle(palette.textSecondary)
-                                    .lineLimit(1)
+                                    if vm.hasNASConfigured {
+                                        Text("\(vm.configuredNASHostDisplay ?? "") · \(vm.webdavTrackCount) 首")
+                                            .font(.system(size: 12, weight: .medium))
+                                            .foregroundStyle(palette.textSecondary)
+                                            .lineLimit(1)
+                                    }
                                 }
 
                                 Spacer()
@@ -1371,6 +1382,7 @@ public struct BaiduPanConfigSheet: View {
     @State private var showDeveloperOptions: Bool = false
     @State private var showDisconnectAlert: Bool = false
     @State private var authSessionHelper = WebAuthPresentationContext()
+    @State private var activeAuthSession: ASWebAuthenticationSession? = nil
 
     public init(vm: AppViewModel) {
         self.vm = vm
@@ -1442,23 +1454,18 @@ public struct BaiduPanConfigSheet: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
                     Image(systemName: "cloud.fill")
-                        .font(.system(size: 22))
+                        .font(.system(size: 20))
                         .foregroundStyle(Color(hex: "#2563EB"))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("连接百度网盘")
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(palette.textPrimary)
-                        Text("通过百度官方开放平台授权，安全读取英文启蒙目录")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(palette.textSecondary)
-                    }
+                    Text("连接百度网盘")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(palette.textPrimary)
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("百度开放平台 AppKey")
+                    Text("AppKey")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(palette.textSecondary)
-                    TextField("填写在百度网盘开放平台申请的 AppKey", text: $appKey)
+                    TextField("百度开放平台 AppKey", text: $appKey)
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(palette.textPrimary)
                         .textInputAutocapitalization(.never)
@@ -1468,7 +1475,7 @@ public struct BaiduPanConfigSheet: View {
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
                                 .fill(palette.isNight ? Color.white.opacity(0.08) : Color.white)
                         )
-                    Text("回调地址请配置为：\(BaiduPanClient.defaultRedirectURI)")
+                    Text("回调地址：\(BaiduPanClient.defaultRedirectURI)")
                         .font(.system(size: 11, weight: .medium, design: .monospaced))
                         .foregroundStyle(palette.textSecondary)
                 }
@@ -1480,7 +1487,7 @@ public struct BaiduPanConfigSheet: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "person.badge.key.fill")
-                        Text("前往百度网盘授权登录")
+                        Text("授权登录")
                             .font(.system(size: 14.5, weight: .bold))
                     }
                     .foregroundStyle(.white)
@@ -1503,7 +1510,7 @@ public struct BaiduPanConfigSheet: View {
                     }
                 } label: {
                     HStack {
-                        Text("已有 Access Token？直接填入连接")
+                        Text("使用 Access Token")
                             .font(.system(size: 12.5, weight: .semibold))
                             .foregroundStyle(palette.textSecondary)
                         Spacer()
@@ -1516,7 +1523,7 @@ public struct BaiduPanConfigSheet: View {
                 .buttonStyle(.plain)
 
                 if showDeveloperOptions {
-                    SecureField("粘贴百度网盘 Access Token", text: $manualToken)
+                    SecureField("Access Token", text: $manualToken)
                         .font(.system(size: 13.5, weight: .medium))
                         .foregroundStyle(palette.textPrimary)
                         .textInputAutocapitalization(.never)
@@ -1533,7 +1540,7 @@ public struct BaiduPanConfigSheet: View {
                             _ = await vm.connectBaiduPanWithToken(manualToken)
                         }
                     } label: {
-                        Text("验证并连接")
+                        Text("连接")
                             .font(.system(size: 13.5, weight: .bold))
                             .foregroundStyle(palette.accent)
                             .frame(maxWidth: .infinity)
@@ -1561,25 +1568,11 @@ public struct BaiduPanConfigSheet: View {
                         Text(vm.settings.baiduPanUserName ?? "百度网盘已连接")
                             .font(.system(size: 16, weight: .bold))
                             .foregroundStyle(palette.textPrimary)
-                        Text("已选目录：\(vm.settings.baiduPanRootPath) · 共 \(vm.baiduPanTrackCount) 首音频")
+                        Text("\(vm.settings.baiduPanRootPath) · \(vm.baiduPanTrackCount) 首")
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(palette.textSecondary)
                     }
                     Spacer()
-                }
-
-                if !vm.settings.baiduPanIsVIP {
-                    HStack(alignment: .top, spacing: 6) {
-                        Image(systemName: "wifi")
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(Color(hex: "#F59E0B"))
-                            .padding(.top, 2)
-                        Text("温馨提示：非网盘会员在线播放可能受限速影响，建议在 Wi-Fi 下进入「离线缓存」一键提前下好今日队列，播放更流畅。")
-                            .font(.system(size: 11.5, weight: .medium))
-                            .foregroundStyle(palette.textSecondary)
-                    }
-                    .padding(10)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.isNight ? Color.white.opacity(0.06) : Color.white.opacity(0.8)))
                 }
 
                 Button {
@@ -1610,7 +1603,7 @@ public struct BaiduPanConfigSheet: View {
             // Folder Browser Card
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text("选择英文音频所在目录")
+                    Text("音频目录")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(palette.textPrimary)
                     Spacer()
@@ -1631,7 +1624,7 @@ public struct BaiduPanConfigSheet: View {
                 }
 
                 HStack {
-                    Text("当前：\(vm.baiduPanBrowsingPath)")
+                    Text(vm.baiduPanBrowsingPath)
                         .font(.system(size: 12, weight: .medium, design: .monospaced))
                         .foregroundStyle(palette.textSecondary)
                         .lineLimit(1)
@@ -1662,7 +1655,7 @@ public struct BaiduPanConfigSheet: View {
                 } else {
                     let folders = vm.baiduPanBrowsingItems.filter(\.isDir)
                     if folders.isEmpty {
-                        Text("当前目录下没有子文件夹，可直接点击右上角「设为音频目录」")
+                        Text("无子文件夹")
                             .font(.system(size: 12))
                             .foregroundStyle(palette.textSecondary)
                             .padding(.vertical, 8)
@@ -1729,6 +1722,7 @@ public struct BaiduPanConfigSheet: View {
             callbackURLScheme: "xiaoxiangting"
         ) { callbackURL, error in
             Task { @MainActor in
+                activeAuthSession = nil
                 if let error {
                     if (error as NSError).code != ASWebAuthenticationSessionError.canceledLogin.rawValue {
                         vm.baiduPanErrorMessage = "授权未完成：\(error.localizedDescription)"
@@ -1742,6 +1736,7 @@ public struct BaiduPanConfigSheet: View {
         }
         session.presentationContextProvider = authSessionHelper
         session.prefersEphemeralWebBrowserSession = false
+        activeAuthSession = session
         session.start()
     }
 }
@@ -1778,12 +1773,11 @@ private struct SyncSettingsSheet: View {
                                         vm.setSyncMode(mode)
                                     }
                                 } label: {
-                                    HStack(alignment: .top, spacing: 12) {
+                                    HStack(alignment: .center, spacing: 12) {
                                         Image(systemName: iconName(for: mode))
                                             .font(.system(size: 17, weight: .semibold))
                                             .foregroundStyle(active ? palette.accent : palette.textSecondary)
                                             .frame(width: 24)
-                                            .padding(.top, 2)
 
                                         VStack(alignment: .leading, spacing: 4) {
                                             HStack(spacing: 6) {
@@ -1800,11 +1794,6 @@ private struct SyncSettingsSheet: View {
                                                 }
                                             }
 
-                                            Text(mode.shortDescription)
-                                                .font(.system(size: 11.5, weight: .medium))
-                                                .foregroundStyle(palette.textSecondary)
-                                                .multilineTextAlignment(.leading)
-
                                             if mode == .iCloud {
                                                 iCloudStatusHint
                                             } else if mode == .webdav && !vm.hasNASConfigured {
@@ -1819,7 +1808,6 @@ private struct SyncSettingsSheet: View {
                                         Image(systemName: active ? "checkmark.circle.fill" : "circle")
                                             .font(.system(size: 20))
                                             .foregroundStyle(active ? palette.accent : palette.textMuted)
-                                            .padding(.top, 2)
                                     }
                                     .padding(14)
                                     .background(
@@ -2139,6 +2127,8 @@ private struct FavoritesSubView: View {
     private var palette: SkyPalette { vm.palette }
 
     var body: some View {
+        let favorites = vm.favoriteTracks
+
         GeometryReader { outerGeo in
             let topInset = outerGeo.safeAreaInsets.top
             ZStack(alignment: .top) {
@@ -2171,85 +2161,80 @@ private struct FavoritesSubView: View {
                             ScrollingSkyDecorations(mood: vm.currentMood, height: 140)
 
                             VStack(alignment: .leading, spacing: 16) {
-                                Text("宝贝最爱（\(vm.favoriteTracks.count)）")
-                            .font(AppTypography.pageTitle)
-                            .foregroundStyle(palette.textPrimary)
+                                Text("宝贝最爱（\(favorites.count)）")
+                                    .font(AppTypography.pageTitle)
+                                    .foregroundStyle(palette.textPrimary)
 
-                        if vm.favoriteTracks.isEmpty {
-                            EmptyStateCard(
-                                title: "还没有收藏的绘本",
-                                subtitle: "在「熏听」播放页点亮红心 ♡，宝贝最爱听的曲目会汇总在这里",
-                                mood: vm.currentMood
-                            )
-                            .background(
-                                RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                                    .fill(palette.cardNeutral)
-                            )
-                        } else {
-                            VStack(spacing: 0) {
-                                ForEach(Array(vm.favoriteTracks.enumerated()), id: \.element.id) { idx, track in
-                                    HStack(spacing: 12) {
-                                        Button {
-                                            Haptics.light()
-                                            vm.playTrack(track, source: .series, switchToFocus: true)
-                                        } label: {
+                                if favorites.isEmpty {
+                                    EmptyStateCard(
+                                        title: "还没有收藏的绘本",
+                                        mood: vm.currentMood
+                                    )
+                                    .background(
+                                        RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+                                            .fill(palette.cardNeutral)
+                                    )
+                                } else {
+                                    VStack(spacing: 0) {
+                                        ForEach(Array(favorites.enumerated()), id: \.element.id) { idx, track in
                                             HStack(spacing: 12) {
-                                                CategoryIconBadge(categoryKey: track.categoryKey, isNight: palette.isNight, size: 42, cornerRadius: 13)
-                                                VStack(alignment: .leading, spacing: 2) {
-                                                    Text(track.displayTitle)
-                                                        .font(AppTypography.bodyCard)
-                                                        .foregroundStyle(palette.textPrimary)
-                                                        .lineLimit(1)
-                                                    Text("\(vm.seriesName(for: track.seriesId)) · \(formatMMSS(track.durationSec))")
-                                                        .font(AppTypography.bodyMeta)
-                                                        .monospacedDigit()
-                                                        .foregroundStyle(palette.textSecondary)
-                                                        .lineLimit(1)
+                                                Button {
+                                                    Haptics.light()
+                                                    vm.playTrack(track, source: .series, switchToFocus: true)
+                                                } label: {
+                                                    HStack(spacing: 12) {
+                                                        CategoryIconBadge(categoryKey: track.categoryKey, isNight: palette.isNight, size: 42, cornerRadius: 13)
+                                                        VStack(alignment: .leading, spacing: 2) {
+                                                            Text(track.displayTitle)
+                                                                .font(AppTypography.bodyCard)
+                                                                .foregroundStyle(palette.textPrimary)
+                                                                .lineLimit(1)
+                                                            Text("\(vm.seriesName(for: track.seriesId)) · \(formatMMSS(track.durationSec))")
+                                                                .font(AppTypography.bodyMeta)
+                                                                .monospacedDigit()
+                                                                .foregroundStyle(palette.textSecondary)
+                                                                .lineLimit(1)
+                                                        }
+                                                        Spacer(minLength: 4)
+                                                    }
+                                                    .contentShape(Rectangle())
                                                 }
-                                                Spacer(minLength: 4)
+                                                .buttonStyle(.plain)
+
+                                                LikeBurstButton(
+                                                    isFavorite: track.isFavorite,
+                                                    isNight: palette.isNight
+                                                ) {
+                                                    vm.toggleTrackFavorite(track.id)
+                                                }
                                             }
-                                            .contentShape(Rectangle())
-                                        }
-                                        .buttonStyle(.plain)
+                                            .padding(.horizontal, 14)
+                                            .padding(.vertical, 11)
 
-                                        LikeBurstButton(
-                                            isFavorite: track.isFavorite,
-                                            isNight: palette.isNight
-                                        ) {
-                                            vm.toggleTrackFavorite(track.id)
+                                            if idx < favorites.count - 1 {
+                                                Divider()
+                                                    .overlay(palette.borderHairline)
+                                                    .padding(.leading, 68)
+                                            }
                                         }
                                     }
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 11)
-
-                                    if idx < vm.favoriteTracks.count - 1 {
-                                        Divider()
-                                            .overlay(palette.borderHairline)
-                                            .padding(.leading, 68)
-                                    }
+                                    .background(
+                                        RoundedRectangle(cornerRadius: AppRadius.tile, style: .continuous)
+                                            .fill(palette.cardNeutral)
+                                    )
                                 }
                             }
-                            .background(
-                                RoundedRectangle(cornerRadius: AppRadius.tile, style: .continuous)
-                                    .fill(palette.cardNeutral)
-                            )
-                        }
-                    }
                             .padding(.horizontal, AppSpacing.pageHorizontal)
                             .padding(.top, 8)
                             .padding(.bottom, AppSpacing.bottomScrollClearance)
                         }
                         .trackScrollOffset(coordinateSpaceName: "favoritesScroll") { offset in
-                            withAnimation(AppSpring.soft) {
-                                vm.handleScrollOffset(offset)
-                            }
+                            vm.handleScrollOffset(offset)
                         }
                     }
                     .coordinateSpace(name: "favoritesScroll")
                     .trackAppScrollOffset { offset in
-                        withAnimation(AppSpring.soft) {
-                            vm.handleScrollOffset(offset)
-                        }
+                        vm.handleScrollOffset(offset)
                     }
                 }
             }
@@ -2300,6 +2285,7 @@ private struct ReviewRuleSheet: View {
                                     .foregroundStyle(palette.textPrimary)
                                 Spacer()
                                 stepperControl(
+                                    label: "每日时长上限",
                                     valueText: "\(maxMinutes) 分钟",
                                     canDecrement: maxMinutes > 5,
                                     canIncrement: maxMinutes < 90,
@@ -2326,6 +2312,7 @@ private struct ReviewRuleSheet: View {
                                     .foregroundStyle(palette.textPrimary)
                                 Spacer()
                                 stepperControl(
+                                    label: "每日最多本数",
                                     valueText: "\(maxBooks) 本",
                                     canDecrement: maxBooks > 1,
                                     canIncrement: maxBooks < 20,
@@ -2347,14 +2334,9 @@ private struct ReviewRuleSheet: View {
                         // Card 3: Logical Day Rollover Hour
                         VStack(alignment: .leading, spacing: 12) {
                             HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("凌晨日切时间")
-                                        .font(AppTypography.bodyCard)
-                                        .foregroundStyle(palette.textPrimary)
-                                    Text("该时间前的听读仍计入前一天")
-                                        .font(.system(size: 11.5, weight: .medium))
-                                        .foregroundStyle(palette.textSecondary)
-                                }
+                                Text("凌晨日切时间")
+                                    .font(AppTypography.bodyCard)
+                                    .foregroundStyle(palette.textPrimary)
                                 Spacer()
                                 Text(String(format: "%02d:00", rolloverHour))
                                     .font(.system(size: 15, weight: .bold, design: .rounded))
@@ -2381,7 +2363,7 @@ private struct ReviewRuleSheet: View {
                                 rolloverHour = 4
                             }
                         } label: {
-                            Text("恢复推荐默认（25 分钟 · 8 本 · 04:00）")
+                            Text("恢复默认")
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(isDefault ? palette.textMuted : palette.accent)
                                 .frame(maxWidth: .infinity)
@@ -2428,6 +2410,7 @@ private struct ReviewRuleSheet: View {
     }
 
     private func stepperControl(
+        label: String,
         valueText: String,
         canDecrement: Bool,
         canIncrement: Bool,
@@ -2449,6 +2432,7 @@ private struct ReviewRuleSheet: View {
             }
             .disabled(!canDecrement)
             .buttonStyle(SpringPressButtonStyle())
+            .accessibilityLabel("减少\(label)")
 
             Text(valueText)
                 .font(.system(size: 14, weight: .bold, design: .rounded))
@@ -2470,6 +2454,7 @@ private struct ReviewRuleSheet: View {
             }
             .disabled(!canIncrement)
             .buttonStyle(SpringPressButtonStyle())
+            .accessibilityLabel("增加\(label)")
         }
     }
 
@@ -2547,9 +2532,9 @@ private struct WebDAVConfigSheet: View {
                                 .padding(.horizontal, 4)
 
                             VStack(alignment: .leading, spacing: 12) {
-                                fieldRow("局域网地址（在家高速直连）", placeholder: "http://192.168.1.10:5005", text: $lanURL, keyboard: .URL)
-                                fieldRow("外网地址（外出自动切换，可选）", placeholder: "https://nas.example.com:5006", text: $wanURL, keyboard: .URL)
-                                fieldRow("英文素材根目录", placeholder: "/英语启蒙", text: $rootPath, keyboard: .default)
+                                fieldRow("局域网地址", placeholder: "http://192.168.1.10:5005", text: $lanURL, keyboard: .URL)
+                                fieldRow("外网地址（可选）", placeholder: "https://nas.example.com:5006", text: $wanURL, keyboard: .URL)
+                                fieldRow("音频根目录", placeholder: "/英语启蒙", text: $rootPath, keyboard: .default)
                             }
                             .padding(14)
                             .background(
@@ -2569,7 +2554,7 @@ private struct WebDAVConfigSheet: View {
                                 fieldRow("WebDAV 账号", placeholder: "webdav_user", text: $username, keyboard: .default)
 
                                 VStack(alignment: .leading, spacing: 6) {
-                                    Text("密码（加密存入系统钥匙串）")
+                                    Text("密码")
                                         .font(.system(size: 12, weight: .semibold))
                                         .foregroundStyle(palette.textSecondary)
                                     SecureField("输入密码", text: $password)
@@ -2786,14 +2771,9 @@ private struct XiaoMusicConfigSheet: View {
                         )
 
                         Toggle(isOn: $autoSyncQueue) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("自动同步今日歌单")
-                                    .font(AppTypography.bodyCard)
-                                    .foregroundStyle(palette.textPrimary)
-                                Text("今日复习队列更新时自动同步到小爱音箱")
-                                    .font(.system(size: 11.5, weight: .medium))
-                                    .foregroundStyle(palette.textSecondary)
-                            }
+                            Text("自动同步今日歌单")
+                                .font(AppTypography.bodyCard)
+                                .foregroundStyle(palette.textPrimary)
                         }
                         .tint(palette.accent)
                         .padding(16)
@@ -2892,13 +2872,12 @@ private struct XiaoMusicConfigSheet: View {
 private struct DiagnosticsLogSheet: View {
     let vm: AppViewModel
     @Environment(\.dismiss) private var dismiss
+    @State private var report: String = ""
     @State private var copied: Bool = false
 
     private var palette: SkyPalette { vm.palette }
 
     var body: some View {
-        let report = vm.exportDiagnosticsText()
-
         NavigationStack {
             ZStack {
                 palette.canvas.ignoresSafeArea()
@@ -2974,6 +2953,11 @@ private struct DiagnosticsLogSheet: View {
                     .tint(palette.textSecondary)
                     .accessibilityLabel("关闭")
                 }
+            }
+        }
+        .onAppear {
+            if report.isEmpty {
+                report = vm.exportDiagnosticsText()
             }
         }
     }

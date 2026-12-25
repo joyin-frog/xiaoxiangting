@@ -10,6 +10,7 @@ public struct SharePosterView: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var renderedImage: UIImage? = nil
+    @State private var isSaving: Bool = false
     @State private var saveSuccess: Bool = false
     @State private var saveErrorMessage: String? = nil
 
@@ -27,14 +28,16 @@ public struct SharePosterView: View {
         let safeTotal = max(0.001, totalH)
         let audioPct = Int((audioH / safeTotal * 100).rounded())
         let manualPct = max(0, 100 - audioPct)
-        let divisor = timeRange == .thisWeek ? 7.0 : (timeRange == .thisMonth ? 22.0 : max(1.0, Double(vm.dailyStatsMap.count)))
-        let avgDailyMin = Int(((totalH * 60.0) / divisor).rounded())
+        let avgDailyMin = vm.averageDailyMinutes(range: timeRange)
         let stage = vm.activeStage
         let stageStats = vm.stageProgress(for: stage.id)
         let stageGoal = vm.targetHours(for: stage.id)
         let stagePct = Int((stageStats.progressRatio * 100).rounded())
         let remainingHours = max(0, Double(stageGoal) - stageStats.totalHours)
         let readBooks = vm.tracks.filter { $0.isRead && !$0.isMissing }.count
+        let allSeries = vm.seriesBreakdown(range: timeRange)
+        let otherHours = allSeries.dropFirst(5).reduce(0.0) { $0 + $1.totalHours }
+        let otherCount = max(0, allSeries.count - 5)
 
         let rangeLabel: String = {
             switch timeRange {
@@ -61,7 +64,9 @@ public struct SharePosterView: View {
             manualHours: manualH,
             audioPct: audioPct,
             manualPct: manualPct,
-            topSeries: Array(vm.seriesBreakdown(range: timeRange).prefix(6))
+            topSeries: Array(allSeries.prefix(6)),
+            otherSeriesHours: otherHours,
+            otherSeriesCount: otherCount
         )
     }
 
@@ -107,14 +112,14 @@ public struct SharePosterView: View {
                 // Bottom Save to Photos (Morphs to ✓ 已保存) + ShareLink Actions
                 HStack(spacing: 12) {
                     Button {
-                        guard !saveSuccess else { return }
+                        guard !saveSuccess, !isSaving else { return }
                         Haptics.medium()
                         savePosterToPhotos(snapshot: snapshot)
                     } label: {
                         HStack(spacing: 6) {
                             Image(systemName: saveSuccess ? "checkmark" : "arrow.down.to.line")
                                 .font(.system(size: 14, weight: .bold))
-                            Text(saveSuccess ? "已保存" : "保存相册")
+                            Text(saveSuccess ? "已保存" : (isSaving ? "保存中…" : "保存相册"))
                                 .font(.system(size: 14.5, weight: .bold))
                         }
                         .foregroundStyle(saveSuccess ? .white : appPalette.textPrimary)
@@ -125,6 +130,7 @@ public struct SharePosterView: View {
                                 .fill(saveSuccess ? Color(hex: "#16A34A") : appPalette.cardNeutral)
                         )
                     }
+                    .disabled(isSaving)
                     .animation(AppSpring.pop, value: saveSuccess)
                     .buttonStyle(SpringPressButtonStyle())
 
@@ -218,8 +224,10 @@ public struct SharePosterView: View {
             saveErrorMessage = "海报渲染失败，请重试"
             return
         }
+        isSaving = true
         PosterPhotoSaver.shared.save(image: image) { error in
             Task { @MainActor in
+                isSaving = false
                 if let error {
                     saveErrorMessage = error.localizedDescription
                 } else {
@@ -257,6 +265,8 @@ private struct PosterDataSnapshot {
     let audioPct: Int
     let manualPct: Int
     let topSeries: [SeriesStatRow]
+    let otherSeriesHours: Double
+    let otherSeriesCount: Int
 }
 
 private struct PosterCardContent: View {
@@ -276,7 +286,7 @@ private struct PosterCardContent: View {
         ]
 
         let top5 = Array(snapshot.topSeries.prefix(5))
-        let restHours = snapshot.topSeries.dropFirst(5).reduce(0.0) { $0 + $1.totalHours }
+        let restHours = snapshot.otherSeriesHours
         var chartSegments: [DonutChartSegment] = top5.enumerated().map { idx, row in
             let pair = seriesPalette[idx % seriesPalette.count]
             return DonutChartSegment(
@@ -290,10 +300,11 @@ private struct PosterCardContent: View {
         }
         if restHours > 0.01 {
             let pair = seriesPalette[5]
+            let otherLabel = snapshot.otherSeriesCount > 0 ? "其他 (\(snapshot.otherSeriesCount))" : "其他"
             chartSegments.append(
                 DonutChartSegment(
                     id: "__other__",
-                    label: "其他",
+                    label: otherLabel,
                     hours: restHours,
                     percentage: restHours / safeTotal,
                     colors: pair.0,
@@ -381,12 +392,12 @@ private struct PosterCardContent: View {
                     Spacer(minLength: 4)
                     HStack(spacing: 5) {
                         Circle()
-                            .fill(palette.isAfternoon ? Color(hex: "#10B981") : Color(hex: "#F59E0B"))
+                            .fill(palette.companionColor)
                             .frame(width: 7, height: 7)
                         Text("陪读 \(formatHours(snapshot.manualHours))h (\(snapshot.manualPct)%)")
                             .font(.system(size: 11, weight: .bold))
                             .monospacedDigit()
-                            .foregroundStyle(palette.isAfternoon ? palette.qualifiedText : palette.streakText)
+                            .foregroundStyle(palette.companionText)
                             .lineLimit(1)
                             .minimumScaleFactor(0.85)
                     }
@@ -407,9 +418,7 @@ private struct PosterCardContent: View {
                                 Capsule()
                                     .fill(
                                         LinearGradient(
-                                            colors: palette.isAfternoon
-                                                ? [Color(hex: "#34D399"), Color(hex: "#10B981")]
-                                                : [Color(hex: "#FBC16E"), Color(hex: "#F59E0B")],
+                                            colors: palette.companionGradientColors,
                                             startPoint: .leading,
                                             endPoint: .trailing
                                         )
@@ -418,6 +427,7 @@ private struct PosterCardContent: View {
                             }
                         }
                     }
+                    .clipShape(Capsule())
                 }
                 .frame(height: 8)
             }
@@ -532,15 +542,12 @@ private struct PosterCardContent: View {
                 }
             }
 
-            // Warm Brand Footer
+            // Minimal Brand Footer
             Divider().overlay(palette.accent.opacity(0.16))
             HStack {
-                Text("每日 25 分钟，温柔磨出英语小耳朵")
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(palette.textSecondary)
                 Spacer()
-                Text("小象听 App")
-                    .font(.system(size: 10.5, weight: .bold))
+                Text("小象听")
+                    .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(palette.accent)
             }
         }

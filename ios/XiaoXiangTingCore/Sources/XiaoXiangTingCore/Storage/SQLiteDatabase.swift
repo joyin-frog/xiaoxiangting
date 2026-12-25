@@ -281,10 +281,10 @@ public final class SQLiteDatabase: @unchecked Sendable {
             try execute("SAVEPOINT \(savepointName);")
         }
         transactionDepth += 1
+        defer { transactionDepth -= 1 }
 
         do {
             let result = try body()
-            transactionDepth -= 1
             if depth == 0 {
                 try execute("COMMIT;")
             } else {
@@ -292,7 +292,6 @@ public final class SQLiteDatabase: @unchecked Sendable {
             }
             return result
         } catch {
-            transactionDepth -= 1
             if depth == 0 {
                 _ = try? execute("ROLLBACK;")
             } else {

@@ -72,7 +72,14 @@ public final class ICloudEventSyncService: Sendable {
     }
 
     /// Performs full bidirectional JSONL push + pull sync against iCloud container.
+    /// Runs NSFileCoordinator and ubiquity lookups on a detached background task so callers on `@MainActor` never block.
     public func sync(now: Date = Date()) async throws -> EventSyncResult {
+        try await Task.detached(priority: .utility) { [self] in
+            try self.performSyncBlocking(now: now)
+        }.value
+    }
+
+    private func performSyncBlocking(now: Date) throws -> EventSyncResult {
         let rootURL: URL
         switch availability() {
         case .available(let url):
@@ -133,7 +140,7 @@ public final class ICloudEventSyncService: Sendable {
             }
         }
 
-        // 2. Pull & merge JSONL shards from all device folders
+        // 2. Pull & merge JSONL shards from all device folders (including un-materialized `.events-*.jsonl.icloud` placeholders)
         let deviceDirs = (try? fm.contentsOfDirectory(
             at: rootURL,
             includingPropertiesForKeys: [.isDirectoryKey],
@@ -147,22 +154,41 @@ public final class ICloudEventSyncService: Sendable {
             let files = (try? fm.contentsOfDirectory(
                 at: dir,
                 includingPropertiesForKeys: nil,
-                options: [.skipsHiddenFiles]
+                options: []
             )) ?? []
 
-            for fileURL in files where fileURL.pathExtension.lowercased() == "jsonl" {
+            var seenShardNames = Set<String>()
+            for rawURL in files {
+                let rawName = rawURL.lastPathComponent
+                let lower = rawName.lowercased()
+                let targetURL: URL
+                let canonicalName: String
+
+                if lower.hasPrefix("events-") && lower.hasSuffix(".jsonl") {
+                    targetURL = rawURL
+                    canonicalName = rawName
+                } else if lower.hasPrefix(".events-") && lower.hasSuffix(".jsonl.icloud") {
+                    let stripped = String(rawName.dropFirst(1).dropLast(".icloud".count))
+                    targetURL = dir.appendingPathComponent(stripped, isDirectory: false)
+                    canonicalName = stripped
+                } else {
+                    continue
+                }
+
+                guard seenShardNames.insert(canonicalName.lowercased()).inserted else { continue }
+
                 // Trigger download if file is an un-materialized iCloud placeholder
                 if overrideRootURL == nil {
-                    try? fm.startDownloadingUbiquitousItem(at: fileURL)
+                    try? fm.startDownloadingUbiquitousItem(at: targetURL)
                 }
                 do {
-                    let data = try coordinatedRead(at: fileURL)
+                    let data = try coordinatedRead(at: targetURL)
                     guard let text = String(data: data, encoding: .utf8) else { continue }
                     let parsed = try EventJSONLCodec.decodeLines(text, skipInvalidLines: true)
                     downloadedCount += parsed.count
                     allIncoming.append(contentsOf: parsed)
                 } catch {
-                    warnings.append("读取 \(fileURL.lastPathComponent) 失败：\(error.localizedDescription)")
+                    warnings.append("读取 \(canonicalName) 失败：\(error.localizedDescription)")
                 }
             }
         }

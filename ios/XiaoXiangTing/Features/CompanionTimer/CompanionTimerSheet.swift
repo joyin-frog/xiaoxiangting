@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import XiaoXiangTingCore
 
 // MARK: - CompanionTimerSheet (Launchpad / Manual Log + Full-Screen 60s Sky Dial + Settlement)
@@ -21,6 +22,10 @@ public struct CompanionTimerSheet: View {
     @State private var finishEnqueueD1: Bool = true
     @State private var finishSearchQuery: String = ""
 
+    // Interactive pull-to-dismiss / pull-to-minimize states
+    @State private var launcherDragOffsetY: CGFloat = 0
+    @State private var runningDragOffsetY: CGFloat = 0
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var launcherTabNamespace
     @State private var ripplePhase: Bool = false
@@ -34,8 +39,8 @@ public struct CompanionTimerSheet: View {
     public var body: some View {
         Group {
             switch vm.companionOverlayMode {
-            case .launcher(let prefillSeriesId, let initialTab):
-                launcherView(prefillSeriesId: prefillSeriesId, initialTab: initialTab)
+            case .launcher:
+                launcherView()
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             case .running:
                 runningSkyDialView
@@ -52,6 +57,8 @@ public struct CompanionTimerSheet: View {
             syncInitialLauncherState()
         }
         .onChange(of: vm.companionOverlayMode) { _, newMode in
+            launcherDragOffsetY = 0
+            runningDragOffsetY = 0
             if case .launcher(let prefill, let initialTab) = newMode {
                 launcherTab = initialTab
                 if let prefill {
@@ -84,82 +91,127 @@ public struct CompanionTimerSheet: View {
     // MARK: - STATE 1: One-Screen Launchpad & Manual Log
     // =========================================================================
 
-    private func launcherView(prefillSeriesId: String?, initialTab: CompanionLauncherTab) -> some View {
+    private func launcherView() -> some View {
         let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
 
         return ZStack {
             palette.canvas.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                // Top Header Bar (Native Liquid Glass circle button + smooth matchedGeometryEffect segmented switch)
-                HStack {
-                    Button {
-                        Haptics.light()
-                        vm.companionOverlayMode = nil
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 14.5, weight: .semibold))
-                            .foregroundStyle(palette.textSecondary)
-                            .frame(width: 40, height: 40)
-                            .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
-                    }
-                    .appGlassButtonStyle()
-                    .accessibilityLabel("关闭")
+                // Top Grabber + Header Bar (supports interactive pull-down to dismiss)
+                VStack(spacing: 8) {
+                    Capsule()
+                        .fill(palette.textMuted.opacity(0.45))
+                        .frame(width: 36, height: 4.5)
+                        .padding(.top, 8)
 
-                    Spacer()
+                    HStack {
+                        Button {
+                            Haptics.light()
+                            vm.companionOverlayMode = nil
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 14.5, weight: .semibold))
+                                .foregroundStyle(palette.textSecondary)
+                                .frame(width: 40, height: 40)
+                                .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
+                        }
+                        .appGlassButtonStyle()
+                        .accessibilityLabel("关闭")
 
-                    HStack(spacing: 4) {
-                        ForEach(CompanionLauncherTab.allCases) { tab in
-                            let active = launcherTab == tab
-                            Button {
-                                Haptics.selection()
-                                withAnimation(AppSpring.settle) {
-                                    launcherTab = tab
-                                }
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Image(systemName: tab == .timer ? "timer" : "square.and.pencil")
-                                        .font(.system(size: 13.5, weight: .semibold))
-                                    Text(tab.title)
-                                        .font(.system(size: 14, weight: .bold))
-                                }
-                                .foregroundStyle(active ? (palette.isNight ? .white : palette.textPrimary) : palette.textSecondary)
-                                .frame(minWidth: 86, minHeight: 36)
-                                .background {
-                                    if active {
-                                        Capsule()
-                                            .fill(palette.isNight ? palette.accent : Color.white)
-                                            .shadow(color: palette.isNight ? .clear : Color.black.opacity(0.07), radius: 5, y: 1)
-                                            .matchedGeometryEffect(id: "launcherTabPill", in: launcherTabNamespace)
+                        Spacer()
+
+                        HStack(spacing: 4) {
+                            ForEach(CompanionLauncherTab.allCases) { tab in
+                                let active = launcherTab == tab
+                                Button {
+                                    withAnimation(AppSpring.settle) {
+                                        launcherTab = tab
                                     }
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: tab == .timer ? "timer" : "square.and.pencil")
+                                            .font(.system(size: 13.5, weight: .semibold))
+                                        Text(tab.title)
+                                            .font(.system(size: 14, weight: .bold))
+                                    }
+                                    .foregroundStyle(active ? (palette.isNight ? .white : palette.textPrimary) : palette.textSecondary)
+                                    .frame(minWidth: 86, minHeight: 36)
+                                    .background {
+                                        if active {
+                                            Capsule()
+                                                .fill(palette.isNight ? palette.accent : Color.white)
+                                                .shadow(color: palette.isNight ? .clear : Color.black.opacity(0.07), radius: 5, y: 1)
+                                                .matchedGeometryEffect(id: "launcherTabPill", in: launcherTabNamespace)
+                                        }
+                                    }
+                                    .contentShape(Capsule())
                                 }
-                                .contentShape(Capsule())
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
                         }
-                    }
-                    .padding(4)
-                    .background(Capsule().fill(palette.cardNeutral))
+                        .padding(4)
+                        .background(Capsule().fill(palette.cardNeutral))
 
-                    Spacer()
+                        Spacer()
 
-                    Color.clear.frame(width: 40, height: 40)
-                }
-                .padding(.horizontal, AppSpacing.pageHorizontal)
-                .padding(.top, 12)
-                .padding(.bottom, 8)
-
-                ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 18) {
-                        if launcherTab == .timer {
-                            timerLaunchpadBody(trimmedQuery: trimmed)
-                        } else {
-                            manualLogBody(trimmedQuery: trimmed)
-                        }
+                        Color.clear.frame(width: 40, height: 40)
                     }
                     .padding(.horizontal, AppSpacing.pageHorizontal)
-                    .padding(.top, 6)
-                    .padding(.bottom, 24)
+                    .padding(.bottom, 8)
+                }
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 10)
+                        .onChanged { value in
+                            guard value.translation.height > 0,
+                                  abs(value.translation.height) > abs(value.translation.width) * 1.15 else { return }
+                            launcherDragOffsetY = value.translation.height
+                        }
+                        .onEnded { value in
+                            let shouldDismiss = value.translation.height > 84 || value.predictedEndTranslation.height > 150
+                            if shouldDismiss && value.translation.height > 0 {
+                                Haptics.light()
+                                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                                withAnimation(reduceMotion ? AppSpring.xswap : AppSpring.soft) {
+                                    vm.companionOverlayMode = nil
+                                }
+                                launcherDragOffsetY = 0
+                            } else {
+                                withAnimation(AppSpring.settle) {
+                                    launcherDragOffsetY = 0
+                                }
+                            }
+                        }
+                )
+
+                // Swipeable Timer <-> Manual Log Pager (arbitrates cleanly with inner horizontal ScrollView)
+                TabView(selection: $launcherTab) {
+                    ScrollView(showsIndicators: false) {
+                        VStack(alignment: .leading, spacing: 18) {
+                            timerLaunchpadBody(trimmedQuery: trimmed)
+                        }
+                        .padding(.horizontal, AppSpacing.pageHorizontal)
+                        .padding(.top, 6)
+                        .padding(.bottom, 24)
+                    }
+                    .tag(CompanionLauncherTab.timer)
+
+                    ScrollView(showsIndicators: false) {
+                        VStack(alignment: .leading, spacing: 18) {
+                            manualLogBody()
+                        }
+                        .padding(.horizontal, AppSpacing.pageHorizontal)
+                        .padding(.top, 6)
+                        .padding(.bottom, 24)
+                    }
+                    .tag(CompanionLauncherTab.manual)
+                }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+                .animation(AppSpring.settle, value: launcherTab)
+                .onChange(of: launcherTab) { _, _ in
+                    Haptics.selection()
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                 }
 
                 // Pinned Bottom Primary CTA
@@ -214,6 +266,7 @@ public struct CompanionTimerSheet: View {
                 .background(palette.canvas)
             }
         }
+        .offset(y: max(0, launcherDragOffsetY))
     }
 
     // MARK: - Timer Launchpad Body
@@ -310,12 +363,12 @@ public struct CompanionTimerSheet: View {
         // 2x2 "猜你今晚想读" Smart Recommendations or Search Series Matches
         let cards = timerGridSeriesCards(trimmedQuery: trimmedQuery)
         VStack(alignment: .leading, spacing: 10) {
-            Text(trimmedQuery.isEmpty ? "猜你今晚想读" : "匹配系列（点一下直接开表）")
+            Text(trimmedQuery.isEmpty ? "猜你今晚想读" : "匹配系列")
                 .font(.system(size: 14, weight: .bold))
                 .foregroundStyle(palette.textPrimary)
 
             if cards.isEmpty {
-                Text("未找到匹配库内系列，可直接点击上方记录库外内容")
+                Text("无匹配系列")
                     .font(AppTypography.bodyMeta)
                     .foregroundStyle(palette.textSecondary)
                     .frame(maxWidth: .infinity)
@@ -334,6 +387,7 @@ public struct CompanionTimerSheet: View {
                         Button {
                             Haptics.medium()
                             selectedSeriesId = card.seriesId
+                            preSelectedTrackIds.removeAll()
                             vm.startCompanionTimer(
                                 seriesId: card.seriesId,
                                 customTitle: card.isCustom ? card.title : nil,
@@ -449,7 +503,7 @@ public struct CompanionTimerSheet: View {
     // MARK: - Manual Log Body (Does NOT interrupt active background audio!)
 
     @ViewBuilder
-    private func manualLogBody(trimmedQuery: String) -> some View {
+    private func manualLogBody() -> some View {
         let stage = vm.activeStage
         let progress = vm.stageProgress(for: stage.id)
         let target = vm.targetHours(for: stage.id)
@@ -564,6 +618,9 @@ public struct CompanionTimerSheet: View {
                         let active = !isUsingCustomInManual && selectedSeriesId == ser.id
                         Button {
                             Haptics.selection()
+                            if selectedSeriesId != ser.id {
+                                preSelectedTrackIds.removeAll()
+                            }
                             selectedSeriesId = ser.id
                             isUsingCustomInManual = false
                         } label: {
@@ -632,7 +689,7 @@ public struct CompanionTimerSheet: View {
             let candidates = candidateTracks(forSeries: sid)
             if !candidates.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("关联刚读完的绘本（可选，入明日 D+1）")
+                    Text("关联绘本")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(palette.textPrimary)
 
@@ -669,15 +726,10 @@ public struct CompanionTimerSheet: View {
         ]
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("库外内容「\(customTitle)」")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(palette.streakText)
-                        .lineLimit(1)
-                    Text("计入 \(vm.activeStage.name) 时长与打卡 · 不排入音频 D+1 队列")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(palette.textSecondary)
-                }
+                Text("库外 · \(customTitle)")
+                    .font(.system(size: 13.5, weight: .bold))
+                    .foregroundStyle(palette.streakText)
+                    .lineLimit(1)
                 Spacer()
                 if isTimerMode {
                     Button {
@@ -736,14 +788,16 @@ public struct CompanionTimerSheet: View {
     // =========================================================================
 
     private var runningSkyDialView: some View {
-        TimelineView(.periodic(from: .now, by: 0.5)) { timeline in
+        let isRunning = vm.companionTimer.isRunning
+        let cat = vm.companionTimer.categoryKey
+        let trayTracks = vm.companionTimer.selectedSeriesId.map { candidateTracks(forSeries: $0) } ?? []
+
+        return TimelineView(.animation(minimumInterval: 0.5, paused: !isRunning)) { timeline in
             let elapsed = vm.companionTimer.elapsedSeconds(at: timeline.date)
-            let isRunning = vm.companionTimer.isRunning
             let secInMin = elapsed % 60
             let progressFrac: Double = (secInMin == 0 && elapsed > 0) ? 1.0 : (Double(secInMin) / 60.0)
-            let angleDeg: Double = (Double(secInMin) / 60.0) * 360.0
-            let cat = vm.companionTimer.categoryKey
-            let trayTracks = vm.companionTimer.selectedSeriesId.map { candidateTracks(forSeries: $0) } ?? []
+            let isMinuteWrapReset = (secInMin == 1 && elapsed > 1) || elapsed == 0
+            let angleDeg: Double = (Double(elapsed) / 60.0) * 360.0
 
             LivingSkyStage(mood: vm.currentMood, fullScreen: true) {
                 VStack(spacing: 0) {
@@ -849,7 +903,7 @@ public struct CompanionTimerSheet: View {
                             ForEach(0..<12, id: \.self) { i in
                                 let tickAngle = Double(i) * 30.0
                                 let isMajor = i % 3 == 0
-                                let passed = (Double(secInMin) / 60.0) * 360.0 >= tickAngle && elapsed > 0
+                                let passed = (progressFrac * 360.0) >= tickAngle && elapsed > 0
                                 Circle()
                                     .fill(
                                         passed
@@ -870,9 +924,9 @@ public struct CompanionTimerSheet: View {
                                 )
                                 .rotationEffect(.degrees(-90))
                                 .frame(width: dialDiameter, height: dialDiameter)
-                                .animation(reduceMotion ? .none : .easeOut(duration: 0.45), value: progressFrac)
+                                .animation((reduceMotion || isMinuteWrapReset) ? .none : .easeOut(duration: 0.45), value: progressFrac)
 
-                            // Moving Second-Hand Pointer Dot
+                            // Moving Second-Hand Pointer Dot (continuous angle prevents 354° backward whip)
                             Circle()
                                 .fill(palette.accent)
                                 .overlay(
@@ -933,6 +987,36 @@ public struct CompanionTimerSheet: View {
                         .zIndex(2)
                     }
                     .frame(width: 276, height: 276)
+
+                    // Compact Keep-Screen-Awake toggle
+                    Button {
+                        Haptics.selection()
+                        vm.isTimerKeepScreenAwake.toggle()
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: vm.isTimerKeepScreenAwake ? "sun.max.fill" : "moon.zzz")
+                                .font(.system(size: 11.5, weight: .bold))
+                            Text(vm.isTimerKeepScreenAwake ? "屏幕常亮" : "防熄屏")
+                                .font(.system(size: 11.5, weight: .bold))
+                        }
+                        .foregroundStyle(vm.isTimerKeepScreenAwake ? .white : palette.textPrimary)
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 7)
+                        .background {
+                            if vm.isTimerKeepScreenAwake {
+                                Capsule().fill(palette.accent)
+                            } else {
+                                Capsule()
+                                    .fill(palette.isNight ? Color.white.opacity(0.10) : Color.white.opacity(0.84))
+                                    .overlay(
+                                        Capsule().strokeBorder(palette.borderHairline, lineWidth: 1)
+                                    )
+                            }
+                        }
+                    }
+                    .buttonStyle(SpringPressButtonStyle())
+                    .accessibilityLabel(vm.isTimerKeepScreenAwake ? "关闭屏幕常亮" : "开启屏幕常亮")
+                    .padding(.top, 12)
 
                     // Frosted Translucent "顺手勾已读" Tray
                     if !trayTracks.isEmpty {
@@ -1037,11 +1121,45 @@ public struct CompanionTimerSheet: View {
                     .padding(.bottom, 26)
                 }
             }
-            .onAppear {
-                guard !reduceMotion else { return }
-                withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: false)) {
-                    ripplePhase = true
-                }
+            .scaleEffect(1.0 - min(1.0, max(0.0, runningDragOffsetY / 260.0)) * 0.04, anchor: .bottom)
+            .offset(y: max(0, runningDragOffsetY))
+            .gesture(
+                DragGesture(minimumDistance: 14)
+                    .onChanged { value in
+                        guard value.translation.height > 0,
+                              abs(value.translation.height) > abs(value.translation.width) * 1.2 else { return }
+                        runningDragOffsetY = value.translation.height
+                    }
+                    .onEnded { value in
+                        let shouldMinimize = value.translation.height > 90 || value.predictedEndTranslation.height > 170
+                        if shouldMinimize && value.translation.height > 0 {
+                            Haptics.light()
+                            withAnimation(reduceMotion ? AppSpring.xswap : AppSpring.soft) {
+                                vm.minimizeCompanionTimer()
+                            }
+                            runningDragOffsetY = 0
+                        } else {
+                            withAnimation(AppSpring.settle) {
+                                runningDragOffsetY = 0
+                            }
+                        }
+                    }
+            )
+            .onAppear { syncRippleAnimation() }
+            .onChange(of: vm.companionTimer.isRunning) { _, _ in syncRippleAnimation() }
+            .onChange(of: reduceMotion) { _, _ in syncRippleAnimation() }
+        }
+    }
+
+    private func syncRippleAnimation() {
+        if vm.companionTimer.isRunning && !reduceMotion {
+            ripplePhase = false
+            withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: false)) {
+                ripplePhase = true
+            }
+        } else {
+            withAnimation(.easeOut(duration: 0.2)) {
+                ripplePhase = false
             }
         }
     }
@@ -1147,6 +1265,24 @@ public struct CompanionTimerSheet: View {
                                     .frame(width: 70, height: 70)
                             }
 
+                            if elapsed >= PersistedCompanionTimerState.defaultOvertimeWarningThresholdSec && overrideFinishMinutes == nil {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "clock.badge.exclamationmark")
+                                        .font(.system(size: 13, weight: .bold))
+                                        .foregroundStyle(palette.streakText)
+                                    Text("计时超 3 小时，可点下方修正")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(palette.streakText)
+                                }
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .fill(palette.streakBg)
+                                )
+                            }
+
                             // Quick duration correction pills
                             HStack(spacing: 8) {
                                 ForEach([15, 20, 30, 45], id: \.self) { m in
@@ -1155,11 +1291,11 @@ public struct CompanionTimerSheet: View {
                                         Haptics.selection()
                                         overrideFinishMinutes = m
                                     } label: {
-                                        Text("改为 \(m)m")
+                                        Text("\(m)m")
                                             .font(.system(size: 12, weight: .bold))
                                             .monospacedDigit()
                                             .foregroundStyle(active ? .white : palette.streakText)
-                                            .padding(.horizontal, 11)
+                                            .padding(.horizontal, 12)
                                             .padding(.vertical, 6)
                                             .background(
                                                 Capsule().fill(active ? Color(hex: "#F59E0B") : palette.streakBg)
@@ -1174,7 +1310,7 @@ public struct CompanionTimerSheet: View {
                             // Stage Progress Bar Preview
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack {
-                                    Text("\(stageName) 阶段推进")
+                                    Text(stageName)
                                         .font(.system(size: 12, weight: .semibold))
                                         .foregroundStyle(palette.textSecondary)
                                     Spacer()
@@ -1208,7 +1344,7 @@ public struct CompanionTimerSheet: View {
                         if !vm.companionTimer.isCustom {
                             VStack(alignment: .leading, spacing: 12) {
                                 HStack {
-                                    Text("勾选刚读/看的绘本或剧集")
+                                    Text("关联绘本")
                                         .font(AppTypography.sectionTitle)
                                         .foregroundStyle(palette.textPrimary)
                                     Spacer()
@@ -1220,7 +1356,7 @@ public struct CompanionTimerSheet: View {
                                 HStack(spacing: 8) {
                                     Image(systemName: "magnifyingglass")
                                         .foregroundStyle(palette.accent)
-                                    TextField("搜全库绘本名或动画剧集...", text: $finishSearchQuery)
+                                    TextField("搜绘本或剧集...", text: $finishSearchQuery)
                                         .font(.system(size: 14, weight: .medium))
                                         .foregroundStyle(palette.textPrimary)
                                 }
@@ -1231,17 +1367,7 @@ public struct CompanionTimerSheet: View {
                                         .fill(palette.cardNeutral)
                                 )
 
-                                if candidateList.isEmpty {
-                                    Text("直接计入「\(vm.companionTimer.title)」时长")
-                                        .font(AppTypography.bodyMeta)
-                                        .foregroundStyle(palette.textSecondary)
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 14)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                                .fill(palette.cardNeutral)
-                                        )
-                                } else {
+                                if !candidateList.isEmpty {
                                     VStack(spacing: 8) {
                                         ForEach(candidateList) { track in
                                             let picked = vm.companionTimer.checkedTrackIds.contains(track.id)
@@ -1283,14 +1409,9 @@ public struct CompanionTimerSheet: View {
 
                                 if !vm.companionTimer.checkedTrackIds.isEmpty {
                                     Toggle(isOn: $finishEnqueueD1) {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text("勾选绘本入明日 D+1 复习")
-                                                .font(.system(size: 13.5, weight: .semibold))
-                                                .foregroundStyle(palette.accent)
-                                            Text("明天自动排入今日熏听队列巩固记忆")
-                                                .font(.system(size: 11, weight: .medium))
-                                                .foregroundStyle(palette.textSecondary)
-                                        }
+                                        Text("加入明日 D+1 复习")
+                                            .font(.system(size: 13.5, weight: .semibold))
+                                            .foregroundStyle(palette.accent)
                                     }
                                     .tint(palette.accent)
                                     .padding(14)
@@ -1415,11 +1536,12 @@ public struct CompanionTimerSheet: View {
         } else {
             let sid = selectedSeriesId ?? vm.visibleSeries(forStage: vm.activeStage.id).first?.id
             let ser = sid.flatMap { vm.series(id: $0) }
+            let resolvedStage = sid.flatMap { vm.roadmap.stageForSeries(id: $0)?.id } ?? vm.activeStage.id
             vm.startCompanionTimer(
                 seriesId: sid,
                 customTitle: nil,
                 categoryKey: ser?.categoryKey ?? .storybook,
-                stageId: vm.activeStage.id
+                stageId: resolvedStage
             )
             for tid in preSelectedTrackIds {
                 vm.toggleTimerCheckedTrack(tid)

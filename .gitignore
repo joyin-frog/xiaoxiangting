@@ -29,6 +29,7 @@ android/local.properties
 android/.idea/
 *.iml
 
-# Local secrets & logs
+# Local secrets, signing & logs
+ios/Config/LocalSigning.xcconfig
 *.env
 *.log

@@ -4,7 +4,7 @@
   "navigation": {
     "homeTab": "today",
     "dockLayout": "dual_floating_5slot_stopwatch",
-    "dockSlots": ["today", "focus", "stopwatch", "search", "mine"]
+    "dockSlots": ["today", "focus", "stopwatch", "route", "mine"]
   },
   "moods": {
     "morning": {
@@ -102,7 +102,7 @@
     },
     "scale": {
       "heroMetric": { "size": 52, "weight": 700, "lineHeight": 1.0 },
-      "displayClock": { "size": 42, "weight": 700, "lineHeight": 1.0 },
+      "displayClock": { "size": 44, "weight": 700, "lineHeight": 1.0 },
       "pageTitle": { "size": 26, "weight": 700, "lineHeight": 1.1 },
       "metricCard": { "size": 24, "weight": 700, "lineHeight": 1.05 },
       "trackTitle": { "size": 20, "weight": 700, "lineHeight": 1.2 },
@@ -150,7 +150,7 @@
       "gradient": ["#6BD8B0", "#2BB383"]
     },
     "explore": {
-      "label": "趣味 / 科普 / 拓展",
+      "label": "趣味拓展",
       "icon": "icon_explore_1024.png",
       "tileLight": "#EAF7FE",
       "tileDark": "#182D42",
@@ -173,7 +173,9 @@
     "bridge": 26,
     "card": 24,
     "tile": 22,
+    "row": 20,
     "strip": 16,
+    "innerIcon": 12,
     "pill": 999
   },
   "spacing": {
@@ -181,7 +183,7 @@
     "pageHorizontal": 20,
     "sectionGap": 16,
     "gridGutter": 12,
-    "bottomScrollClearance": 140,
+    "bottomScrollClearance": 148,
     "collapsedDockHeight": 48
   }
 }

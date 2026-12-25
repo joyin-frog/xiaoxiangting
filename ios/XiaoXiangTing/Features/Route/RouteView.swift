@@ -27,6 +27,8 @@ public struct RouteView: View {
     @State private var showStageSwitcher: Bool = false
     @State private var showHiddenSeriesSheet: Bool = false
     @State private var selectedSeriesForDetail: RoadmapSeries? = nil
+    @State private var pullRefreshArmed: Bool = false
+    @State private var isPullRefreshing: Bool = false
 
     public init(vm: AppViewModel) {
         self.vm = vm
@@ -72,7 +74,34 @@ public struct RouteView: View {
         )
     }
 
+    private var isCloudBusy: Bool {
+        vm.isScanningLibrary || vm.isScanningBaiduPan || isPullRefreshing
+    }
+
+    private func handleRouteScrollOffset(_ offset: CGFloat) {
+        vm.handleScrollOffset(offset)
+        guard vm.hasAnyCloudSource else { return }
+        if offset < -72 && !pullRefreshArmed && !isCloudBusy {
+            pullRefreshArmed = true
+            isPullRefreshing = true
+            Haptics.medium()
+            Task {
+                await vm.refreshAllAudioSources()
+                await MainActor.run {
+                    withAnimation(AppSpring.soft) {
+                        isPullRefreshing = false
+                    }
+                }
+            }
+        } else if offset > -16 && pullRefreshArmed {
+            pullRefreshArmed = false
+        }
+    }
+
     public var body: some View {
+        let foundTracks = matchedTracks
+        let hiddenCount = vm.hiddenSeriesList.count
+
         NavigationStack {
             GeometryReader { outerGeo in
                 let topInset = outerGeo.safeAreaInsets.top
@@ -89,14 +118,14 @@ public struct RouteView: View {
                                 headerSection
                                 stageQuickProgressStrip
                                 searchSection
-                                seriesFolderGridSection
+                                seriesFolderGridSection(hasHiddenSeries: hiddenCount > 0)
 
-                                if !trimmedQuery.isEmpty && !matchedTracks.isEmpty {
-                                    matchedTracksSection
+                                if !trimmedQuery.isEmpty && !foundTracks.isEmpty {
+                                    matchedTracksSection(foundTracks)
                                 }
 
-                                if !vm.hiddenSeriesList.isEmpty {
-                                    hiddenSeriesFooterButton
+                                if hiddenCount > 0 {
+                                    hiddenSeriesFooterButton(count: hiddenCount)
                                 }
                             }
                             .padding(.horizontal, AppSpacing.pageHorizontal)
@@ -104,18 +133,25 @@ public struct RouteView: View {
                             .padding(.bottom, AppSpacing.bottomScrollClearance)
                         }
                         .trackScrollOffset(coordinateSpaceName: "routeScroll") { offset in
-                            withAnimation(AppSpring.soft) {
-                                vm.handleScrollOffset(offset)
-                            }
+                            handleRouteScrollOffset(offset)
                         }
                     }
                     .coordinateSpace(name: "routeScroll")
                     .trackAppScrollOffset { offset in
-                        withAnimation(AppSpring.soft) {
-                            vm.handleScrollOffset(offset)
-                        }
+                        handleRouteScrollOffset(offset)
                     }
                     .ignoresSafeArea(edges: .top)
+
+                    if vm.hasAnyCloudSource && isCloudBusy {
+                        ProgressView()
+                            .controlSize(.small)
+                            .tint(palette.accent)
+                            .frame(width: 36, height: 36)
+                            .appLiquidGlass(in: Circle(), isNight: palette.isNight)
+                            .accessibilityLabel("刷新曲库")
+                            .padding(.top, topInset + 6)
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
 
                     StatusBarFadeOverlay(mood: vm.currentMood, topInset: topInset)
                 }
@@ -287,6 +323,8 @@ public struct RouteView: View {
                     GeometryReader { geo in
                         let audioRatio = target > 0 ? min(1.0, (Double(progress.audioSec) / 3600.0) / Double(target)) : 0
                         let manualRatio = target > 0 ? min(max(0, 1.0 - audioRatio), (Double(progress.manualMin) / 60.0) / Double(target)) : 0
+                        let gap: CGFloat = (audioRatio > 0 && manualRatio > 0) ? 2 : 0
+                        let usableW = max(0, geo.size.width - gap)
                         ZStack(alignment: .leading) {
                             Capsule()
                                 .fill(palette.isNight ? Color.white.opacity(0.10) : Color.white.opacity(0.80))
@@ -294,15 +332,16 @@ public struct RouteView: View {
                                 if audioRatio > 0 {
                                     Capsule()
                                         .fill(LinearGradient(colors: [stageStyle.gradientFrom, stageStyle.gradientTo], startPoint: .leading, endPoint: .trailing))
-                                        .frame(width: max(6, geo.size.width * audioRatio))
+                                        .frame(width: max(6, usableW * audioRatio))
                                 }
                                 if manualRatio > 0 {
                                     Capsule()
                                         .fill(LinearGradient(colors: [Color(hex: "#FCD34D"), Color(hex: "#F59E0B")], startPoint: .leading, endPoint: .trailing))
-                                        .frame(width: max(6, geo.size.width * manualRatio))
+                                        .frame(width: max(6, usableW * manualRatio))
                                 }
                             }
                         }
+                        .clipShape(Capsule())
                     }
                     .frame(height: 8)
                 }
@@ -344,7 +383,7 @@ public struct RouteView: View {
 
     // MARK: - 2-Column Plan A Semantic Pastel Folders
 
-    private var seriesFolderGridSection: some View {
+    private func seriesFolderGridSection(hasHiddenSeries: Bool) -> some View {
         let items = displayedSeries
         let sectionHeading: String = {
             if !trimmedQuery.isEmpty {
@@ -376,17 +415,14 @@ public struct RouteView: View {
 
             if items.isEmpty {
                 EmptyStateCard(
-                    title: trimmedQuery.isEmpty ? "该阶段暂无可见系列" : "未找到匹配系列",
-                    subtitle: trimmedQuery.isEmpty
-                        ? "可能已被隐藏或尚未添加音频，可前往设置导入或在下方恢复"
-                        : "在「\(searchScope == .current ? activeStage.name : "全部阶段")」中未找到「\(searchQuery)」",
+                    title: trimmedQuery.isEmpty ? "该阶段暂无可见系列" : "未找到「\(searchQuery)」",
                     mood: vm.currentMood,
                     actionTitle: trimmedQuery.isEmpty
-                        ? (vm.hiddenSeriesList.isEmpty ? nil : "恢复已隐藏系列")
-                        : (searchScope == .current ? "改为在全部阶段搜索" : "清空搜索"),
+                        ? (hasHiddenSeries ? "恢复已隐藏系列" : nil)
+                        : (searchScope == .current ? "在全部阶段搜索" : "清空搜索"),
                     onAction: {
                         if trimmedQuery.isEmpty {
-                            if !vm.hiddenSeriesList.isEmpty {
+                            if hasHiddenSeries {
                                 showHiddenSeriesSheet = true
                             }
                         } else if searchScope == .current {
@@ -545,14 +581,14 @@ public struct RouteView: View {
 
     // MARK: - Matched Tracks (during search)
 
-    private var matchedTracksSection: some View {
+    private func matchedTracksSection(_ tracks: [TrackRecord]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("匹配单集（\(matchedTracks.count)）")
+            Text("匹配单集（\(tracks.count)）")
                 .font(AppTypography.sectionTitle)
                 .foregroundStyle(palette.textPrimary)
 
             VStack(spacing: 0) {
-                ForEach(Array(matchedTracks.enumerated()), id: \.element.id) { index, track in
+                ForEach(Array(tracks.enumerated()), id: \.element.id) { index, track in
                     let isUnavailableOffline = vm.networkMode == .offline && !track.isCachedLocally && vm.offlineCacheEntries[track.id] == nil
                     HStack(spacing: 12) {
                         Button {
@@ -590,7 +626,7 @@ public struct RouteView: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 11)
 
-                    if index < matchedTracks.count - 1 {
+                    if index < tracks.count - 1 {
                         Divider()
                             .overlay(palette.borderHairline)
                             .padding(.leading, 60)
@@ -606,7 +642,7 @@ public struct RouteView: View {
 
     // MARK: - Hidden Series Recovery Entry
 
-    private var hiddenSeriesFooterButton: some View {
+    private func hiddenSeriesFooterButton(count: Int) -> some View {
         Button {
             Haptics.light()
             showHiddenSeriesSheet = true
@@ -614,7 +650,7 @@ public struct RouteView: View {
             HStack(spacing: 8) {
                 Image(systemName: "eye.slash")
                     .font(.system(size: 13, weight: .semibold))
-                Text("管理已隐藏系列（\(vm.hiddenSeriesList.count) 个）")
+                Text("管理已隐藏系列（\(count) 个）")
                     .font(.system(size: 13, weight: .semibold))
                 Spacer()
                 Image(systemName: "chevron.right")
@@ -704,9 +740,8 @@ public struct SeriesDetailView: View {
                                 } else if filteredTracks.isEmpty {
                                     EmptyStateCard(
                                         title: "暂未扫入本套音频",
-                                        subtitle: "若家里 NAS 已有此系列但目录命名不同，可点击右上角「···」手动绑定目录",
                                         mood: vm.currentMood,
-                                        actionTitle: "手动绑定 NAS 目录",
+                                        actionTitle: "手动绑定目录",
                                         onAction: { showFolderBindingSheet = true }
                                     )
                                     .background(
@@ -934,15 +969,10 @@ public struct SeriesDetailView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
                 ClayIconImage(AppAsset.categoryApp, fallbackSymbol: "ipad.landscape", fallbackColor: cat.accentColor(isNight: palette.isNight))
-                    .frame(width: 48, height: 48)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("外部融合 APP 内容")
-                        .font(AppTypography.sectionTitle)
-                        .foregroundStyle(palette.textPrimary)
-                    Text("此类内容无需音频文件，使用陪读计时或手动补录记录学习时长，自动计入所属阶段。")
-                        .font(AppTypography.bodyMeta)
-                        .foregroundStyle(palette.textSecondary)
-                }
+                    .frame(width: 44, height: 44)
+                Text("外部融合 APP")
+                    .font(AppTypography.sectionTitle)
+                    .foregroundStyle(palette.textPrimary)
             }
 
             HStack(spacing: 10) {
@@ -1070,18 +1100,20 @@ public struct SeriesDetailView: View {
     // MARK: - Grouped-by-Folder Track List
 
     private var groupedFolderTrackList: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let groups = folderGroups
+
+        return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Image(systemName: "folder.fill")
                     .font(.system(size: 12))
                     .foregroundStyle(palette.accent)
-                Text("已开启「按文件夹合并为 1 本」· 共 \(folderGroups.count) 本")
+                Text("已开启「按文件夹合并为 1 本」· 共 \(groups.count) 本")
                     .font(AppTypography.bodyMeta)
                     .foregroundStyle(palette.textSecondary)
             }
 
             VStack(spacing: 0) {
-                ForEach(Array(folderGroups.enumerated()), id: \.element.folderPath) { idx, group in
+                ForEach(Array(groups.enumerated()), id: \.element.folderPath) { idx, group in
                     let allRead = !group.tracks.isEmpty && group.tracks.allSatisfy(\.isRead)
                     let totalSec = group.tracks.reduce(0) { $0 + $1.durationSec }
 
@@ -1132,7 +1164,7 @@ public struct SeriesDetailView: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 12)
 
-                    if idx < folderGroups.count - 1 {
+                    if idx < groups.count - 1 {
                         Divider()
                             .overlay(palette.borderHairline)
                             .padding(.leading, 62)
@@ -1217,92 +1249,102 @@ public struct StageSwitcherSheet: View {
         let isEditingThis = editingGoalStageId == stage.id
 
         return VStack(alignment: .leading, spacing: 10) {
-            Button {
-                Haptics.selection()
-                vm.setActiveStage(stage.id)
-                dismiss()
-            } label: {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        HStack(spacing: 8) {
-                            Circle()
-                                .fill(style.dot)
-                                .frame(width: 10, height: 10)
-                            Text(stage.name)
-                                .font(.system(size: 15, weight: .bold))
-                                .foregroundStyle(palette.textPrimary)
-                            if isActive {
-                                Text("当前")
-                                    .font(.system(size: 10.5, weight: .bold))
-                                    .foregroundStyle(style.pillText(isNight: palette.isNight))
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 2)
-                                    .background(Capsule().fill(palette.isNight ? Color.white.opacity(0.12) : Color.white.opacity(0.88)))
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Button {
+                        Haptics.selection()
+                        vm.setActiveStage(stage.id)
+                        dismiss()
+                    } label: {
+                        HStack {
+                            HStack(spacing: 8) {
+                                Circle()
+                                    .fill(style.dot)
+                                    .frame(width: 10, height: 10)
+                                Text(stage.name)
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(palette.textPrimary)
+                                if isActive {
+                                    Text("当前")
+                                        .font(.system(size: 10.5, weight: .bold))
+                                        .foregroundStyle(style.pillText(isNight: palette.isNight))
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 2)
+                                        .background(Capsule().fill(palette.isNight ? Color.white.opacity(0.12) : Color.white.opacity(0.88)))
+                                }
                             }
-                        }
 
-                        Spacer()
+                            Spacer()
 
-                        if stage.isBrowseOnly {
-                            Text("拓展分类")
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(palette.textSecondary)
-                        } else {
-                            HStack(spacing: 6) {
+                            if stage.isBrowseOnly {
+                                Text("拓展分类")
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(palette.textSecondary)
+                            } else {
                                 Text("\(formatHours(stats.totalHours)) / \(goal)H")
                                     .font(.system(size: 13.5, weight: .bold, design: .rounded))
                                     .monospacedDigit()
                                     .foregroundStyle(palette.textPrimary)
-
-                                if !isEditingThis {
-                                    Button {
-                                        Haptics.light()
-                                        draftGoalHours = goal
-                                        withAnimation(AppSpring.soft) {
-                                            editingGoalStageId = stage.id
-                                        }
-                                    } label: {
-                                        Image(systemName: "pencil")
-                                            .font(.system(size: 12, weight: .semibold))
-                                            .foregroundStyle(palette.accent)
-                                            .frame(width: 30, height: 30)
-                                            .background(
-                                                Circle()
-                                                    .fill(palette.isNight ? Color.white.opacity(0.08) : Color.white.opacity(0.88))
-                                            )
-                                            .frame(width: 44, height: 44)
-                                            .contentShape(Rectangle())
-                                    }
-                                    .buttonStyle(SpringPressButtonStyle())
-                                    .accessibilityLabel("自定义目标")
-                                }
                             }
                         }
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
 
-                    if !stage.isBrowseOnly {
-                        GeometryReader { geo in
-                            let ratio = min(1.0, stats.progressRatio)
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(palette.isNight ? Color.white.opacity(0.10) : Color.black.opacity(0.06))
-                                Capsule()
-                                    .fill(LinearGradient(colors: [style.gradientFrom, style.gradientTo], startPoint: .leading, endPoint: .trailing))
-                                    .frame(width: max(ratio > 0 ? 6 : 0, geo.size.width * ratio))
+                    if !stage.isBrowseOnly && !isEditingThis {
+                        Button {
+                            Haptics.light()
+                            draftGoalHours = goal
+                            withAnimation(AppSpring.soft) {
+                                editingGoalStageId = stage.id
                             }
+                        } label: {
+                            Image(systemName: "pencil")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(palette.accent)
+                                .frame(width: 30, height: 30)
+                                .background(
+                                    Circle()
+                                        .fill(palette.isNight ? Color.white.opacity(0.08) : Color.white.opacity(0.88))
+                                )
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
                         }
-                        .frame(height: 6)
-                    }
-
-                    HStack {
-                        Text("\(stage.vocabRange) · \(stage.phaseTarget)")
-                            .font(AppTypography.bodyMeta)
-                            .foregroundStyle(palette.textSecondary)
-                        Spacer()
+                        .buttonStyle(SpringPressButtonStyle())
+                        .accessibilityLabel("自定义目标")
                     }
                 }
-                .contentShape(Rectangle())
+
+                Button {
+                    Haptics.selection()
+                    vm.setActiveStage(stage.id)
+                    dismiss()
+                } label: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if !stage.isBrowseOnly {
+                            GeometryReader { geo in
+                                let ratio = min(1.0, stats.progressRatio)
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(palette.isNight ? Color.white.opacity(0.10) : Color.black.opacity(0.06))
+                                    Capsule()
+                                        .fill(LinearGradient(colors: [style.gradientFrom, style.gradientTo], startPoint: .leading, endPoint: .trailing))
+                                        .frame(width: max(ratio > 0 ? 6 : 0, geo.size.width * ratio))
+                                }
+                            }
+                            .frame(height: 6)
+                        }
+
+                        HStack {
+                            Text("\(stage.vocabRange) · \(stage.phaseTarget)")
+                                .font(AppTypography.bodyMeta)
+                                .foregroundStyle(palette.textSecondary)
+                            Spacer()
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
 
             if !stage.isBrowseOnly && isEditingThis {
                 Divider().overlay(palette.borderHairline)
@@ -1370,14 +1412,9 @@ private struct SeriesSettingsSheet: View {
                             get: { vm.isSeriesGroupedByFolder(series.id) },
                             set: { vm.setSeriesGroupedByFolder(series.id, grouped: $0) }
                         )) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("按文件夹合并为 1 本")
-                                    .font(AppTypography.bodyCard)
-                                    .foregroundStyle(palette.textPrimary)
-                                Text("开启后，同一子文件夹内所有音频合并连播并同步推进复习")
-                                    .font(AppTypography.bodyMeta)
-                                    .foregroundStyle(palette.textSecondary)
-                            }
+                            Text("按文件夹合并为 1 本")
+                                .font(AppTypography.bodyCard)
+                                .foregroundStyle(palette.textPrimary)
                         }
                         .tint(palette.accent)
                         .padding(16)
@@ -1389,14 +1426,9 @@ private struct SeriesSettingsSheet: View {
                             onOpenFolderBinding()
                         } label: {
                             HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("手动绑定目录")
-                                        .font(AppTypography.bodyCard)
-                                        .foregroundStyle(palette.textPrimary)
-                                    Text("将 NAS 中任意目录强制归入指定阶段与系列")
-                                        .font(AppTypography.bodyMeta)
-                                        .foregroundStyle(palette.textSecondary)
-                                }
+                                Text("手动绑定目录")
+                                    .font(AppTypography.bodyCard)
+                                    .foregroundStyle(palette.textPrimary)
                                 Spacer()
                                 Image(systemName: "chevron.right")
                                     .font(.system(size: 13, weight: .semibold))
@@ -1734,7 +1766,6 @@ public struct HiddenSeriesManagerSheet: View {
                 if vm.hiddenSeriesList.isEmpty {
                     EmptyStateCard(
                         title: "没有已隐藏系列",
-                        subtitle: "在「路线」页长按任意系列文件夹，可将家里暂未购入的系列隐藏",
                         mood: vm.currentMood
                     )
                     .padding(AppSpacing.pageHorizontal)

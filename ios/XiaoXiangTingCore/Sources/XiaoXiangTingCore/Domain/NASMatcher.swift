@@ -534,8 +534,9 @@ public final class NASMatcher: Sendable {
         var claimedExistingIds = Set<String>()
         var unmatchedNewDetails: [NASMatchDetail] = []
 
-        // Pass 1: Exact relativePath matches
-        for (path, detail) in scannedByPath {
+        // Pass 1: Exact relativePath matches (sorted keys ensure deterministic relinking order in Pass 2)
+        for path in scannedByPath.keys.sorted() {
+            guard let detail = scannedByPath[path] else { continue }
             if var existing = existingByPath[path] {
                 existing.relativePath = detail.relativePath
                 existing.fileFingerprint = detail.fileFingerprint

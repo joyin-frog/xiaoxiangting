@@ -75,16 +75,12 @@ public struct TodayView: View {
                         .padding(.bottom, AppSpacing.bottomScrollClearance)
                     }
                     .trackScrollOffset(coordinateSpaceName: "todayScroll") { offset in
-                        withAnimation(reduceMotion ? AppSpring.xswap : AppSpring.soft) {
-                            vm.handleScrollOffset(offset)
-                        }
+                        vm.handleScrollOffset(offset)
                     }
                 }
                 .coordinateSpace(name: "todayScroll")
                 .trackAppScrollOffset { offset in
-                    withAnimation(reduceMotion ? AppSpring.xswap : AppSpring.soft) {
-                        vm.handleScrollOffset(offset)
-                    }
+                    vm.handleScrollOffset(offset)
                 }
                 .ignoresSafeArea(edges: .top)
 
@@ -98,13 +94,13 @@ public struct TodayView: View {
                 .presentationDragIndicator(.visible)
         }
         .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 3.6).repeatForever(autoreverses: true)) {
-                mascotBreathe = true
-            }
-            withAnimation(.easeInOut(duration: 1.35).repeatForever(autoreverses: true)) {
-                mascotBounce = true
-            }
+            syncMascotAnimations()
+        }
+        .onChange(of: vm.isPlaying) { _, _ in
+            syncMascotBounce()
+        }
+        .onChange(of: reduceMotion) { _, _ in
+            syncMascotAnimations()
         }
         .onChange(of: vm.todayQueueDoneCount) { oldVal, newVal in
             guard newVal > oldVal, !reduceMotion else { return }
@@ -136,6 +132,31 @@ public struct TodayView: View {
                 }
             } else {
                 qualifiedCheckTrim = newVal ? 1.0 : 0.0
+            }
+        }
+    }
+
+    private func syncMascotAnimations() {
+        if !reduceMotion {
+            mascotBreathe = false
+            withAnimation(.easeInOut(duration: 3.6).repeatForever(autoreverses: true)) {
+                mascotBreathe = true
+            }
+        } else {
+            mascotBreathe = false
+        }
+        syncMascotBounce()
+    }
+
+    private func syncMascotBounce() {
+        if vm.isPlaying && !reduceMotion {
+            mascotBounce = false
+            withAnimation(.easeInOut(duration: 1.35).repeatForever(autoreverses: true)) {
+                mascotBounce = true
+            }
+        } else {
+            withAnimation(.easeOut(duration: 0.2)) {
+                mascotBounce = false
             }
         }
     }
@@ -310,7 +331,6 @@ public struct TodayView: View {
     private var weeklyRhythmBridgeCard: some View {
         let history = vm.weeklyHistory
         let maxBar = max(45, history.map(\.totalMin).max() ?? 45)
-        let selDay = vm.selectedDayEntry
 
         return VStack(spacing: 12) {
             Button {
@@ -325,15 +345,14 @@ public struct TodayView: View {
                     HStack(spacing: 8) {
                         HStack(spacing: 3.5) {
                             Circle().fill(palette.accent).frame(width: 6, height: 6)
-                            Text("音频 \(selDay.audioMin)m")
+                            Text("音频")
                         }
                         HStack(spacing: 3.5) {
-                            Circle().fill(Color(hex: "#F59E0B")).frame(width: 6, height: 6)
-                            Text("陪读 \(selDay.manualMin)m")
+                            Circle().fill(palette.companionColor).frame(width: 6, height: 6)
+                            Text("陪读")
                         }
                     }
                     .font(.system(size: 11, weight: .medium))
-                    .monospacedDigit()
                     .foregroundStyle(palette.textSecondary)
                 }
             }
@@ -371,7 +390,7 @@ public struct TodayView: View {
                                             Rectangle()
                                                 .fill(
                                                     LinearGradient(
-                                                        colors: [Color(hex: "#FBBF24"), Color(hex: "#F59E0B")],
+                                                        colors: palette.companionGradientColors,
                                                         startPoint: .top,
                                                         endPoint: .bottom
                                                     )
@@ -442,11 +461,12 @@ public struct TodayView: View {
         let pctNum = min(100, Int((prog.progressRatio * 100).rounded()))
         let filledSegs = min(10, max(prog.totalHours > 0 ? 1 : 0, Int((prog.progressRatio * 10).rounded())))
 
+        let hasQueue = !vm.todayQueue.isEmpty
         let doneCount = vm.todayQueueDoneCount
         let totalCount = max(1, vm.todayQueue.count)
-        let taskFrac = vm.todayQueue.isEmpty ? 1.0 : Double(doneCount) / Double(totalCount)
+        let taskFrac = hasQueue ? Double(doneCount) / Double(totalCount) : 0.0
         let taskPct = Int((taskFrac * 100).rounded())
-        let allDone = vm.todayQueuePendingCount == 0
+        let allDone = hasQueue && vm.todayQueuePendingCount == 0
 
         return HStack(spacing: AppSpacing.gridGutter) {
             // Left Card: Stage Route Progress
@@ -520,7 +540,13 @@ public struct TodayView: View {
             // Right Card: Today's Review Progress Ring
             Button {
                 Haptics.medium()
-                vm.playTodayQueueNow(switchToFocus: true)
+                if hasQueue {
+                    vm.playTodayQueueNow(switchToFocus: true)
+                } else {
+                    withAnimation(AppSpring.soft) {
+                        vm.selectedTab = .route
+                    }
+                }
             } label: {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
@@ -592,10 +618,10 @@ public struct TodayView: View {
                         .scaleEffect(ringImpactScale)
 
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(allDone ? "已清空" : "剩 \(vm.todayQueuePendingCount) 本")
+                            Text(!hasQueue ? "暂无待复习" : (allDone ? "已清空" : "剩 \(vm.todayQueuePendingCount) 本"))
                                 .font(.system(size: 14, weight: .bold))
                                 .foregroundStyle(palette.textPrimary)
-                            Text(allDone ? "可自由听" : "约 \(vm.todayQueueRemainingMinutes)m")
+                            Text(!hasQueue ? "去路线选书" : (allDone ? "可自由听" : "约 \(vm.todayQueueRemainingMinutes)m"))
                                 .font(.system(size: 11, weight: .medium))
                                 .monospacedDigit()
                                 .foregroundStyle(palette.textSecondary)
@@ -664,8 +690,14 @@ public struct TodayView: View {
 
             // Queue Track Rows
             if visibleQueue.isEmpty {
+                let emptyMessage: String = {
+                    if vm.todayQueue.isEmpty {
+                        return "今日暂无待复习绘本"
+                    }
+                    return allDone ? "今日复习队列已听完" : "当前筛选下暂无待听绘本"
+                }()
                 VStack(spacing: 8) {
-                    Text(allDone ? "今日复习队列都听完啦 ✨" : "当前筛选下暂无待听绘本")
+                    Text(emptyMessage)
                         .font(.system(size: 13.5, weight: .semibold))
                         .foregroundStyle(palette.textSecondary)
                     if allDone {
