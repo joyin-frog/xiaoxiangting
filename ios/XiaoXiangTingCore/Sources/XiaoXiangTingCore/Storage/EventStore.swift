@@ -109,6 +109,24 @@ public final class EventStore: @unchecked Sendable {
         CREATE INDEX IF NOT EXISTS idx_audio_logs_profile_date ON audio_listening_logs(profile_id, logical_date);
         CREATE INDEX IF NOT EXISTS idx_audio_logs_profile_active ON audio_listening_logs(profile_id, is_deleted);
 
+        CREATE TABLE IF NOT EXISTS baseline_logs (
+            event_id TEXT PRIMARY KEY,
+            profile_id TEXT NOT NULL DEFAULT 'default',
+            batch_id TEXT NOT NULL,
+            source TEXT NOT NULL DEFAULT 'manual',
+            stage_id TEXT NOT NULL,
+            series_id TEXT NULL,
+            category_key TEXT NOT NULL,
+            duration_min INTEGER NOT NULL,
+            title TEXT NOT NULL,
+            external_fingerprint TEXT NULL,
+            is_deleted INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_baseline_profile_active ON baseline_logs(profile_id, is_deleted);
+        CREATE INDEX IF NOT EXISTS idx_baseline_batch ON baseline_logs(batch_id);
+
         CREATE TABLE IF NOT EXISTS folder_bindings (
             folder_path TEXT PRIMARY KEY,
             stage_id TEXT NOT NULL,
@@ -601,6 +619,62 @@ public final class EventStore: @unchecked Sendable {
         return rows.first.map(decodeCompanionLogRow)
     }
 
+    // MARK: - Historical Baseline Logs Queries
+
+    public func baselineLogs(
+        profileId: String = EventRecord.defaultProfileId,
+        includeDeleted: Bool = false
+    ) throws -> [BaselineLogRecord] {
+        var conditions = ["profile_id = ?"]
+        let bindings: [SQLiteValue] = [.text(profileId)]
+        if !includeDeleted {
+            conditions.append("is_deleted = 0")
+        }
+        let sql = "SELECT * FROM baseline_logs WHERE \(conditions.joined(separator: " AND ")) ORDER BY created_at DESC, event_id DESC;"
+        return try database.query(sql, bindings: bindings).map(decodeBaselineLogRow)
+    }
+
+    public func baselineLog(eventId: String) throws -> BaselineLogRecord? {
+        let rows = try database.query("SELECT * FROM baseline_logs WHERE event_id = ? LIMIT 1;", bindings: [.text(eventId)])
+        return rows.first.map(decodeBaselineLogRow)
+    }
+
+    public func baselineBatches(profileId: String = EventRecord.defaultProfileId) throws -> [BaselineBatchSummary] {
+        let logs = try baselineLogs(profileId: profileId, includeDeleted: false)
+        var grouped: [String: BaselineBatchSummary] = [:]
+        var orderedIds: [String] = []
+        for log in logs {
+            if var existing = grouped[log.batchId] {
+                existing.itemCount += 1
+                existing.totalMinutes += log.durationMin
+                existing.eventIds.append(log.eventId)
+                if log.createdAt > existing.createdAt {
+                    existing.createdAt = log.createdAt
+                }
+                grouped[log.batchId] = existing
+            } else {
+                orderedIds.append(log.batchId)
+                grouped[log.batchId] = BaselineBatchSummary(
+                    batchId: log.batchId,
+                    source: log.source,
+                    itemCount: 1,
+                    totalMinutes: log.durationMin,
+                    createdAt: log.createdAt,
+                    eventIds: [log.eventId]
+                )
+            }
+        }
+        return orderedIds.compactMap { grouped[$0] }.sorted { $0.createdAt > $1.createdAt }
+    }
+
+    public func existingBaselineFingerprints(profileId: String = EventRecord.defaultProfileId) throws -> Set<String> {
+        let rows = try database.query(
+            "SELECT external_fingerprint FROM baseline_logs WHERE profile_id = ? AND is_deleted = 0 AND external_fingerprint IS NOT NULL;",
+            bindings: [.text(profileId)]
+        )
+        return Set(rows.compactMap { $0.optionalString("external_fingerprint") })
+    }
+
     // MARK: - Folder Bindings, Series Preferences, Stage Goals
 
     public func allFolderBindings() throws -> [FolderBinding] {
@@ -759,7 +833,7 @@ public final class EventStore: @unchecked Sendable {
         return orderedKeys.compactMap { grouped[$0] }.filter { $0.totalEffectiveSec > 0 }
     }
 
-    /// Computes total accumulated seconds per stage from active `audio_listening_logs` + active `companion_logs`.
+    /// Computes total accumulated seconds per stage from active `audio_listening_logs`, `companion_logs`, and `baseline_logs`.
     /// Deleted/missing tracks still retain 100% of their historical duration unless explicitly deleted via `track_listened_deleted`.
     public func allStageAccumulatedSeconds(profileId: String = EventRecord.defaultProfileId) throws -> [String: Int] {
         var totals: [String: Int] = [:]
@@ -782,6 +856,15 @@ public final class EventStore: @unchecked Sendable {
             totals[sid, default: 0] += row.int("total_min") * 60
         }
 
+        let baselineRows = try database.query(
+            "SELECT stage_id, SUM(duration_min) AS total_min FROM baseline_logs WHERE profile_id = ? AND is_deleted = 0 GROUP BY stage_id;",
+            bindings: [.text(profileId)]
+        )
+        for row in baselineRows {
+            let sid = row.string("stage_id")
+            totals[sid, default: 0] += row.int("total_min") * 60
+        }
+
         return totals
     }
 
@@ -794,12 +877,18 @@ public final class EventStore: @unchecked Sendable {
             "SELECT COALESCE(SUM(duration_min), 0) AS total_min FROM companion_logs WHERE profile_id = ? AND stage_id = ? AND is_deleted = 0;",
             bindings: [.text(profileId), .text(stageId)]
         )
+        let baselineRows = try database.query(
+            "SELECT COALESCE(SUM(duration_min), 0) AS total_min FROM baseline_logs WHERE profile_id = ? AND stage_id = ? AND is_deleted = 0;",
+            bindings: [.text(profileId), .text(stageId)]
+        )
         let audioSec = audioRows.first?.int("total_sec") ?? 0
         let manualSec = (companionRows.first?.int("total_min") ?? 0) * 60
-        return audioSec + manualSec
+        let baselineSec = (baselineRows.first?.int("total_min") ?? 0) * 60
+        return audioSec + manualSec + baselineSec
     }
 
     /// Computes total accumulated seconds per series in an optional `[startDate, endDate]` logical date range.
+    /// Historical baseline carry-overs are included only for unbounded (`.all`) queries.
     public func seriesAccumulatedSeconds(
         profileId: String = EventRecord.defaultProfileId,
         from startDate: String? = nil,
@@ -843,6 +932,18 @@ public final class EventStore: @unchecked Sendable {
         for row in compRows {
             if let sid = row.optionalString("series_id") {
                 totals[sid, default: 0] += row.int("total_min") * 60
+            }
+        }
+
+        if startDate == nil && endDate == nil {
+            let baseRows = try database.query(
+                "SELECT series_id, SUM(duration_min) AS total_min FROM baseline_logs WHERE profile_id = ? AND is_deleted = 0 AND series_id IS NOT NULL GROUP BY series_id;",
+                bindings: [.text(profileId)]
+            )
+            for row in baseRows {
+                if let sid = row.optionalString("series_id") {
+                    totals[sid, default: 0] += row.int("total_min") * 60
+                }
             }
         }
 
@@ -1044,6 +1145,7 @@ public final class EventStore: @unchecked Sendable {
         try database.execute("DELETE FROM review_schedules;")
         try database.execute("DELETE FROM companion_logs;")
         try database.execute("DELETE FROM audio_listening_logs;")
+        try database.execute("DELETE FROM baseline_logs;")
         try database.execute("DELETE FROM folder_bindings;")
         try database.execute("DELETE FROM series_preferences;")
         try database.execute("DELETE FROM stage_goals;")
@@ -1406,6 +1508,58 @@ public final class EventStore: @unchecked Sendable {
                 """,
                 bindings: [.text(p.stageId), .int(p.targetHoursMin), .integer(event.createdAt)]
             )
+
+        case .baselineLogged(let p):
+            try database.execute(
+                """
+                INSERT OR REPLACE INTO baseline_logs (
+                    event_id, profile_id, batch_id, source, stage_id, series_id,
+                    category_key, duration_min, title, external_fingerprint,
+                    is_deleted, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?);
+                """,
+                bindings: [
+                    .text(event.eventId),
+                    .text(event.profileId),
+                    .text(p.batchId),
+                    .text(p.source.rawValue),
+                    .text(p.stageId),
+                    .optionalText(p.seriesId),
+                    .text(p.categoryKey.rawValue),
+                    .int(p.durationMin),
+                    .text(p.title),
+                    .optionalText(p.externalFingerprint),
+                    .integer(event.createdAt),
+                    .integer(event.createdAt)
+                ]
+            )
+
+        case .baselineUpdated(let p):
+            try database.execute(
+                """
+                UPDATE baseline_logs SET
+                    stage_id = ?, series_id = ?, category_key = ?, duration_min = ?,
+                    title = ?, updated_at = ?
+                WHERE event_id = ? AND is_deleted = 0;
+                """,
+                bindings: [
+                    .text(p.stageId),
+                    .optionalText(p.seriesId),
+                    .text(p.categoryKey.rawValue),
+                    .int(p.durationMin),
+                    .text(p.title),
+                    .integer(event.createdAt),
+                    .text(p.targetEventId)
+                ]
+            )
+
+        case .baselineDeleted(let p):
+            for targetId in p.targetEventIds {
+                try database.execute(
+                    "UPDATE baseline_logs SET is_deleted = 1, updated_at = ? WHERE event_id = ?;",
+                    bindings: [.integer(event.createdAt), .text(targetId)]
+                )
+            }
         }
     }
 
@@ -1596,6 +1750,24 @@ public final class EventStore: @unchecked Sendable {
             pinLevel: CachePinLevel(rawValue: row.string("pin_level")) ?? .auto,
             lastAccessedAt: row.int64("last_accessed_at"),
             createdAt: row.int64("created_at")
+        )
+    }
+
+    private func decodeBaselineLogRow(_ row: SQLiteRow) -> BaselineLogRecord {
+        BaselineLogRecord(
+            eventId: row.string("event_id"),
+            profileId: row.string("profile_id", default: EventRecord.defaultProfileId),
+            batchId: row.string("batch_id"),
+            source: BaselineSource(rawValue: row.string("source", default: "manual")) ?? .manual,
+            stageId: row.string("stage_id"),
+            seriesId: row.optionalString("series_id"),
+            categoryKey: CategoryKey(rawValue: row.string("category_key")) ?? .storybook,
+            durationMin: row.int("duration_min"),
+            title: row.string("title"),
+            externalFingerprint: row.optionalString("external_fingerprint"),
+            isDeleted: row.bool("is_deleted"),
+            createdAt: row.int64("created_at"),
+            updatedAt: row.int64("updated_at")
         )
     }
 }

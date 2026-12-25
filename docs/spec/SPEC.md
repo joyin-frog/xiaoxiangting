@@ -1,7 +1,7 @@
 # SPEC.md — 小象听（XiaoXiangTing）V1.0 产品功能、数据引擎与实施总纲
 
 > **文档状态**：V1.0 实现对齐基线（位置：`docs/spec/SPEC.md`；后续版本迭代可在本目录下按 `SPEC-v1.1.md` 增量演进）。
-> **配套文件**：视觉与交互规范见 `docs/DESIGN.md`、`docs/MOTION.md` 与 `shared/design_tokens.json`；验收清单见 `docs/TEST_CASES.md`；共享数据契约、种子书目与黄金测试集见 `shared/`。
+> **配套文件**：视觉与交互规范见 `docs/DESIGN.md`、`docs/MOTION.md` 与 `shared/design_tokens.json`；验收清单见 `docs/TEST_CASES.md`；待评估想法与灵感池见 `docs/IDEAS.md`；共享数据契约、种子书目与黄金测试集见 `shared/`。
 
 ---
 

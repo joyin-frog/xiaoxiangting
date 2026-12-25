@@ -84,6 +84,9 @@ public enum EventType: String, Codable, Sendable, CaseIterable, Hashable {
     case stageChanged = "stage_changed"
     case seriesVisibilityChanged = "series_visibility_changed"
     case stageGoalUpdated = "stage_goal_updated"
+    case baselineLogged = "baseline_logged"
+    case baselineUpdated = "baseline_updated"
+    case baselineDeleted = "baseline_deleted"
 }
 
 public enum ReviewTrigger: String, Codable, Sendable, CaseIterable, Hashable {
@@ -423,6 +426,94 @@ public struct StageGoalUpdatedPayload: Codable, Sendable, Equatable, Hashable {
     }
 }
 
+public struct BaselineLoggedPayload: Codable, Sendable, Equatable, Hashable {
+    public var batchId: String
+    public var source: BaselineSource
+    public var stageId: String
+    public var seriesId: String?
+    public var categoryKey: CategoryKey
+    public var durationMin: Int
+    public var title: String
+    public var externalFingerprint: String?
+
+    public init(
+        batchId: String,
+        source: BaselineSource = .manual,
+        stageId: String,
+        seriesId: String? = nil,
+        categoryKey: CategoryKey = .storybook,
+        durationMin: Int,
+        title: String,
+        externalFingerprint: String? = nil
+    ) {
+        self.batchId = batchId
+        self.source = source
+        self.stageId = stageId
+        self.seriesId = seriesId
+        self.categoryKey = categoryKey
+        self.durationMin = max(1, durationMin)
+        self.title = title
+        self.externalFingerprint = externalFingerprint
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case batchId = "batch_id"
+        case source
+        case stageId = "stage_id"
+        case seriesId = "series_id"
+        case categoryKey = "category_key"
+        case durationMin = "duration_min"
+        case title
+        case externalFingerprint = "external_fingerprint"
+    }
+}
+
+public struct BaselineUpdatedPayload: Codable, Sendable, Equatable, Hashable {
+    public var targetEventId: String
+    public var stageId: String
+    public var seriesId: String?
+    public var categoryKey: CategoryKey
+    public var durationMin: Int
+    public var title: String
+
+    public init(
+        targetEventId: String,
+        stageId: String,
+        seriesId: String? = nil,
+        categoryKey: CategoryKey,
+        durationMin: Int,
+        title: String
+    ) {
+        self.targetEventId = targetEventId
+        self.stageId = stageId
+        self.seriesId = seriesId
+        self.categoryKey = categoryKey
+        self.durationMin = max(1, durationMin)
+        self.title = title
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case targetEventId = "target_event_id"
+        case stageId = "stage_id"
+        case seriesId = "series_id"
+        case categoryKey = "category_key"
+        case durationMin = "duration_min"
+        case title
+    }
+}
+
+public struct BaselineDeletedPayload: Codable, Sendable, Equatable, Hashable {
+    public var targetEventIds: [String]
+
+    public init(targetEventIds: [String]) {
+        self.targetEventIds = targetEventIds
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case targetEventIds = "target_event_ids"
+    }
+}
+
 // MARK: - Tagged EventPayload Enum
 
 public enum EventPayload: Sendable, Equatable, Hashable {
@@ -439,6 +530,9 @@ public enum EventPayload: Sendable, Equatable, Hashable {
     case stageChanged(StageChangedPayload)
     case seriesVisibilityChanged(SeriesVisibilityChangedPayload)
     case stageGoalUpdated(StageGoalUpdatedPayload)
+    case baselineLogged(BaselineLoggedPayload)
+    case baselineUpdated(BaselineUpdatedPayload)
+    case baselineDeleted(BaselineDeletedPayload)
 
     public var eventType: EventType {
         switch self {
@@ -455,6 +549,9 @@ public enum EventPayload: Sendable, Equatable, Hashable {
         case .stageChanged: return .stageChanged
         case .seriesVisibilityChanged: return .seriesVisibilityChanged
         case .stageGoalUpdated: return .stageGoalUpdated
+        case .baselineLogged: return .baselineLogged
+        case .baselineUpdated: return .baselineUpdated
+        case .baselineDeleted: return .baselineDeleted
         }
     }
 
@@ -476,6 +573,9 @@ public enum EventPayload: Sendable, Equatable, Hashable {
         case .stageChanged(let p): data = try encoder.encode(p)
         case .seriesVisibilityChanged(let p): data = try encoder.encode(p)
         case .stageGoalUpdated(let p): data = try encoder.encode(p)
+        case .baselineLogged(let p): data = try encoder.encode(p)
+        case .baselineUpdated(let p): data = try encoder.encode(p)
+        case .baselineDeleted(let p): data = try encoder.encode(p)
         }
         guard let str = String(data: data, encoding: .utf8) else {
             throw EventCodecError.invalidUTF8
@@ -515,6 +615,12 @@ public enum EventPayload: Sendable, Equatable, Hashable {
             return .seriesVisibilityChanged(try decoder.decode(SeriesVisibilityChangedPayload.self, from: data))
         case .stageGoalUpdated:
             return .stageGoalUpdated(try decoder.decode(StageGoalUpdatedPayload.self, from: data))
+        case .baselineLogged:
+            return .baselineLogged(try decoder.decode(BaselineLoggedPayload.self, from: data))
+        case .baselineUpdated:
+            return .baselineUpdated(try decoder.decode(BaselineUpdatedPayload.self, from: data))
+        case .baselineDeleted:
+            return .baselineDeleted(try decoder.decode(BaselineDeletedPayload.self, from: data))
         }
     }
 }
@@ -603,6 +709,12 @@ public struct EventRecord: Codable, Sendable, Equatable, Hashable, Identifiable 
             self.payload = .seriesVisibilityChanged(try c.decode(SeriesVisibilityChangedPayload.self, forKey: .payload))
         case .stageGoalUpdated:
             self.payload = .stageGoalUpdated(try c.decode(StageGoalUpdatedPayload.self, forKey: .payload))
+        case .baselineLogged:
+            self.payload = .baselineLogged(try c.decode(BaselineLoggedPayload.self, forKey: .payload))
+        case .baselineUpdated:
+            self.payload = .baselineUpdated(try c.decode(BaselineUpdatedPayload.self, forKey: .payload))
+        case .baselineDeleted:
+            self.payload = .baselineDeleted(try c.decode(BaselineDeletedPayload.self, forKey: .payload))
         }
     }
 
@@ -630,6 +742,9 @@ public struct EventRecord: Codable, Sendable, Equatable, Hashable, Identifiable 
         case .stageChanged(let p): try c.encode(p, forKey: .payload)
         case .seriesVisibilityChanged(let p): try c.encode(p, forKey: .payload)
         case .stageGoalUpdated(let p): try c.encode(p, forKey: .payload)
+        case .baselineLogged(let p): try c.encode(p, forKey: .payload)
+        case .baselineUpdated(let p): try c.encode(p, forKey: .payload)
+        case .baselineDeleted(let p): try c.encode(p, forKey: .payload)
         }
     }
 }

@@ -327,6 +327,8 @@ public final class AppViewModel {
     public var reviewSchedules: [String: ReviewSchedule] = [:]
     public var companionLogs: [CompanionLogRecord] = []
     public var audioListeningLogs: [AudioListeningSummary] = []
+    public var baselineLogs: [BaselineLogRecord] = []
+    public var baselineBatches: [BaselineBatchSummary] = []
     public var dailyStatsMap: [String: DailyStats] = [:]
     public var folderBindings: [FolderBinding] = []
     public var seriesPreferences: [String: SeriesPreference] = [:]
@@ -579,6 +581,8 @@ public final class AppViewModel {
         self.reviewSchedules = Dictionary(uniqueKeysWithValues: schedules.map { ($0.trackId, $0) })
         self.companionLogs = (try? eventStore.companionLogs(profileId: profile, includeDeleted: false)) ?? []
         self.audioListeningLogs = (try? eventStore.audioListeningSummaries(profileId: profile)) ?? []
+        self.baselineLogs = (try? eventStore.baselineLogs(profileId: profile, includeDeleted: false)) ?? []
+        self.baselineBatches = (try? eventStore.baselineBatches(profileId: profile)) ?? []
 
         let dailyList = (try? eventStore.allDailyStats(profileId: profile)) ?? []
         self.dailyStatsMap = Dictionary(uniqueKeysWithValues: dailyList.map { ($0.logicalDate, $0) })
@@ -847,9 +851,13 @@ public final class AppViewModel {
     }
 
     public func stageProgress(for stageId: String) -> StageProgressStats {
-        let manualMin = companionLogs
+        let companionMin = companionLogs
             .filter { !$0.isDeleted && $0.stageId == stageId }
             .reduce(0) { $0 + $1.durationMin }
+        let baselineMin = baselineLogs
+            .filter { !$0.isDeleted && $0.stageId == stageId }
+            .reduce(0) { $0 + $1.durationMin }
+        let manualMin = companionMin + baselineMin
         let totalSec = stageTotalSecMap[stageId] ?? (manualMin * 60)
         let audioSec = max(0, totalSec - manualMin * 60)
         let target: Int? = (roadmap.stage(id: stageId)?.isBrowseOnly == true) ? nil : targetHours(for: stageId)
@@ -908,9 +916,13 @@ public final class AppViewModel {
     }
 
     public func seriesHours(for seriesId: String) -> (audioHours: Double, manualHours: Double, totalHours: Double) {
-        let manualMin = companionLogs
+        let companionMin = companionLogs
             .filter { !$0.isDeleted && $0.seriesId == seriesId }
             .reduce(0) { $0 + $1.durationMin }
+        let baselineMin = baselineLogs
+            .filter { !$0.isDeleted && $0.seriesId == seriesId }
+            .reduce(0) { $0 + $1.durationMin }
+        let manualMin = companionMin + baselineMin
         let totalSec = seriesTotalSecMap[seriesId] ?? (manualMin * 60)
         let audioSec = max(0, totalSec - manualMin * 60)
         let aHours = Double(audioSec) / 3600.0
@@ -1984,11 +1996,17 @@ public final class AppViewModel {
         return Double(sec) / 3600.0
     }
 
+    public var totalBaselineHours: Double {
+        let mins = baselineLogs.filter { !$0.isDeleted }.reduce(0) { $0 + $1.durationMin }
+        return Double(mins) / 60.0
+    }
+
     public func totalManualHours(range: StatsTimeRange) -> Double {
         let min = dailyStatsMap.values
             .filter { dateFilterMatches($0.logicalDate, range: range) }
             .reduce(0) { $0 + $1.manualMin }
-        return Double(min) / 60.0
+        let baselineHours = (range == .all) ? totalBaselineHours : 0.0
+        return Double(min) / 60.0 + baselineHours
     }
 
     public func totalQualifiedDays(range: StatsTimeRange) -> Int {
@@ -1996,7 +2014,9 @@ public final class AppViewModel {
     }
 
     public func averageDailyMinutes(range: StatsTimeRange) -> Int {
-        let totalHours = totalAudioHours(range: range) + totalManualHours(range: range)
+        // Compute strictly from dailyStatsMap so historical carry-overs never distort daily averages.
+        let filtered = dailyStatsMap.values.filter { dateFilterMatches($0.logicalDate, range: range) }
+        let totalDailyMinutes = filtered.reduce(0.0) { $0 + Double($1.audioSec) / 60.0 + Double($1.manualMin) }
         let days: Double
         switch range {
         case .thisWeek:
@@ -2008,7 +2028,7 @@ public final class AppViewModel {
             let recordedDays = dailyStatsMap.values.filter { $0.totalMinutes > 0 }.count
             days = Double(max(1, recordedDays))
         }
-        return Int((totalHours * 60.0 / days).rounded())
+        return Int((totalDailyMinutes / days).rounded())
     }
 
     public func categoryBreakdown(range: StatsTimeRange) -> [CategoryStatSlice] {
@@ -2027,6 +2047,12 @@ public final class AppViewModel {
         // Custom out-of-library companion logs (seriesId == nil)
         for log in companionLogs where !log.isDeleted && log.seriesId == nil && dateMatchesBounds(log.logicalDate, bounds: bounds) {
             hoursMap[log.categoryKey, default: 0] += Double(log.durationMin) / 60.0
+        }
+        // Custom out-of-library historical baseline logs (seriesId == nil) for `.all`
+        if range == .all {
+            for base in baselineLogs where !base.isDeleted && base.seriesId == nil {
+                hoursMap[base.categoryKey, default: 0] += Double(base.durationMin) / 60.0
+            }
         }
 
         let total = max(0.001, hoursMap.values.reduce(0, +))
@@ -2049,6 +2075,13 @@ public final class AppViewModel {
         for log in companionLogs where !log.isDeleted && dateMatchesBounds(log.logicalDate, bounds: bounds) {
             if let sid = log.seriesId {
                 manualMinBySeries[sid, default: 0] += log.durationMin
+            }
+        }
+        if range == .all {
+            for base in baselineLogs where !base.isDeleted {
+                if let sid = base.seriesId {
+                    manualMinBySeries[sid, default: 0] += base.durationMin
+                }
             }
         }
 
@@ -2084,7 +2117,211 @@ public final class AppViewModel {
         for extra in dynamicExtraSeries {
             appendRow(series: extra, stageId: "stage-extra")
         }
+
+        if range == .all {
+            var customGrouped: [String: (title: String, stageId: String, categoryKey: CategoryKey, minutes: Int)] = [:]
+            for base in baselineLogs where !base.isDeleted && base.seriesId == nil {
+                let key = "\(base.stageId)|\(base.categoryKey.rawValue)|\(base.title)"
+                if var cur = customGrouped[key] {
+                    cur.minutes += base.durationMin
+                    customGrouped[key] = cur
+                } else {
+                    customGrouped[key] = (base.title, base.stageId, base.categoryKey, base.durationMin)
+                }
+            }
+            for (key, entry) in customGrouped {
+                let hrs = Double(entry.minutes) / 60.0
+                if hrs > 0.01 {
+                    rows.append(
+                        SeriesStatRow(
+                            id: "baseline-custom:\(key)",
+                            name: entry.title,
+                            stageId: entry.stageId,
+                            categoryKey: entry.categoryKey,
+                            audioHours: 0,
+                            manualHours: hrs
+                        )
+                    )
+                }
+            }
+        }
+
         return rows.sorted { $0.totalHours > $1.totalHours }
+    }
+
+    // MARK: - Historical Baseline Import, Edit, Undo & Data Export/Restore
+
+    @discardableResult
+    public func commitBaselineImport(items: [IHourParsedItem], source: BaselineSource) -> Int {
+        let selected = items.filter { $0.isSelected && $0.durationMin > 0 }
+        guard !selected.isEmpty else { return 0 }
+
+        let existingFps = (try? eventStore.existingBaselineFingerprints(profileId: settings.profileId)) ?? []
+        let batchId = EventIDGenerator.nextID()
+        var payloads: [EventPayload] = []
+        var totalMin = 0
+
+        for item in selected {
+            if !item.externalFingerprint.isEmpty && existingFps.contains(item.externalFingerprint) {
+                continue
+            }
+            let cleanTitle = item.resolvedTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !cleanTitle.isEmpty else { continue }
+            payloads.append(
+                .baselineLogged(
+                    BaselineLoggedPayload(
+                        batchId: batchId,
+                        source: source,
+                        stageId: item.stageId,
+                        seriesId: item.matchedSeriesId,
+                        categoryKey: item.categoryKey,
+                        durationMin: item.durationMin,
+                        title: cleanTitle,
+                        externalFingerprint: item.externalFingerprint.isEmpty ? nil : item.externalFingerprint
+                    )
+                )
+            )
+            totalMin += item.durationMin
+        }
+
+        guard !payloads.isEmpty else {
+            showToast("所选记录已存在，未重复导入")
+            return 0
+        }
+
+        let created = recordEvents(payloads)
+        let insertedIds = created.map(\.eventId)
+        let hoursStr = String(format: "%.1f", Double(totalMin) / 60.0)
+        showToast("已结转 \(hoursStr) 小时", undoTitle: "撤销") { [weak self] in
+            self?.deleteBaselineLogs(insertedIds)
+        }
+        return created.count
+    }
+
+    @discardableResult
+    public func commitManualStageBaselines(_ stageMinutes: [String: Int]) -> Int {
+        let entries = stageMinutes.filter { $0.value > 0 }
+        guard !entries.isEmpty else { return 0 }
+
+        let batchId = EventIDGenerator.nextID()
+        var payloads: [EventPayload] = []
+        var totalMin = 0
+
+        for stage in orderedStages where !stage.isBrowseOnly {
+            guard let mins = entries[stage.id], mins > 0 else { continue }
+            payloads.append(
+                .baselineLogged(
+                    BaselineLoggedPayload(
+                        batchId: batchId,
+                        source: .manual,
+                        stageId: stage.id,
+                        seriesId: nil,
+                        categoryKey: .storybook,
+                        durationMin: mins,
+                        title: "\(stage.name) 历史结转",
+                        externalFingerprint: nil
+                    )
+                )
+            )
+            totalMin += mins
+        }
+
+        guard !payloads.isEmpty else { return 0 }
+        let created = recordEvents(payloads)
+        let insertedIds = created.map(\.eventId)
+        let hoursStr = String(format: "%.1f", Double(totalMin) / 60.0)
+        showToast("已结转 \(hoursStr) 小时", undoTitle: "撤销") { [weak self] in
+            self?.deleteBaselineLogs(insertedIds)
+        }
+        return created.count
+    }
+
+    public func updateBaselineLog(
+        eventId: String,
+        stageId: String,
+        seriesId: String?,
+        categoryKey: CategoryKey,
+        durationMin: Int,
+        title: String
+    ) {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, durationMin > 0 else { return }
+        recordEvent(
+            .baselineUpdated(
+                BaselineUpdatedPayload(
+                    targetEventId: eventId,
+                    stageId: stageId,
+                    seriesId: seriesId,
+                    categoryKey: categoryKey,
+                    durationMin: durationMin,
+                    title: trimmed
+                )
+            )
+        )
+        showToast("已更新结转记录")
+    }
+
+    public func deleteBaselineLogs(_ eventIds: [String]) {
+        guard !eventIds.isEmpty else { return }
+        recordEvent(.baselineDeleted(BaselineDeletedPayload(targetEventIds: eventIds)))
+        showToast("已撤销结转记录")
+    }
+
+    public func baselineLogs(forBatch batchId: String) -> [BaselineLogRecord] {
+        baselineLogs.filter { !$0.isDeleted && $0.batchId == batchId }
+    }
+
+    public func exportAllDataCSVFile() -> URL? {
+        let csv = DataExportService.exportCSV(
+            audioSummaries: audioListeningLogs,
+            companionLogs: companionLogs,
+            baselineLogs: baselineLogs,
+            tracksById: tracksById,
+            roadmap: roadmap
+        )
+        let filename = "小象听记录-\(todayLogicalDate).csv"
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
+        do {
+            try csv.write(to: url, atomically: true, encoding: .utf8)
+            return url
+        } catch {
+            showToast("导出表格失败")
+            return nil
+        }
+    }
+
+    public func exportEventsJSONLFile() -> URL? {
+        do {
+            let events = try eventStore.allEvents(profileId: settings.profileId)
+            let jsonl = try DataExportService.exportEventsJSONL(events)
+            let filename = "小象听备份-\(todayLogicalDate).jsonl"
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
+            try jsonl.write(to: url, atomically: true, encoding: .utf8)
+            return url
+        } catch {
+            showToast("导出备份失败")
+            return nil
+        }
+    }
+
+    @discardableResult
+    public func importBackupJSONL(from url: URL) -> Int {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let content = try String(contentsOf: url, encoding: .utf8)
+            let inserted = try eventStore.mergeJSONL(content, skipInvalidLines: true)
+            refreshFromStore()
+            if inserted > 0 {
+                showToast("已恢复 \(inserted) 条记录")
+            } else {
+                showToast("数据已是最新")
+            }
+            return inserted
+        } catch {
+            showToast("备份文件无法读取")
+            return 0
+        }
     }
 
     private func dateMatchesBounds(_ date: String, bounds: (start: String?, end: String?)) -> Bool {

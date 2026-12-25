@@ -13,6 +13,7 @@
 2. **`docs/spec/SPEC.md`**：V1.0 功能总纲、Event Sourcing 数据模型（13 种事件 + `profile_id` 预留）、离线 LRU 缓存、内外网 WebDAV 自动切换、小爱音箱（XiaoMusic）轻联动及核心算法。
 3. **`docs/TEST_CASES.md`** + **`shared/fixtures/`**：核心业务场景 Given/When/Then 验收清单与跨端黄金测试集。
 4. **`shared/roadmap_seed.json`** + **`shared/event_schema.json`**：7 阶段种子书目、目录级匹配正则与跨端 JSONL 事件日志 Schema。
+5. **`docs/IDEAS.md`**：功能想法与灵感池（记录待评估点子，追踪 `IDEA → SPEC → 实现` 流转状态）。
 
 ## V1.0 当前特性
 
