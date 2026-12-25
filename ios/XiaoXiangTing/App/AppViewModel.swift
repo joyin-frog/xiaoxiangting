@@ -495,6 +495,54 @@ public final class AppViewModel {
         self.startMoodAutoRefreshLoop()
     }
 
+    /// Deterministic, fully in-memory initializer for SwiftUI snapshot tests & previews.
+    /// Avoids disk I/O, Keychain access, background polling tasks, and widget/Live Activity side effects.
+    public init(snapshotMood: SkyMood, referenceLogicalDate: String = "2026-12-20") {
+        let loadedSeed = Self.loadRoadmapSeedFromBundle()
+        self.roadmap = loadedSeed
+        self.nasMatcher = NASMatcher(seed: loadedSeed)
+
+        let store = try! EventStore.inMemory()
+        self.eventStore = store
+
+        var snapSettings = AppSettings()
+        snapSettings.onboardingCompleted = true
+        switch snapshotMood {
+        case .morning: snapSettings.appearancePreference = .morning
+        case .afternoon: snapSettings.appearancePreference = .afternoon
+        case .night: snapSettings.appearancePreference = .night
+        }
+        self.settings = snapSettings
+        self.keychainStore = KeychainStore()
+        self.endpointResolver = EndpointResolver(configuration: EndpointConfiguration(settings: snapSettings, password: nil))
+        self.eventSyncService = EventSyncService(eventStore: store, deviceId: snapSettings.deviceId)
+        self.iCloudSyncService = ICloudEventSyncService(eventStore: store, deviceId: snapSettings.deviceId)
+        self.iCloudAvailability = .unavailable(reason: "")
+        self.baiduPanClient = BaiduPanClient()
+        self.localLibraryManager = nil
+        self.offlineCacheManager = nil
+        self.audioPlayerEngine = AudioPlayerEngine(
+            cacheManager: nil,
+            endpointResolver: self.endpointResolver,
+            autoCacheWhilePlaying: false,
+            rolloverHour: snapSettings.rolloverHour
+        )
+
+        self.todayLogicalDate = referenceLogicalDate
+        self.currentMood = snapshotMood
+        self.showOnboarding = false
+        self.isDemoMode = true
+        self.networkMode = .lan
+
+        self.seedDemoExperienceIntoStore()
+        self.refreshFromStore()
+        self.currentTrackId = self.todayQueue.first?.id ?? self.tracks.first?.id
+        if let first = self.currentTrack {
+            self.durationSec = Double(max(1, first.durationSec))
+            self.currentSec = min(42, self.durationSec * 0.15)
+        }
+    }
+
     // MARK: - Core Store Refresh & Event Helpers
 
     private func refreshFromStore() {

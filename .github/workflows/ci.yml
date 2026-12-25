@@ -33,7 +33,7 @@ jobs:
           diff -u shared/roadmap_seed.json ios/XiaoXiangTing/Resources/roadmap_seed.json
 
   ios-ci:
-    name: Lint Plists, Test Core & Build (iOS)
+    name: Lint, Test Core, Build & UI Snapshots (iOS)
     needs: validate-contracts
     runs-on: macos-latest
     steps:
@@ -52,16 +52,120 @@ jobs:
         working-directory: ios/XiaoXiangTingCore
         run: swift test
 
-      - name: Show Xcode version
-        run: xcodebuild -version
+      - name: Show Xcode version & select iPhone Simulator
+        id: sim
+        run: |
+          xcodebuild -version
+          SIM_INFO=$(python3 - <<'PY'
+          import json, subprocess, sys
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
+          candidates = []
+          for runtime, devices in data.get("devices", {}).items():
+              if "iOS" not in runtime:
+                  continue
+              for d in devices:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      name = d["name"]
+                      if "16 Pro" in name and "Max" not in name:
+                          score = 100
+                      elif "16" in name and "Plus" not in name and "Max" not in name:
+                          score = 90
+                      elif "15 Pro" in name and "Max" not in name:
+                          score = 80
+                      elif "15" in name:
+                          score = 70
+                      else:
+                          score = 50
+                      candidates.append((runtime, score, d["udid"], name))
+          candidates.sort(key=lambda x: (x[0], x[1]), reverse=True)
+          if not candidates:
+              sys.exit("No available iOS iPhone Simulator found")
+          best = candidates[0]
+          print(f"{best[2]}|{best[3]}|{best[0]}")
+          PY
+          )
+          SIM_ID="${SIM_INFO%%|*}"
+          REST="${SIM_INFO#*|}"
+          SIM_NAME="${REST%%|*}"
+          echo "Selected Simulator: $SIM_NAME ($SIM_ID)"
+          echo "udid=$SIM_ID" >> "$GITHUB_OUTPUT"
+          echo "name=$SIM_NAME" >> "$GITHUB_OUTPUT"
 
-      - name: Build XiaoXiangTing for Simulator (unsigned)
+      - name: Build App, WidgetExtension & Run SwiftUI Snapshot Tests
         run: |
           set -o pipefail
-          xcodebuild \
+          SNAP_DIR="$RUNNER_TEMP/xxt-snapshots"
+          mkdir -p "$SNAP_DIR"
+          TEST_RUNNER_XXT_SNAPSHOT_DIR="$SNAP_DIR" xcodebuild \
             -project ios/XiaoXiangTing.xcodeproj \
-            -scheme XiaoXiangTing \
+            -scheme XiaoXiangTingSnapshots \
             -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -resultBundlePath "$RUNNER_TEMP/XiaoXiangTingSnapshots.xcresult" \
             CODE_SIGNING_ALLOWED=NO \
-            build
+            test
+
+      - name: Build Snapshot Gallery & Step Summary
+        run: |
+          SNAP_DIR="$RUNNER_TEMP/xxt-snapshots"
+          COUNT=$(find "$SNAP_DIR" -maxdepth 1 -name '*.png' | wc -l | tr -d ' ')
+          echo "Generated $COUNT snapshot PNGs in $SNAP_DIR"
+          ls -lh "$SNAP_DIR"
+          if [ "$COUNT" -lt 10 ]; then
+            echo "::error::Expected at least 10 snapshot PNGs, got $COUNT"
+            exit 1
+          fi
+          python3 - "$SNAP_DIR" <<'PY'
+          import glob, html, os, sys
+          snap_dir = sys.argv[1]
+          files = sorted(os.path.basename(p) for p in glob.glob(os.path.join(snap_dir, "*.png")))
+          cards = []
+          for fn in files:
+              size_kb = os.path.getsize(os.path.join(snap_dir, fn)) // 1024
+              label = html.escape(fn.replace(".png", ""))
+              cards.append(
+                  f'<figure><figcaption>{label} ({size_kb} KB)</figcaption>'
+                  f'<img src="{html.escape(fn)}" alt="{label}" loading="lazy"></figure>'
+              )
+          page = f"""<!doctype html>
+          <html lang="zh-CN">
+          <head>
+            <meta charset="utf-8">
+            <title>XiaoXiangTing SwiftUI Snapshots</title>
+            <style>
+              body {{ font-family: -apple-system, BlinkMacSystemFont, sans-serif; margin: 24px; background: #f8fafc; color: #0f172a; }}
+              h1 {{ font-size: 20px; margin-bottom: 16px; }}
+              .grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }}
+              figure {{ margin: 0; background: #fff; border-radius: 16px; padding: 12px; box-shadow: 0 4px 16px rgba(15,23,42,0.08); }}
+              figcaption {{ font-size: 13px; font-weight: 600; margin-bottom: 8px; color: #334155; }}
+              img {{ width: 100%; height: auto; border-radius: 12px; display: block; border: 1px solid #e2e8f0; }}
+            </style>
+          </head>
+          <body>
+            <h1>XiaoXiangTing iOS SwiftUI Snapshots ({len(files)} screens)</h1>
+            <div class="grid">{''.join(cards)}</div>
+          </body>
+          </html>"""
+          open(os.path.join(snap_dir, "index.html"), "w", encoding="utf-8").write(page)
+          PY
+          {
+            echo "### iOS SwiftUI Snapshots (${{ steps.sim.outputs.name }})"
+            echo ""
+            echo "| Snapshot | Size |"
+            echo "| :--- | ---: |"
+            for f in "$SNAP_DIR"/*.png; do
+              name=$(basename "$f")
+              size=$(du -h "$f" | awk '{print $1}')
+              echo "| \`$name\` | $size |"
+            done
+            echo ""
+            echo "Download the \`ios-ui-snapshots\` artifact and open \`index.html\` (or any PNG) to review all screens."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload UI Snapshot Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-ui-snapshots
+          path: ${{ runner.temp }}/xxt-snapshots
+          retention-days: 14
+          if-no-files-found: error
