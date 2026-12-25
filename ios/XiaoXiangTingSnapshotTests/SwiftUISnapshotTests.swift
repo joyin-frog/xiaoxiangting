@@ -68,11 +68,12 @@ final class SwiftUISnapshotTests: XCTestCase {
             try capture(CalendarStatsView(vm: vm), mood: .afternoon, name: "07_stats_distribution_afternoon")
         }
 
-        // 8. Companion Timer / Manual Log Launcher (Morning)
+        // 8. Companion Timer / Manual Log Launcher (Morning, presented over RootTabView as on device)
         do {
             let vm = AppViewModel(snapshotMood: .morning, referenceLogicalDate: Self.referenceDate)
+            vm.selectedTab = .today
             vm.companionOverlayMode = .launcher(prefillSeriesId: nil, initialTab: .timer)
-            try capture(CompanionTimerSheet(vm: vm), mood: .morning, name: "08_companion_timer_morning")
+            try capture(RootTabView(vm: vm), mood: .morning, name: "08_companion_timer_morning")
         }
 
         // 9. Mine / Settings Dashboard (Morning)
