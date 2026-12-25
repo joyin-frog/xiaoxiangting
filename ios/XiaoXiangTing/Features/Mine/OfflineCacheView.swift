@@ -378,7 +378,7 @@ public struct OfflineCacheView: View {
                 switch buttonMorphState {
                 case .idle:
                     Capsule()
-                        .fill(isQueueEmpty ? AnyShapeStyle(palette.textTertiary.opacity(0.35)) : AnyShapeStyle(palette.accentGradient))
+                        .fill(isQueueEmpty ? AnyShapeStyle(palette.textMuted.opacity(0.6)) : AnyShapeStyle(palette.accentGradient))
                 case .downloading:
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
