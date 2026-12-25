@@ -244,11 +244,11 @@ final class EventReplayAndStoreTests: XCTestCase {
 
         let baseTs: Int64 = 1_766_500_000_000
         let allEvents: [EventRecord] = [
-            EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 1, payload: .trackListened(
+            EventRecord(eventId: "listened-evt-1", deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 1, payload: .trackListened(
                 TrackListenedPayload(trackId: "t1", stageId: "stage-1", seriesId: "r1-wow-s1-3", effectiveSec: 300, completionRatio: 0.9, sourceType: .daily, deviceMode: .local)
             )),
             EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 2, payload: .trackListenedDeleted(
-                TrackListenedDeletedPayload(targetLogicalDate: "2026-12-23", trackId: "t1")
+                TrackListenedDeletedPayload(targetEventIds: ["listened-evt-1"])
             )),
             EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 3, payload: .trackReadToggled(
                 TrackReadToggledPayload(trackId: "t1", isRead: true)
@@ -373,14 +373,14 @@ final class EventReplayAndStoreTests: XCTestCase {
             profileId: "kid-a",
             deviceId: "dev-1",
             logicalDate: "2026-12-20",
-            payload: .trackMarkedRead(TrackMarkedReadPayload(trackId: "t-webdav", isRead: true))
+            payload: .trackReadToggled(TrackReadToggledPayload(trackId: "t-webdav", isRead: true))
         ))
         try store.appendEvent(EventRecord(
             eventId: EventIDGenerator.nextID(),
             profileId: "kid-b",
             deviceId: "dev-1",
             logicalDate: "2026-12-21",
-            payload: .trackMarkedRead(TrackMarkedReadPayload(trackId: "t-webdav", isRead: true))
+            payload: .trackReadToggled(TrackReadToggledPayload(trackId: "t-webdav", isRead: true))
         ))
         XCTAssertEqual(try store.reviewSchedule(trackId: "t-webdav", profileId: "kid-a")?.nextDueDate, "2026-12-21")
         XCTAssertEqual(try store.reviewSchedule(trackId: "t-webdav", profileId: "kid-b")?.nextDueDate, "2026-12-22")
