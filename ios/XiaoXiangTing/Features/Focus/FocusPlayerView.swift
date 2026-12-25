@@ -52,11 +52,8 @@ public struct FocusPlayerView: View {
             }
             .padding(.horizontal, AppSpacing.pageHorizontal)
             .padding(.bottom, vm.companionTimer.isActive ? 168 : 102)
-            .safeAreaPadding(.vertical)
             .animation(reduceMotion ? AppSpring.xswap : AppSpring.soft, value: vm.companionTimer.isActive)
         }
-        .ignoresSafeArea()
-        .clipShape(RoundedRectangle(cornerRadius: downProgress * 32, style: .continuous))
         .scaleEffect(1.0 - downProgress * 0.04, anchor: .bottom)
         .offset(y: playerDragOffsetY)
         .gesture(

@@ -93,7 +93,6 @@ public struct CompanionTimerSheet: View {
 
     private func launcherView() -> some View {
         let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        let dragProgress = min(1.0, max(0.0, launcherDragOffsetY / 260.0))
 
         return ZStack {
             palette.canvas.ignoresSafeArea()
@@ -267,7 +266,6 @@ public struct CompanionTimerSheet: View {
                 .background(palette.canvas)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: dragProgress * 28, style: .continuous))
         .offset(y: max(0, launcherDragOffsetY))
     }
 
@@ -1123,7 +1121,6 @@ public struct CompanionTimerSheet: View {
                     .padding(.bottom, 26)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: min(1.0, max(0.0, runningDragOffsetY / 260.0)) * 32, style: .continuous))
             .scaleEffect(1.0 - min(1.0, max(0.0, runningDragOffsetY / 260.0)) * 0.04, anchor: .bottom)
             .offset(y: max(0, runningDragOffsetY))
             .gesture(
