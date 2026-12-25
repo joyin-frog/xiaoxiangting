@@ -652,6 +652,103 @@ public struct CompanionLogRecord: Codable, Sendable, Equatable, Hashable, Identi
     }
 }
 
+public enum BaselineSource: String, Codable, Sendable, CaseIterable, Identifiable, Hashable {
+    case ihourOCR = "ihour_ocr"
+    case manual = "manual"
+    case csv = "csv"
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .ihourOCR: return "iHour 截图"
+        case .manual: return "手动结转"
+        case .csv: return "表格导入"
+        }
+    }
+}
+
+public struct BaselineLogRecord: Codable, Sendable, Equatable, Hashable, Identifiable {
+    public var id: String { eventId }
+    public var eventId: String
+    public var profileId: String
+    public var batchId: String
+    public var source: BaselineSource
+    public var stageId: String
+    public var seriesId: String?
+    public var categoryKey: CategoryKey
+    public var durationMin: Int
+    public var title: String
+    public var externalFingerprint: String?
+    public var isDeleted: Bool
+    public var createdAt: Int64
+    public var updatedAt: Int64
+
+    public var durationHours: Double {
+        Double(durationMin) / 60.0
+    }
+
+    public init(
+        eventId: String,
+        profileId: String = "default",
+        batchId: String,
+        source: BaselineSource = .manual,
+        stageId: String,
+        seriesId: String? = nil,
+        categoryKey: CategoryKey = .storybook,
+        durationMin: Int,
+        title: String,
+        externalFingerprint: String? = nil,
+        isDeleted: Bool = false,
+        createdAt: Int64 = Int64(Date().timeIntervalSince1970 * 1000),
+        updatedAt: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
+    ) {
+        self.eventId = eventId
+        self.profileId = profileId
+        self.batchId = batchId
+        self.source = source
+        self.stageId = stageId
+        self.seriesId = seriesId
+        self.categoryKey = categoryKey
+        self.durationMin = max(1, durationMin)
+        self.title = title
+        self.externalFingerprint = externalFingerprint
+        self.isDeleted = isDeleted
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+}
+
+public struct BaselineBatchSummary: Codable, Sendable, Equatable, Hashable, Identifiable {
+    public var id: String { batchId }
+    public var batchId: String
+    public var source: BaselineSource
+    public var itemCount: Int
+    public var totalMinutes: Int
+    public var createdAt: Int64
+    public var eventIds: [String]
+
+    public var totalHours: Double {
+        Double(totalMinutes) / 60.0
+    }
+
+    public init(
+        batchId: String,
+        source: BaselineSource,
+        itemCount: Int,
+        totalMinutes: Int,
+        createdAt: Int64,
+        eventIds: [String]
+    ) {
+        self.batchId = batchId
+        self.source = source
+        self.itemCount = itemCount
+        self.totalMinutes = totalMinutes
+        self.createdAt = createdAt
+        self.eventIds = eventIds
+    }
+}
+
 /// Aggregated per-track audio listening summary for a given logical date (collapsing
 /// 30-second incremental checkpoints into one clean row with exact underlying `eventIds`).
 public struct AudioListeningSummary: Codable, Sendable, Equatable, Hashable, Identifiable {

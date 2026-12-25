@@ -36,6 +36,8 @@
 		F4F9C6C083DC67B05A27C1AD /* AppViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 968B9AE1D81D34149C4CC63B /* AppViewModel.swift */; };
 		B20000010000000000000001 /* SwiftUISnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000010000000000000001 /* SwiftUISnapshotTests.swift */; };
 		B20000010000000000000002 /* XiaoXiangTingCore in Frameworks */ = {isa = PBXBuildFile; productRef = B70000010000000000000001 /* XiaoXiangTingCore */; };
+		C20000010000000000000001 /* IHourVisionRecognizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000010000000000000001 /* IHourVisionRecognizer.swift */; };
+		C20000010000000000000002 /* DataTransferView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000010000000000000002 /* DataTransferView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -102,6 +104,8 @@
 		E0CB392FE0FE25FCC46960CF /* RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RootTabView.swift; path = XiaoXiangTing/App/RootTabView.swift; sourceTree = SOURCE_ROOT; };
 		B10000010000000000000001 /* SwiftUISnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SwiftUISnapshotTests.swift; path = XiaoXiangTingSnapshotTests/SwiftUISnapshotTests.swift; sourceTree = SOURCE_ROOT; };
 		B10000010000000000000002 /* XiaoXiangTingSnapshotTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = XiaoXiangTingSnapshotTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C10000010000000000000001 /* IHourVisionRecognizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IHourVisionRecognizer.swift; path = XiaoXiangTing/Features/Mine/IHourVisionRecognizer.swift; sourceTree = SOURCE_ROOT; };
+		C10000010000000000000002 /* DataTransferView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DataTransferView.swift; path = XiaoXiangTing/Features/Mine/DataTransferView.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -226,6 +230,8 @@
 			children = (
 				219124DE238C95FC6CBE6D8C /* MineView.swift */,
 				400D055AACDB78F0E59E8BBF /* OfflineCacheView.swift */,
+				C10000010000000000000001 /* IHourVisionRecognizer.swift */,
+				C10000010000000000000002 /* DataTransferView.swift */,
 			);
 			name = Mine;
 			sourceTree = "<group>";
@@ -459,6 +465,8 @@
 				62919C673C6F1A61FB306FB2 /* SharePosterView.swift in Sources */,
 				2F814BB320DA65B9A00A3DE4 /* MineView.swift in Sources */,
 				94304FC235A8BDB58497AD67 /* OfflineCacheView.swift in Sources */,
+				C20000010000000000000001 /* IHourVisionRecognizer.swift in Sources */,
+				C20000010000000000000002 /* DataTransferView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

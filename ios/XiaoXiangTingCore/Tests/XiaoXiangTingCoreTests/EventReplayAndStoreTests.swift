@@ -282,6 +282,15 @@ final class EventReplayAndStoreTests: XCTestCase {
             )),
             EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 13, payload: .stageGoalUpdated(
                 StageGoalUpdatedPayload(stageId: "stage-2", targetHoursMin: 120)
+            )),
+            EventRecord(eventId: "base-evt-1", deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 14, payload: .baselineLogged(
+                BaselineLoggedPayload(batchId: "batch-1", source: .ihourOCR, stageId: "stage-1", seriesId: "r1-wow-s1-3", categoryKey: .animation, durationMin: 90, title: "Wow English", externalFingerprint: "ihour:stage-1:wowenglish:90")
+            )),
+            EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 15, payload: .baselineUpdated(
+                BaselineUpdatedPayload(targetEventId: "base-evt-1", stageId: "stage-1", seriesId: "r1-wow-s1-3", categoryKey: .animation, durationMin: 120, title: "Wow English S1-3")
+            )),
+            EventRecord(deviceId: "dev1", logicalDate: "2026-12-23", createdAt: baseTs + 16, payload: .baselineDeleted(
+                BaselineDeletedPayload(targetEventIds: ["base-evt-1"])
             ))
         ]
 
@@ -309,13 +318,13 @@ final class EventReplayAndStoreTests: XCTestCase {
                 )
             ])
             let inserted = try store.mergeEvents(decoded)
-            XCTAssertEqual(inserted, 13)
+            XCTAssertEqual(inserted, EventType.allCases.count)
         }
 
         // Reopen DB from disk and verify projections persisted
         do {
             let reopened = try EventStore(path: dbPath)
-            XCTAssertEqual(try reopened.allEvents().count, 13)
+            XCTAssertEqual(try reopened.allEvents().count, EventType.allCases.count)
             let track = try XCTUnwrap(reopened.track(id: "t1"))
             XCTAssertTrue(track.isFavorite)
             XCTAssertTrue(track.isRead)
@@ -324,6 +333,7 @@ final class EventReplayAndStoreTests: XCTestCase {
             XCTAssertEqual(try reopened.stageGoal(stageId: "stage-2"), 120)
             XCTAssertTrue(try reopened.hiddenSeriesIds().contains("r1-peppa"))
             XCTAssertTrue(try reopened.companionLogs(includeDeleted: false).isEmpty)
+            XCTAssertTrue(try reopened.baselineLogs(includeDeleted: false).isEmpty)
         }
     }
 

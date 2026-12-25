@@ -29,7 +29,10 @@
         "folder_bound",
         "stage_changed",
         "series_visibility_changed",
-        "stage_goal_updated"
+        "stage_goal_updated",
+        "baseline_logged",
+        "baseline_updated",
+        "baseline_deleted"
       ]
     },
     "logical_date": {
@@ -260,6 +263,64 @@
             "properties": {
               "stage_id": { "type": "string" },
               "target_hours_min": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "baseline_logged" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["batch_id", "source", "stage_id", "category_key", "duration_min", "title"],
+            "properties": {
+              "batch_id": { "type": "string", "minLength": 1 },
+              "source": { "type": "string", "enum": ["ihour_ocr", "manual", "csv"] },
+              "stage_id": { "type": "string", "minLength": 1 },
+              "series_id": { "type": ["string", "null"] },
+              "category_key": { "type": "string", "enum": ["animation", "storybook", "graded", "app", "explore"] },
+              "duration_min": { "type": "integer", "minimum": 1 },
+              "title": { "type": "string", "minLength": 1 },
+              "external_fingerprint": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "baseline_updated" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["target_event_id", "stage_id", "category_key", "duration_min", "title"],
+            "properties": {
+              "target_event_id": { "type": "string", "minLength": 1 },
+              "stage_id": { "type": "string", "minLength": 1 },
+              "series_id": { "type": ["string", "null"] },
+              "category_key": { "type": "string", "enum": ["animation", "storybook", "graded", "app", "explore"] },
+              "duration_min": { "type": "integer", "minimum": 1 },
+              "title": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "baseline_deleted" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": ["target_event_ids"],
+            "properties": {
+              "target_event_ids": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string" }
+              }
             }
           }
         }

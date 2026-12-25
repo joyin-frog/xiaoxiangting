@@ -310,6 +310,42 @@ public struct MineView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+
+                Divider()
+                    .overlay(palette.borderHairline)
+                    .padding(.leading, 52)
+
+                NavigationLink {
+                    DataTransferView(vm: vm)
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "arrow.up.arrow.down.circle")
+                            .font(.system(size: 16.5, weight: .medium))
+                            .foregroundStyle(palette.textSecondary)
+                            .frame(width: 24)
+
+                        Text("导入与导出")
+                            .font(AppTypography.bodyCard)
+                            .foregroundStyle(palette.textPrimary)
+
+                        Spacer()
+
+                        HStack(spacing: 4) {
+                            if vm.totalBaselineHours > 0.05 {
+                                Text("\(formatHours(vm.totalBaselineHours))h")
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .monospacedDigit()
+                            }
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 11.5, weight: .semibold))
+                        }
+                        .foregroundStyle(palette.textSecondary)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 14)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
             .background(
                 RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
