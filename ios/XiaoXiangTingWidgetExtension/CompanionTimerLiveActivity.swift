@@ -44,7 +44,7 @@ public struct CompanionTimerLiveActivity: Widget {
                                 Circle()
                                     .fill(isRunning ? Color(red: 0.29, green: 0.87, blue: 0.50) : Color.orange)
                                     .frame(width: 6, height: 6)
-                                Text(isRunning ? "陪读计时中" : "已暂停")
+                                Text(isRunning ? (context.state.isCountdown ? "倒计时中" : "阅读计时中") : "已暂停")
                                     .font(.system(size: 11, weight: .semibold))
                                     .foregroundStyle(.white.opacity(0.75))
                                 if context.state.checkedBookCount > 0 {
@@ -135,7 +135,22 @@ public struct CompanionTimerLiveActivity: Widget {
         fontSize: CGFloat,
         color: Color
     ) -> some View {
-        if state.isRunning {
+        if state.isCountdown {
+            if state.isRunning,
+               let endDate = state.countdownEndDate,
+               endDate > state.effectiveStartDate,
+               endDate > Date() {
+                Text(timerInterval: state.effectiveStartDate...endDate, countsDown: true)
+                    .font(.system(size: fontSize, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(color)
+            } else {
+                Text(WidgetClockFormat.mmss(state.remainingSec))
+                    .font(.system(size: fontSize, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(color)
+            }
+        } else if state.isRunning {
             Text(state.effectiveStartDate, style: .timer)
                 .font(.system(size: fontSize, weight: .bold, design: .rounded))
                 .monospacedDigit()
@@ -223,7 +238,7 @@ private struct CompanionLockScreenBanner: View {
                             .foregroundStyle(.white)
                             .lineLimit(1)
 
-                        Text(state.isRunning ? "计时中" : "已暂停")
+                        Text(state.isRunning ? (state.isCountdown ? "倒计时" : "计时中") : "已暂停")
                             .font(.system(size: 10.5, weight: .bold))
                             .foregroundStyle(state.isRunning ? Color(red: 0.45, green: 0.95, blue: 0.65) : Color(red: 1.0, green: 0.80, blue: 0.35))
                             .padding(.horizontal, 7)
@@ -249,7 +264,25 @@ private struct CompanionLockScreenBanner: View {
 
                 Spacer(minLength: 4)
 
-                if state.isRunning {
+                if state.isCountdown {
+                    if state.isRunning,
+                       let endDate = state.countdownEndDate,
+                       endDate > state.effectiveStartDate,
+                       endDate > Date() {
+                        Text(timerInterval: state.effectiveStartDate...endDate, countsDown: true)
+                            .font(.system(size: 24, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.trailing)
+                            .fixedSize()
+                    } else {
+                        Text(WidgetClockFormat.mmss(state.remainingSec))
+                            .font(.system(size: 24, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(state.isRunning ? .white : Color(red: 1.0, green: 0.82, blue: 0.42))
+                            .fixedSize()
+                    }
+                } else if state.isRunning {
                     Text(state.effectiveStartDate, style: .timer)
                         .font(.system(size: 24, weight: .bold, design: .rounded))
                         .monospacedDigit()

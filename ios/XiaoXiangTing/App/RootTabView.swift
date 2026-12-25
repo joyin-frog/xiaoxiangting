@@ -108,7 +108,9 @@ public struct RootTabView: View {
                     miniCurrentSec: vm.currentSec,
                     miniDurationSec: vm.durationSec,
                     timerTitle: vm.companionTimer.title,
-                    timerElapsedSec: vm.companionTimerElapsedSec,
+                    timerElapsedSec: vm.companionTimer.isCountdown
+                        ? max(0, (vm.companionTimer.countdownTargetSec ?? 0) - vm.companionTimerElapsedSec)
+                        : vm.companionTimerElapsedSec,
                     onSelectTab: { tab in
                         withAnimation(reduceMotion ? AppSpring.xswap : AppSpring.soft) {
                             vm.selectedTab = tab

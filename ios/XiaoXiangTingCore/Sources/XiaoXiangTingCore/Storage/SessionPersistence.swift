@@ -54,6 +54,7 @@ public struct PersistedCompanionTimerState: Codable, Equatable, Sendable {
     public var categoryKey: CategoryKey
     public var title: String
     public var isCustom: Bool
+    public var countdownTargetSec: Int?
     public var checkedTrackIds: [String]
     public var sessionCreatedAt: Date
     public var lastUpdatedAt: Date
@@ -69,6 +70,7 @@ public struct PersistedCompanionTimerState: Codable, Equatable, Sendable {
         categoryKey: CategoryKey = .storybook,
         title: String = "",
         isCustom: Bool = false,
+        countdownTargetSec: Int? = nil,
         checkedTrackIds: [String] = [],
         sessionCreatedAt: Date = Date(),
         lastUpdatedAt: Date = Date()
@@ -83,9 +85,19 @@ public struct PersistedCompanionTimerState: Codable, Equatable, Sendable {
         self.categoryKey = categoryKey
         self.title = title
         self.isCustom = isCustom
+        if let target = countdownTargetSec, target > 0 {
+            self.countdownTargetSec = target
+        } else {
+            self.countdownTargetSec = nil
+        }
         self.checkedTrackIds = checkedTrackIds
         self.sessionCreatedAt = sessionCreatedAt
         self.lastUpdatedAt = lastUpdatedAt
+    }
+
+    public var isCountdown: Bool {
+        if let target = countdownTargetSec, target > 0 { return true }
+        return false
     }
 
     /// Wall-clock elapsed seconds at `now`. Never drifts across lock screen or app kill.
@@ -94,7 +106,21 @@ public struct PersistedCompanionTimerState: Codable, Equatable, Sendable {
         if isRunning, let start = startedAt {
             total += max(0, now.timeIntervalSince(start))
         }
-        return Int(total.rounded(.down))
+        let raw = Int(total.rounded(.down))
+        if let target = countdownTargetSec, target > 0 {
+            return min(target, raw)
+        }
+        return raw
+    }
+
+    public func remainingSeconds(at now: Date = Date()) -> Int {
+        guard let target = countdownTargetSec, target > 0 else { return 0 }
+        return max(0, target - elapsedSeconds(at: now))
+    }
+
+    public func isCountdownCompleted(at now: Date = Date()) -> Bool {
+        guard let target = countdownTargetSec, target > 0 else { return false }
+        return elapsedSeconds(at: now) >= target
     }
 
     /// Anchor date for SwiftUI `Text(effectiveStartDate, style: .timer)` so live counting
@@ -104,6 +130,15 @@ public struct PersistedCompanionTimerState: Codable, Equatable, Sendable {
             return start.addingTimeInterval(-max(0, accumulatedSec))
         }
         return now.addingTimeInterval(-max(0, accumulatedSec))
+    }
+
+    /// Wall-clock target end date for countdown Live Activity / Widget `Text(timerInterval:countsDown:)`.
+    public func countdownEndDate(at now: Date = Date()) -> Date? {
+        guard let target = countdownTargetSec, target > 0 else { return nil }
+        if isRunning {
+            return effectiveStartDate(at: now).addingTimeInterval(TimeInterval(target))
+        }
+        return now.addingTimeInterval(TimeInterval(remainingSeconds(at: now)))
     }
 
     /// Whether the session has exceeded the forgot-to-stop guardrail (default 3 hours).
@@ -121,6 +156,9 @@ public struct PersistedCompanionTimerState: Codable, Equatable, Sendable {
         if let start = startedAt {
             accumulatedSec = max(0, accumulatedSec) + max(0, now.timeIntervalSince(start))
         }
+        if let target = countdownTargetSec, target > 0 {
+            accumulatedSec = min(TimeInterval(target), accumulatedSec)
+        }
         startedAt = nil
         isRunning = false
         lastUpdatedAt = now
@@ -128,7 +166,7 @@ public struct PersistedCompanionTimerState: Codable, Equatable, Sendable {
 
     /// Resumes a paused timer from `now`, preserving `accumulatedSec`.
     public mutating func resume(at now: Date = Date()) {
-        guard isActive, !isRunning else { return }
+        guard isActive, !isRunning, !isCountdownCompleted(at: now) else { return }
         startedAt = now
         isRunning = true
         lastUpdatedAt = now

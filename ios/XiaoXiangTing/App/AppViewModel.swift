@@ -174,6 +174,7 @@ public struct CompanionTimerState: Equatable, Sendable {
             categoryKey: categoryKey,
             title: title,
             isCustom: isCustom,
+            countdownTargetSec: countdownTargetSec,
             checkedTrackIds: Array(checkedTrackIds).sorted(),
             sessionCreatedAt: sessionCreatedAt,
             lastUpdatedAt: now
@@ -192,6 +193,7 @@ public struct CompanionTimerState: Equatable, Sendable {
         state.categoryKey = persisted.categoryKey
         state.title = persisted.title
         state.isCustom = persisted.isCustom
+        state.countdownTargetSec = persisted.countdownTargetSec
         state.checkedTrackIds = Set(persisted.checkedTrackIds)
         state.sessionCreatedAt = persisted.sessionCreatedAt
         return state
@@ -1712,10 +1714,13 @@ public final class AppViewModel {
 
     private func applyCompanionTimerPauseMutation() -> Bool {
         guard companionTimer.isActive else { return false }
+        let now = Date()
         if companionTimer.isRunning {
-            let now = Date()
             if let start = companionTimer.startedAt {
                 companionTimer.accumulatedSec += max(0, now.timeIntervalSince(start))
+            }
+            if let target = companionTimer.countdownTargetSec, target > 0 {
+                companionTimer.accumulatedSec = min(TimeInterval(target), companionTimer.accumulatedSec)
             }
             companionTimer.startedAt = nil
             companionTimer.isRunning = false
@@ -1723,7 +1728,8 @@ public final class AppViewModel {
             companionTickerTask?.cancel()
             companionTickerTask = nil
         } else {
-            companionTimer.startedAt = Date()
+            guard !companionTimer.isCountdownCompleted(at: now) else { return false }
+            companionTimer.startedAt = now
             companionTimer.isRunning = true
             startCompanionTicker()
         }
@@ -2533,31 +2539,52 @@ public final class AppViewModel {
         // Reconcile companion timer with persisted truth (covers Lock Screen Live Activity pause/resume
         // performed while the app was suspended or backgrounded).
         var syncedWidgets = false
+        let now = Date()
         if let persisted = sessionPersistence.loadCompanionTimer(), persisted.isActive {
             let restored = CompanionTimerState.from(persisted)
             if !companionTimer.isActive
                 || companionTimer.sessionId != restored.sessionId
                 || companionTimer.isRunning != restored.isRunning
                 || abs(companionTimer.accumulatedSec - restored.accumulatedSec) > 0.5
-                || companionTimer.startedAt != restored.startedAt {
+                || companionTimer.startedAt != restored.startedAt
+                || companionTimer.countdownTargetSec != restored.countdownTargetSec {
                 companionTimer = restored
             }
-            companionTimerElapsedSec = companionTimer.elapsedSeconds(at: Date())
-            if companionTimer.isRunning {
+            companionTimerElapsedSec = companionTimer.elapsedSeconds(at: now)
+            if companionTimer.isCountdownCompleted(at: now) {
+                companionTickerTask?.cancel()
+                companionTickerTask = nil
+                if companionOverlayMode != .finish {
+                    openCompanionTimerFinish()
+                } else {
+                    persistCompanionTimerAndSyncLiveActivity()
+                }
+            } else if companionTimer.isRunning {
                 startCompanionTicker()
+                persistCompanionTimerAndSyncLiveActivity()
             } else {
                 companionTickerTask?.cancel()
                 companionTickerTask = nil
+                persistCompanionTimerAndSyncLiveActivity()
             }
-            persistCompanionTimerAndSyncLiveActivity()
             syncedWidgets = true
         } else if companionTimer.isActive {
             // Re-sync wall-clock display & Live Activity after waking from lock screen
-            companionTimerElapsedSec = companionTimer.elapsedSeconds(at: Date())
-            if companionTimer.isRunning {
-                startCompanionTicker()
+            companionTimerElapsedSec = companionTimer.elapsedSeconds(at: now)
+            if companionTimer.isCountdownCompleted(at: now) {
+                companionTickerTask?.cancel()
+                companionTickerTask = nil
+                if companionOverlayMode != .finish {
+                    openCompanionTimerFinish()
+                } else {
+                    persistCompanionTimerAndSyncLiveActivity()
+                }
+            } else {
+                if companionTimer.isRunning {
+                    startCompanionTicker()
+                }
+                persistCompanionTimerAndSyncLiveActivity()
             }
-            persistCompanionTimerAndSyncLiveActivity()
             syncedWidgets = true
         }
 
@@ -2631,14 +2658,24 @@ public final class AppViewModel {
     private func restorePersistedSessionState() {
         // 1. Restore kill-safe Companion Timer if one was active before background kill / reboot
         if let persistedTimer = sessionPersistence.loadCompanionTimer(), persistedTimer.isActive {
+            let now = Date()
             let restored = CompanionTimerState.from(persistedTimer)
             companionTimer = restored
-            companionTimerElapsedSec = restored.elapsedSeconds(at: Date())
-            if restored.isRunning {
-                startCompanionTicker()
+            companionTimerElapsedSec = restored.elapsedSeconds(at: now)
+            if restored.isCountdownCompleted(at: now) {
+                if companionTimer.isRunning {
+                    _ = applyCompanionTimerPauseMutation()
+                }
+                companionOverlayMode = .finish
+                persistCompanionTimerAndSyncLiveActivity(reloadWidgets: false)
+                showToast("倒计时已结束，可一键结算本次阅读")
+            } else {
+                if restored.isRunning {
+                    startCompanionTicker()
+                }
+                persistCompanionTimerAndSyncLiveActivity(reloadWidgets: false)
+                showToast("已自动恢复进行中的阅读计时")
             }
-            persistCompanionTimerAndSyncLiveActivity(reloadWidgets: false)
-            showToast("已自动恢复进行中的阅读计时")
         }
 
         // 2. Restore last real audio track & exact playback timestamp for 1-tap resume

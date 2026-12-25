@@ -57,7 +57,7 @@ public final class LiveActivityManager {
         }
 
         let now = Date()
-        if state.isRunning {
+        if state.isRunning && !state.isCountdown {
             let elapsed = Double(state.elapsedSeconds(at: now))
             scheduleOvertimeReminderIfAuthorized(title: state.title, elapsedSec: elapsed)
         } else {

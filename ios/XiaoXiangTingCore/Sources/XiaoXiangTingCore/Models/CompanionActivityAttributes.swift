@@ -16,6 +16,8 @@ public struct CompanionTimerAttributes: ActivityAttributes, Sendable {
         public var isRunning: Bool
         public var effectiveStartDate: Date
         public var accumulatedSec: Int
+        public var countdownTargetSec: Int?
+        public var countdownEndDate: Date?
         public var checkedBookCount: Int
         public var todayTotalMin: Int
         public var dailyGoalMin: Int
@@ -26,6 +28,8 @@ public struct CompanionTimerAttributes: ActivityAttributes, Sendable {
             isRunning: Bool,
             effectiveStartDate: Date,
             accumulatedSec: Int,
+            countdownTargetSec: Int? = nil,
+            countdownEndDate: Date? = nil,
             checkedBookCount: Int = 0,
             todayTotalMin: Int = 0,
             dailyGoalMin: Int = 30,
@@ -35,6 +39,13 @@ public struct CompanionTimerAttributes: ActivityAttributes, Sendable {
             self.isRunning = isRunning
             self.effectiveStartDate = effectiveStartDate
             self.accumulatedSec = max(0, accumulatedSec)
+            if let target = countdownTargetSec, target > 0 {
+                self.countdownTargetSec = target
+                self.countdownEndDate = countdownEndDate
+            } else {
+                self.countdownTargetSec = nil
+                self.countdownEndDate = nil
+            }
             self.checkedBookCount = max(0, checkedBookCount)
             self.todayTotalMin = max(0, todayTotalMin)
             self.dailyGoalMin = max(1, dailyGoalMin)
@@ -45,6 +56,16 @@ public struct CompanionTimerAttributes: ActivityAttributes, Sendable {
             SkyMood(rawValue: moodRawValue) ?? .morning
         }
 
+        public var isCountdown: Bool {
+            if let target = countdownTargetSec, target > 0 { return true }
+            return false
+        }
+
+        public var remainingSec: Int {
+            guard let target = countdownTargetSec, target > 0 else { return 0 }
+            return max(0, target - accumulatedSec)
+        }
+
         public static func from(
             persisted: PersistedCompanionTimerState,
             todayTotalMin: Int,
@@ -53,10 +74,12 @@ public struct CompanionTimerAttributes: ActivityAttributes, Sendable {
             now: Date = Date()
         ) -> ContentState {
             ContentState(
-                title: persisted.title.isEmpty ? "亲子陪读" : persisted.title,
+                title: persisted.title.isEmpty ? "亲子阅读" : persisted.title,
                 isRunning: persisted.isRunning,
                 effectiveStartDate: persisted.effectiveStartDate(at: now),
                 accumulatedSec: persisted.elapsedSeconds(at: now),
+                countdownTargetSec: persisted.countdownTargetSec,
+                countdownEndDate: persisted.countdownEndDate(at: now),
                 checkedBookCount: persisted.checkedTrackIds.count,
                 todayTotalMin: todayTotalMin,
                 dailyGoalMin: dailyGoalMin,

@@ -61,6 +61,61 @@ final class SessionPersistenceAndResilienceTests: XCTestCase {
         XCTAssertNil(store2.loadCompanionTimer())
     }
 
+    func testCountdownTargetPersistsAcrossKillPauseAndCompletion() throws {
+        let (store1, dir, suiteName) = try makeTempStore()
+        defer { cleanup(dir: dir, suiteName: suiteName) }
+
+        let t0 = Date(timeIntervalSince1970: 1_700_000_000)
+        let countdown = PersistedCompanionTimerState(
+            sessionId: "countdown-kill-test",
+            isActive: true,
+            isRunning: true,
+            startedAt: t0,
+            accumulatedSec: 0,
+            selectedStageId: "stage-2",
+            selectedSeriesId: "r2-ort-1",
+            categoryKey: .graded,
+            title: "牛津树 L1",
+            isCustom: false,
+            countdownTargetSec: 15 * 60,
+            checkedTrackIds: [],
+            sessionCreatedAt: t0,
+            lastUpdatedAt: t0
+        )
+        store1.saveCompanionTimer(countdown)
+
+        // Cold restart restores countdownTargetSec and accurate remaining time
+        let freshDefaults = UserDefaults(suiteName: suiteName)!
+        let store2 = SessionPersistenceStore(storageDirectory: dir, userDefaults: freshDefaults)
+        var restored = try XCTUnwrap(store2.loadCompanionTimer())
+        XCTAssertTrue(restored.isCountdown)
+        XCTAssertEqual(restored.countdownTargetSec, 900)
+
+        let t5Min = t0.addingTimeInterval(300)
+        XCTAssertEqual(restored.elapsedSeconds(at: t5Min), 300)
+        XCTAssertEqual(restored.remainingSeconds(at: t5Min), 600)
+        XCTAssertFalse(restored.isCountdownCompleted(at: t5Min))
+        XCTAssertEqual(
+            Int((restored.countdownEndDate(at: t5Min)?.timeIntervalSince(t0) ?? 0).rounded()),
+            900
+        )
+
+        // Pause at 5m, wait 10m, resume: countdown target & remaining time stay intact
+        restored.pause(at: t5Min)
+        store2.saveCompanionTimer(restored)
+        let tResume = t5Min.addingTimeInterval(600)
+        let toggled = try XCTUnwrap(store2.toggleCompanionTimerPause(now: tResume))
+        XCTAssertTrue(toggled.isRunning)
+        XCTAssertEqual(toggled.countdownTargetSec, 900)
+        XCTAssertEqual(toggled.remainingSeconds(at: tResume.addingTimeInterval(120)), 480)
+
+        // Once wall-clock passes target (600s after resume = 900s total), elapsed clamps & completes
+        let tDone = tResume.addingTimeInterval(700)
+        XCTAssertEqual(toggled.elapsedSeconds(at: tDone), 900)
+        XCTAssertEqual(toggled.remainingSeconds(at: tDone), 0)
+        XCTAssertTrue(toggled.isCountdownCompleted(at: tDone))
+    }
+
     // MARK: - Multi-Cycle Pause/Resume & Continuous Live Activity EffectiveStartDate
 
     func testEffectiveStartDateRemainsContinuousAcrossPauseResumeCycles() {
