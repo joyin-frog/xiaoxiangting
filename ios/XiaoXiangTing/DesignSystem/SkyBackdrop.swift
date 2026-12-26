@@ -6,18 +6,21 @@ import XiaoXiangTingCore
 public struct SkyDecorationsLayer: View {
     public let mood: SkyMood
     public var compact: Bool = false
+    public var animated: Bool = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var glowBreathing = false
     @State private var cloudDrift = false
     @State private var starTwinkle = false
 
-    public init(mood: SkyMood, compact: Bool = false) {
+    public init(mood: SkyMood, compact: Bool = false, animated: Bool = false) {
         self.mood = mood
         self.compact = compact
+        self.animated = animated
     }
 
     private var palette: SkyPalette { mood.palette }
+    private var shouldAnimate: Bool { animated && !reduceMotion }
 
     public var body: some View {
         GeometryReader { geo in
@@ -34,8 +37,8 @@ public struct SkyDecorationsLayer: View {
                     )
                     .frame(width: compact ? 210 : 260, height: compact ? 210 : 260)
                     .blur(radius: 14)
-                    .scaleEffect(glowBreathing && !reduceMotion ? 1.08 : 1.0)
-                    .opacity(glowBreathing && !reduceMotion ? 1.0 : 0.86)
+                    .scaleEffect(glowBreathing && shouldAnimate ? 1.08 : 1.0)
+                    .opacity(glowBreathing && shouldAnimate ? 1.0 : 0.86)
                     .position(x: geo.size.width - 36, y: compact ? 16 : 36)
 
                 // High-feather blurred cloud wisps (never hard pills, never obscure text)
@@ -44,7 +47,7 @@ public struct SkyDecorationsLayer: View {
                     .frame(width: 132, height: 34)
                     .blur(radius: 16)
                     .opacity(0.52)
-                    .offset(x: cloudDrift && !reduceMotion ? 18 : 0)
+                    .offset(x: cloudDrift && shouldAnimate ? 18 : 0)
                     .position(x: geo.size.width * 0.34, y: compact ? 26 : 32)
 
                 Capsule()
@@ -52,7 +55,7 @@ public struct SkyDecorationsLayer: View {
                     .frame(width: 108, height: 28)
                     .blur(radius: 16)
                     .opacity(0.42)
-                    .offset(x: cloudDrift && !reduceMotion ? -14 : 0)
+                    .offset(x: cloudDrift && shouldAnimate ? -14 : 0)
                     .position(x: geo.size.width * 0.80, y: compact ? 68 : 88)
 
                 if !compact {
@@ -61,7 +64,7 @@ public struct SkyDecorationsLayer: View {
                         .frame(width: 144, height: 30)
                         .blur(radius: 18)
                         .opacity(0.30)
-                        .offset(x: cloudDrift && !reduceMotion ? 15 : 0)
+                        .offset(x: cloudDrift && shouldAnimate ? 15 : 0)
                         .position(x: geo.size.width * 0.24, y: 136)
                 }
 
@@ -75,7 +78,7 @@ public struct SkyDecorationsLayer: View {
         }
         .allowsHitTesting(false)
         .onAppear {
-            guard !reduceMotion else { return }
+            guard shouldAnimate else { return }
             withAnimation(.easeInOut(duration: 5.5).repeatForever(autoreverses: true)) {
                 glowBreathing = true
             }
@@ -108,8 +111,8 @@ public struct SkyDecorationsLayer: View {
                 Circle()
                     .fill(Color(hex: "#FEF3C7"))
                     .frame(width: star.2, height: star.2)
-                    .opacity(reduceMotion ? 0.65 : (active ? 0.92 : 0.28))
-                    .scaleEffect(reduceMotion ? 1.0 : (active ? 1.18 : 0.82))
+                    .opacity(!shouldAnimate ? 0.65 : (active ? 0.92 : 0.28))
+                    .scaleEffect(!shouldAnimate ? 1.0 : (active ? 1.18 : 0.82))
                     .position(
                         x: size.width * star.0,
                         y: min(size.height * star.1, compact ? 118 : size.height * 0.75)
@@ -158,10 +161,10 @@ public struct LivingSkyStage<Content: View>: View {
             }
 
             if fullScreen {
-                SkyDecorationsLayer(mood: mood, compact: false)
+                SkyDecorationsLayer(mood: mood, compact: false, animated: true)
                     .ignoresSafeArea(edges: .top)
             } else {
-                SkyDecorationsLayer(mood: mood, compact: false)
+                SkyDecorationsLayer(mood: mood, compact: false, animated: false)
                     .mask(
                         LinearGradient(
                             stops: [

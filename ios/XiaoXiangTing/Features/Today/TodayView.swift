@@ -61,11 +61,11 @@ public struct TodayView: View {
 
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 0) {
-                        // 1. Scrolling Sky Decorations (clouds/glow/stars) + Clean Vertical Flow to 7-Day Rhythm Card
+                        // 1. Scrolling Sky Decorations (calm/static) + Clean Vertical Flow to 7-Day Rhythm Card
                         ZStack(alignment: .top) {
-                            ScrollingSkyDecorations(mood: vm.currentMood, height: topInset + 220, compact: false)
+                            ScrollingSkyDecorations(mood: vm.currentMood, height: topInset + 200, compact: false)
 
-                            VStack(spacing: 16) {
+                            VStack(spacing: 18) {
                                 heroStageContent
                                 weeklyRhythmBridgeCard
                             }
@@ -73,13 +73,13 @@ public struct TodayView: View {
                             .padding(.top, topInset + 10)
                         }
 
-                        // 2. Content Canvas Below Sky Bridge
-                        VStack(spacing: AppSpacing.sectionGap) {
+                        // 2. Content Canvas Below Sky Bridge (P2 proximity: wider 22pt outer section rhythm)
+                        VStack(spacing: 22) {
                             twinBentoCards
                             todayQueueSection
                         }
                         .padding(.horizontal, AppSpacing.pageHorizontal)
-                        .padding(.top, AppSpacing.sectionGap)
+                        .padding(.top, 20)
                         .padding(.bottom, AppSpacing.bottomScrollClearance)
                     }
                     .trackScrollOffset(coordinateSpaceName: "todayScroll") { offset in
@@ -140,14 +140,8 @@ public struct TodayView: View {
     }
 
     private func syncMascotAnimations() {
-        if !reduceMotion {
-            mascotBreathe = false
-            withAnimation(.easeInOut(duration: 3.6).repeatForever(autoreverses: true)) {
-                mascotBreathe = true
-            }
-        } else {
-            mascotBreathe = false
-        }
+        // Keep Today idle mascot calm; animate only while audio is actively playing.
+        mascotBreathe = false
         syncMascotBounce()
     }
 
@@ -240,7 +234,7 @@ public struct TodayView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            // Dynamic Blue Elephant Mascot (tapping opens Focus tab)
+            // Calm Blue Elephant Mascot (tapping opens Focus tab; gentle bounce only while playing)
             Button {
                 Haptics.light()
                 withAnimation(AppSpring.soft) {
@@ -251,17 +245,17 @@ public struct TodayView: View {
                     Circle()
                         .fill(
                             palette.isNight
-                                ? Color(hex: "#60A5FA", alpha: 0.24)
-                                : (palette.isAfternoon ? Color(hex: "#FDBA74", alpha: 0.36) : Color(hex: "#60A5FA", alpha: 0.24))
+                                ? Color(hex: "#60A5FA", alpha: 0.14)
+                                : (palette.isAfternoon ? Color(hex: "#FDBA74", alpha: 0.20) : Color(hex: "#60A5FA", alpha: 0.14))
                         )
-                        .frame(width: 108, height: 108)
-                        .blur(radius: 18)
+                        .frame(width: 96, height: 96)
+                        .blur(radius: 16)
 
                     ClayIconImage(todayMascotAsset, fallbackSymbol: "headphones.circle.fill", fallbackColor: palette.accent)
-                        .frame(width: 120, height: 120)
-                        .shadow(color: palette.accent.opacity(0.18), radius: 14, y: 8)
-                        .offset(y: reduceMotion ? 0 : (vm.isPlaying ? (mascotBounce ? -6 : 1) : (mascotBreathe ? -4 : 0)))
-                        .rotationEffect(.degrees(reduceMotion || !vm.isPlaying ? 0 : (mascotBounce ? -1.8 : 1.4)))
+                        .frame(width: 112, height: 112)
+                        .shadow(color: palette.accent.opacity(0.10), radius: 8, y: 4)
+                        .offset(y: reduceMotion || !vm.isPlaying ? 0 : (mascotBounce ? -5 : 1))
+                        .rotationEffect(.degrees(reduceMotion || !vm.isPlaying ? 0 : (mascotBounce ? -1.4 : 1.1)))
                 }
             }
             .buttonStyle(SpringPressButtonStyle(pressedScale: 0.94))
@@ -445,11 +439,11 @@ public struct TodayView: View {
                     RoundedRectangle(cornerRadius: AppRadius.bridge, style: .continuous)
                         .strokeBorder(palette.borderHairline, lineWidth: 1)
                 )
-                .shadow(color: palette.shadowColor, radius: 16, y: 6)
+                .shadow(color: palette.shadowColor.opacity(0.45), radius: 8, y: 3)
         )
     }
 
-    // MARK: - Symmetrical Twin Pastel Bento Cards
+    // MARK: - Symmetrical Twin Clean Bento Cards (Neutral Surface + Focused Accent Data)
 
     private var twinBentoCards: some View {
         let stage = vm.activeStage
@@ -478,7 +472,7 @@ public struct TodayView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("\(stage.name) 路线")
                         .appTextStyle(.bodyMetaStrong)
-                        .foregroundStyle(palette.accent)
+                        .foregroundStyle(palette.textSecondary)
 
                     Spacer(minLength: 8)
 
@@ -518,7 +512,7 @@ public struct TodayView: View {
                             let usableW = max(0, geo.size.width - gap)
                             ZStack(alignment: .leading) {
                                 Capsule()
-                                    .fill(palette.isNight ? Color.white.opacity(0.12) : palette.accent.opacity(0.16))
+                                    .fill(palette.isNight ? Color.white.opacity(0.12) : palette.accent.opacity(0.14))
                                 HStack(spacing: 1.5) {
                                     if audioRatio > 0 {
                                         Capsule()
@@ -549,19 +543,7 @@ public struct TodayView: View {
                 .frame(maxWidth: .infinity, minHeight: 106, maxHeight: 106, alignment: .leading)
                 .background(
                     RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                        .fill(
-                            palette.isNight
-                                ? Color(hex: "#162744")
-                                : (palette.isAfternoon ? Color(hex: "#FFF3E6") : Color(hex: "#E8F3FF"))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                                .strokeBorder(
-                                    palette.isNight ? Color.white.opacity(0.07) : palette.accent.opacity(0.10),
-                                    lineWidth: 1
-                                )
-                        )
-                        .shadow(color: palette.shadowColor, radius: 12, y: 5)
+                        .fill(palette.cardNeutral)
                 )
             }
             .buttonStyle(SpringPressButtonStyle(pressedScale: 0.97))
@@ -582,7 +564,7 @@ public struct TodayView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("今日复习")
                         .appTextStyle(.bodyMetaStrong)
-                        .foregroundStyle(palette.qualifiedText)
+                        .foregroundStyle(palette.textSecondary)
 
                     Spacer(minLength: 6)
 
@@ -681,22 +663,14 @@ public struct TodayView: View {
                 .frame(maxWidth: .infinity, minHeight: 106, maxHeight: 106, alignment: .leading)
                 .background(
                     RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                        .fill(palette.isNight ? Color(hex: "#152B33") : Color(hex: "#EAF8F1"))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                                .strokeBorder(
-                                    palette.isNight ? Color.white.opacity(0.07) : Color(hex: "#16A34A", alpha: 0.10),
-                                    lineWidth: 1
-                                )
-                        )
-                        .shadow(color: palette.shadowColor, radius: 12, y: 5)
+                        .fill(palette.cardNeutral)
                 )
             }
             .buttonStyle(SpringPressButtonStyle(pressedScale: 0.97))
         }
     }
 
-    // MARK: - Today's Queue Section
+    // MARK: - Today's Queue Section (Unified Grouped List — Zero Card-in-Card)
 
     private var todayQueueSection: some View {
         let allCount = vm.todayQueue.count
@@ -704,7 +678,7 @@ public struct TodayView: View {
         let revCount = vm.todayQueue.filter { !$0.isNew }.count
         let allDone = allCount > 0 && vm.todayQueuePendingCount == 0
 
-        return VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: 10) {
             // Section Header + Subtle Text Toggle
             HStack {
                 Text("今日熏听队列")
@@ -738,7 +712,7 @@ public struct TodayView: View {
                 Spacer(minLength: 0)
             }
 
-            // Queue Track Rows
+            // Queue Track Rows inside a single calm grouped container
             if visibleQueue.isEmpty {
                 let emptyMessage: String = {
                     if vm.todayQueue.isEmpty {
@@ -767,9 +741,13 @@ public struct TodayView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 28)
+                .background(
+                    RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+                        .fill(palette.cardNeutral)
+                )
             } else {
-                LazyVStack(spacing: 8) {
-                    ForEach(visibleQueue) { item in
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(visibleQueue.enumerated()), id: \.element.id) { index, item in
                         TodayQueueRowView(
                             item: item,
                             isCurrent: vm.currentTrack?.id == item.id,
@@ -787,8 +765,19 @@ public struct TodayView: View {
                             insertion: .opacity.combined(with: .move(edge: .top)),
                             removal: .opacity.combined(with: .move(edge: .trailing))
                         ))
+
+                        if index < visibleQueue.count - 1 {
+                            Divider()
+                                .overlay(palette.borderHairline)
+                                .padding(.leading, 62)
+                        }
                     }
                 }
+                .background(
+                    RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+                        .fill(palette.cardNeutral)
+                )
+                .clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
             }
         }
     }
@@ -804,19 +793,19 @@ public struct TodayView: View {
                 .appTextStyle(isSelected ? .sublabelStrong : .sublabel)
                 .monospacedDigit()
                 .foregroundStyle(isSelected ? .white : palette.textSecondary)
-                .padding(.horizontal, 13)
-                .padding(.vertical, 8)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
                 .background(
                     Capsule().fill(isSelected ? palette.accent : palette.cardNeutral)
                 )
-                .frame(minHeight: 40)
+                .frame(minHeight: 36)
                 .contentShape(Rectangle())
         }
         .buttonStyle(SpringPressButtonStyle())
     }
 }
 
-// MARK: - Today Queue Row with 3-Beat Animated Strikethrough
+// MARK: - Today Queue Row with 3-Beat Animated Strikethrough (Clean Flat Grouped Row)
 
 private struct TodayQueueRowView: View {
     let item: TodayQueueItem
@@ -829,21 +818,18 @@ private struct TodayQueueRowView: View {
     @State private var strikeProgress: CGFloat = 0
 
     var body: some View {
+        let cat = item.track.categoryKey
         HStack(spacing: 12) {
             Button {
                 Haptics.light()
                 onPlay()
             } label: {
                 HStack(spacing: 12) {
-                    CategoryIconBadge(
-                        categoryKey: item.track.categoryKey,
-                        isNight: palette.isNight,
-                        size: 44,
-                        cornerRadius: 12
-                    )
-                    .opacity(item.isDone ? 0.5 : 1.0)
+                    ClayIconImage(cat.assetName, fallbackSymbol: cat.fallbackSymbol, fallbackColor: cat.accentColor(isNight: palette.isNight))
+                        .frame(width: 36, height: 36)
+                        .opacity(item.isDone ? 0.45 : 1.0)
 
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 3) {
                         // Animated Strikethrough Sweep (Beat 1)
                         Text(item.track.displayTitle)
                             .appTextStyle(.bodyCard)
@@ -859,24 +845,14 @@ private struct TodayQueueRowView: View {
                                 .allowsHitTesting(false)
                             }
 
-                        HStack(spacing: 6) {
+                        HStack(spacing: 5) {
                             Text(item.curveLabel)
-                                .appTextStyle(.labelMicro)
-                                .foregroundStyle(
-                                    item.isNew
-                                        ? palette.accent
-                                        : palette.textSecondary
-                                )
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                        .fill(
-                                            item.isNew
-                                                ? palette.accentSoft
-                                                : (palette.isNight ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
-                                        )
-                                )
+                                .appTextStyle(item.isNew ? .bodyMetaStrong : .bodyMeta)
+                                .foregroundStyle(item.isNew ? palette.accent : palette.textSecondary)
+
+                            Text("·")
+                                .appTextStyle(.bodyMeta)
+                                .foregroundStyle(palette.textMuted)
 
                             Text(formatMMSS(item.track.durationSec))
                                 .appTextStyle(.bodyMeta)
@@ -905,18 +881,9 @@ private struct TodayQueueRowView: View {
                 onTap: onToggleDone
             )
         }
-        .padding(12)
-        .background(
-            RoundedRectangle(cornerRadius: AppRadius.row, style: .continuous)
-                .fill(isCurrent ? palette.accentSoft : palette.cardNeutral)
-                .overlay(
-                    RoundedRectangle(cornerRadius: AppRadius.row, style: .continuous)
-                        .strokeBorder(
-                            isCurrent ? palette.accent.opacity(0.28) : palette.borderHairline,
-                            lineWidth: 1
-                        )
-                )
-        )
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(isCurrent ? palette.accentSoft : Color.clear)
         .onAppear {
             strikeProgress = item.isDone ? 1.0 : 0.0
         }

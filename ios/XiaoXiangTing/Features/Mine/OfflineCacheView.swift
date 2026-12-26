@@ -54,39 +54,32 @@ public struct OfflineCacheView: View {
     public var body: some View {
         let breakdown = vm.cacheStorageBreakdown
 
-        GeometryReader { outerGeo in
-            let topInset = outerGeo.safeAreaInsets.top
-            ZStack(alignment: .top) {
-                palette.canvas.ignoresSafeArea()
+        ZStack(alignment: .top) {
+            palette.canvas.ignoresSafeArea()
 
-                FixedSkyGradientBackdrop(mood: vm.currentMood, height: topInset + 220)
+            VStack(spacing: 0) {
+                topBar
+                    .padding(.horizontal, AppSpacing.pageHorizontal)
+                    .padding(.top, 8)
+                    .padding(.bottom, 8)
 
-                ScrollingSkyDecorations(mood: vm.currentMood, height: topInset + 160)
-
-                VStack(spacing: 0) {
-                    topBar
-                        .padding(.horizontal, AppSpacing.pageHorizontal)
-                        .padding(.top, 8)
-                        .padding(.bottom, 8)
-
-                    ScrollView(showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 20) {
-                            storageMeterCard(breakdown: breakdown)
-                            quotaSelectorSection
-                            autoCacheToggleRow
-                            cachedSeriesSection(hasAnyCache: breakdown.totalBytes > 0)
-                        }
-                        .padding(.horizontal, AppSpacing.pageHorizontal)
-                        .padding(.top, 8)
-                        .padding(.bottom, AppSpacing.bottomScrollClearance)
-                        .trackScrollOffset(coordinateSpaceName: "offlineCacheScroll") { offset in
-                            vm.handleScrollOffset(offset)
-                        }
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 22) {
+                        storageMeterCard(breakdown: breakdown)
+                        quotaSelectorSection
+                        autoCacheToggleRow
+                        cachedSeriesSection(hasAnyCache: breakdown.totalBytes > 0)
                     }
-                    .coordinateSpace(name: "offlineCacheScroll")
-                    .trackAppScrollOffset { offset in
+                    .padding(.horizontal, AppSpacing.pageHorizontal)
+                    .padding(.top, 8)
+                    .padding(.bottom, AppSpacing.bottomScrollClearance)
+                    .trackScrollOffset(coordinateSpaceName: "offlineCacheScroll") { offset in
                         vm.handleScrollOffset(offset)
                     }
+                }
+                .coordinateSpace(name: "offlineCacheScroll")
+                .trackAppScrollOffset { offset in
+                    vm.handleScrollOffset(offset)
                 }
             }
         }
@@ -279,22 +272,8 @@ public struct OfflineCacheView: View {
         }
         .padding(18)
         .background(
-            RoundedRectangle(cornerRadius: AppRadius.bridge, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: palette.isNight
-                            ? [Color(hex: "#1B2E52"), Color(hex: "#13203B")]
-                            : (palette.isAfternoon
-                               ? [Color(hex: "#FFE9CE"), Color(hex: "#FFF5EA")]
-                               : [Color(hex: "#E2F0FF"), Color(hex: "#EEF6FF"), Color(hex: "#F8FBFF")]),
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: AppRadius.bridge, style: .continuous)
-                        .strokeBorder(palette.borderHairline, lineWidth: 1)
-                )
+            RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+                .fill(palette.cardNeutral)
         )
     }
 

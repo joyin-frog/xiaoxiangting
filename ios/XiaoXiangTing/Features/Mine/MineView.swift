@@ -479,43 +479,36 @@ public struct SettingsView: View {
     private var palette: SkyPalette { vm.palette }
 
     public var body: some View {
-        GeometryReader { outerGeo in
-            let topInset = outerGeo.safeAreaInsets.top
-            ZStack(alignment: .top) {
-                palette.canvas.ignoresSafeArea()
+        ZStack(alignment: .top) {
+            palette.canvas.ignoresSafeArea()
 
-                FixedSkyGradientBackdrop(mood: vm.currentMood, height: topInset + 220)
+            VStack(spacing: 0) {
+                topBar
+                    .padding(.horizontal, AppSpacing.pageHorizontal)
+                    .padding(.top, 8)
+                    .padding(.bottom, 8)
 
-                ScrollingSkyDecorations(mood: vm.currentMood, height: topInset + 160)
-
-                VStack(spacing: 0) {
-                    topBar
-                        .padding(.horizontal, AppSpacing.pageHorizontal)
-                        .padding(.top, 8)
-                        .padding(.bottom, 8)
-
-                    ScrollView(showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 20) {
-                            audioLibraryCard
-                            libraryAndClassificationSection
-                            preferencesSection
-                            syncAndMaintenanceSection
-                            aboutSection
-                        }
-                        .padding(.horizontal, AppSpacing.pageHorizontal)
-                        .padding(.top, 8)
-                        .padding(.bottom, AppSpacing.bottomScrollClearance)
-                        .trackScrollOffset(coordinateSpaceName: "settingsScroll") { offset in
-                            withAnimation(AppSpring.soft) {
-                                vm.handleScrollOffset(offset)
-                            }
-                        }
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 22) {
+                        audioLibraryCard
+                        libraryAndClassificationSection
+                        preferencesSection
+                        syncAndMaintenanceSection
+                        aboutSection
                     }
-                    .coordinateSpace(name: "settingsScroll")
-                    .trackAppScrollOffset { offset in
+                    .padding(.horizontal, AppSpacing.pageHorizontal)
+                    .padding(.top, 8)
+                    .padding(.bottom, AppSpacing.bottomScrollClearance)
+                    .trackScrollOffset(coordinateSpaceName: "settingsScroll") { offset in
                         withAnimation(AppSpring.soft) {
                             vm.handleScrollOffset(offset)
                         }
+                    }
+                }
+                .coordinateSpace(name: "settingsScroll")
+                .trackAppScrollOffset { offset in
+                    withAnimation(AppSpring.soft) {
+                        vm.handleScrollOffset(offset)
                     }
                 }
             }
@@ -605,19 +598,9 @@ public struct SettingsView: View {
         }
     }
 
-    // MARK: - Top Card: 我的音频库 (Jargon-Free Multi-Source Overview)
+    // MARK: - Top Card: 我的音频库 (Clean Solid Utility Card)
 
     private var audioLibraryCard: some View {
-        let cardGradientColors: [Color] = {
-            if palette.isNight {
-                return [Color(hex: "#1B2E52"), Color(hex: "#14213B")]
-            } else if palette.isAfternoon {
-                return [Color(hex: "#FFEBD2"), Color(hex: "#FFF6EC")]
-            } else {
-                return [Color(hex: "#E5F2FF"), Color(hex: "#F3F8FF")]
-            }
-        }()
-
         let isBusy = vm.isImportingLocalAudio || vm.isScanningLibrary || vm.isScanningBaiduPan
 
         return VStack(alignment: .leading, spacing: 14) {
@@ -627,13 +610,13 @@ public struct SettingsView: View {
             } label: {
                 HStack(spacing: 12) {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(palette.isNight ? Color.white.opacity(0.10) : Color.white.opacity(0.92))
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(palette.accentSoft)
                         Image(systemName: "music.note.house.fill")
-                            .font(.system(size: 18, weight: .semibold))
+                            .font(.system(size: 17, weight: .semibold))
                             .foregroundStyle(palette.accent)
                     }
-                    .frame(width: 44, height: 44)
+                    .frame(width: 42, height: 42)
 
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 7) {
@@ -647,7 +630,7 @@ public struct SettingsView: View {
                                 .foregroundStyle(palette.accent)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
-                                .background(Capsule().fill(palette.accent.opacity(palette.isNight ? 0.22 : 0.12)))
+                                .background(Capsule().fill(palette.accentSoft))
                         }
 
                         Text(libraryCardSubtitle)
@@ -680,7 +663,7 @@ public struct SettingsView: View {
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .frame(height: 40)
-                    .background(Capsule().fill(palette.accentGradient))
+                    .background(Capsule().fill(palette.accent))
                 }
                 .buttonStyle(SpringPressButtonStyle())
 
@@ -704,7 +687,7 @@ public struct SettingsView: View {
                         .frame(height: 40)
                         .background(
                             Capsule()
-                                .fill(palette.isNight ? Color.white.opacity(0.10) : Color.white.opacity(0.92))
+                                .fill(palette.isNight ? Color.white.opacity(0.08) : palette.canvas)
                         )
                     }
                     .disabled(isBusy)
@@ -714,12 +697,8 @@ public struct SettingsView: View {
         }
         .padding(16)
         .background(
-            RoundedRectangle(cornerRadius: AppRadius.bridge, style: .continuous)
-                .fill(LinearGradient(colors: cardGradientColors, startPoint: .topLeading, endPoint: .bottomTrailing))
-                .overlay(
-                    RoundedRectangle(cornerRadius: AppRadius.bridge, style: .continuous)
-                        .strokeBorder(palette.borderHairline, lineWidth: 1)
-                )
+            RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+                .fill(palette.cardNeutral)
         )
     }
 
@@ -2129,71 +2108,67 @@ private struct FavoritesSubView: View {
     var body: some View {
         let favorites = vm.favoriteTracks
 
-        GeometryReader { outerGeo in
-            let topInset = outerGeo.safeAreaInsets.top
-            ZStack(alignment: .top) {
-                palette.canvas.ignoresSafeArea()
+        ZStack(alignment: .top) {
+            palette.canvas.ignoresSafeArea()
 
-                FixedSkyGradientBackdrop(mood: vm.currentMood, height: topInset + 220)
-
-                ScrollingSkyDecorations(mood: vm.currentMood, height: topInset + 160)
-
-                VStack(spacing: 0) {
-                    HStack {
-                        Button {
-                            Haptics.light()
-                            dismiss()
-                        } label: {
-                            Image(systemName: "chevron.left")
-                                .font(.system(size: 14.5, weight: .semibold))
-                                .foregroundStyle(palette.textSecondary)
-                                .frame(width: 40, height: 40)
-                                .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
-                        }
-                        .appGlassButtonStyle()
-                        .accessibilityLabel("返回")
-
-                        Spacer()
-
-                        Text("宝贝最爱")
-                            .appTextStyle(.sectionTitle)
-                            .foregroundStyle(palette.textPrimary)
-
-                        Spacer()
-
-                        Color.clear.frame(width: 40, height: 40)
+            VStack(spacing: 0) {
+                HStack {
+                    Button {
+                        Haptics.light()
+                        dismiss()
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 14.5, weight: .semibold))
+                            .foregroundStyle(palette.textSecondary)
+                            .frame(width: 40, height: 40)
+                            .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
                     }
-                    .padding(.horizontal, AppSpacing.pageHorizontal)
-                    .padding(.top, 8)
-                    .padding(.bottom, 8)
+                    .appGlassButtonStyle()
+                    .accessibilityLabel("返回")
 
-                    ScrollView(showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 16) {
-                                if favorites.isEmpty {
-                                    EmptyStateCard(
-                                        title: "还没有收藏的内容",
-                                        mood: vm.currentMood
-                                    )
-                                    .background(
-                                        RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                                            .fill(palette.cardNeutral)
-                                    )
-                                } else {
-                                    VStack(spacing: 0) {
-                                        ForEach(Array(favorites.enumerated()), id: \.element.id) { idx, track in
-                                            HStack(spacing: 12) {
-                                                Button {
-                                                    Haptics.light()
-                                                    vm.playTrack(track, source: .series, switchToFocus: true)
-                                                } label: {
-                                                    HStack(spacing: 12) {
-                                                        CategoryIconBadge(categoryKey: track.categoryKey, isNight: palette.isNight, size: 42, cornerRadius: 13)
-                                                        VStack(alignment: .leading, spacing: 2) {
-                                                            Text(track.displayTitle)
-                                                                .appTextStyle(.bodyCard)
-                                                                .foregroundStyle(palette.textPrimary)
-                                                                .lineLimit(1)
-                                                            Text("\(vm.seriesName(for: track.seriesId)) · \(formatMMSS(track.durationSec))")
+                    Spacer()
+
+                    Text("宝贝最爱")
+                        .appTextStyle(.sectionTitle)
+                        .foregroundStyle(palette.textPrimary)
+
+                    Spacer()
+
+                    Color.clear.frame(width: 40, height: 40)
+                }
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .padding(.top, 8)
+                .padding(.bottom, 8)
+
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 16) {
+                            if favorites.isEmpty {
+                                EmptyStateCard(
+                                    title: "还没有收藏的内容",
+                                    mood: vm.currentMood
+                                )
+                                .background(
+                                    RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+                                        .fill(palette.cardNeutral)
+                                )
+                            } else {
+                                VStack(spacing: 0) {
+                                    ForEach(Array(favorites.enumerated()), id: \.element.id) { idx, track in
+                                        let cat = track.categoryKey
+                                        HStack(spacing: 12) {
+                                            Button {
+                                                Haptics.light()
+                                                vm.playTrack(track, source: .series, switchToFocus: true)
+                                            } label: {
+                                                HStack(spacing: 12) {
+                                                    ClayIconImage(cat.assetName, fallbackSymbol: cat.fallbackSymbol, fallbackColor: cat.accentColor(isNight: palette.isNight))
+                                                        .frame(width: 34, height: 34)
+                                                    VStack(alignment: .leading, spacing: 2) {
+                                                        Text(track.displayTitle)
+                                                            .appTextStyle(.bodyCard)
+                                                            .foregroundStyle(palette.textPrimary)
+                                                            .lineLimit(1)
+                                                        Text("\(vm.seriesName(for: track.seriesId)) · \(formatMMSS(track.durationSec))")
                                                                 .appTextStyle(.bodyMeta)
                                                                 .monospacedDigit()
                                                                 .foregroundStyle(palette.textSecondary)
@@ -2239,7 +2214,6 @@ private struct FavoritesSubView: View {
                     .trackAppScrollOffset { offset in
                         vm.handleScrollOffset(offset)
                     }
-                }
             }
         }
         .navigationBarHidden(true)

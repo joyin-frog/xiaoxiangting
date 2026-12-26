@@ -64,9 +64,7 @@ public struct CalendarStatsView: View {
         ZStack(alignment: .top) {
             palette.canvas.ignoresSafeArea()
 
-            FixedSkyGradientBackdrop(mood: vm.currentMood, height: 220)
-
-            ScrollingSkyDecorations(mood: vm.currentMood, height: 160)
+            FixedSkyGradientBackdrop(mood: vm.currentMood, height: 200)
 
             VStack(spacing: 0) {
                 topBar
@@ -515,9 +513,14 @@ public struct CalendarStatsView: View {
                         .buttonStyle(.plain)
                     }
 
-                    VStack(spacing: 10) {
-                        ForEach(dayAudioLogs) { audioLog in
-                            audioListeningLogRow(audioLog, showDate: false)
+                    VStack(spacing: 0) {
+                        ForEach(Array(dayAudioLogs.enumerated()), id: \.element.id) { idx, audioLog in
+                            audioListeningLogRow(audioLog, showDate: false, embedded: true)
+                            if idx < dayAudioLogs.count - 1 {
+                                Divider()
+                                    .overlay(palette.borderHairline)
+                                    .padding(.leading, 44)
+                            }
                         }
                     }
 
@@ -552,9 +555,14 @@ public struct CalendarStatsView: View {
                         .foregroundStyle(palette.textSecondary)
                         .padding(.vertical, 6)
                 } else if !dayLogs.isEmpty {
-                    VStack(spacing: 10) {
-                        ForEach(dayLogs) { log in
-                            companionLogRow(log)
+                    VStack(spacing: 0) {
+                        ForEach(Array(dayLogs.enumerated()), id: \.element.id) { idx, log in
+                            companionLogRow(log, embedded: true)
+                            if idx < dayLogs.count - 1 {
+                                Divider()
+                                    .overlay(palette.borderHairline)
+                                    .padding(.leading, 44)
+                            }
                         }
                     }
                 }
@@ -1215,10 +1223,11 @@ public struct CalendarStatsView: View {
         )
     }
 
-    private func companionLogRow(_ log: CompanionLogRecord) -> some View {
+    private func companionLogRow(_ log: CompanionLogRecord, embedded: Bool = false) -> some View {
         let stageName = vm.stage(id: log.stageId)?.name ?? log.stageId
+        let cat = log.categoryKey
         return SwipeActionRow(
-            cornerRadius: 16,
+            cornerRadius: embedded ? 12 : 16,
             accentColor: palette.accent,
             destructiveColor: palette.destructive,
             onTap: {
@@ -1232,7 +1241,8 @@ public struct CalendarStatsView: View {
             }
         ) {
             HStack(spacing: 10) {
-                CategoryIconBadge(categoryKey: log.categoryKey, isNight: palette.isNight, size: 36, cornerRadius: 11)
+                ClayIconImage(cat.assetName, fallbackSymbol: cat.fallbackSymbol, fallbackColor: cat.accentColor(isNight: palette.isNight))
+                    .frame(width: 32, height: 32)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(log.title) · \(log.durationMin)m")
@@ -1253,16 +1263,18 @@ public struct CalendarStatsView: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(palette.textMuted)
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, embedded ? 2 : 12)
             .padding(.vertical, 10)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(palette.isNight ? Color.white.opacity(0.05) : Color.white.opacity(0.86))
+                embedded
+                    ? AnyShapeStyle(palette.cardNeutral)
+                    : AnyShapeStyle(palette.cardNeutral)
             )
+            .clipShape(RoundedRectangle(cornerRadius: embedded ? 12 : 16, style: .continuous))
         }
     }
 
-    private func audioListeningLogRow(_ log: AudioListeningSummary, showDate: Bool) -> some View {
+    private func audioListeningLogRow(_ log: AudioListeningSummary, showDate: Bool, embedded: Bool = false) -> some View {
         let title = vm.trackTitle(for: log.trackId, seriesId: log.seriesId)
         let sName = vm.seriesName(for: log.seriesId)
         let stageName = vm.stage(id: log.stageId)?.name ?? log.stageId
@@ -1272,7 +1284,7 @@ public struct CalendarStatsView: View {
             : "\(sName) · \(stageName)"
 
         return SwipeActionRow(
-            cornerRadius: 16,
+            cornerRadius: embedded ? 12 : 16,
             accentColor: palette.accent,
             destructiveColor: palette.destructive,
             onDelete: {
@@ -1280,7 +1292,8 @@ public struct CalendarStatsView: View {
             }
         ) {
             HStack(spacing: 10) {
-                CategoryIconBadge(categoryKey: catKey, isNight: palette.isNight, size: 36, cornerRadius: 11)
+                ClayIconImage(catKey.assetName, fallbackSymbol: catKey.fallbackSymbol, fallbackColor: catKey.accentColor(isNight: palette.isNight))
+                    .frame(width: 32, height: 32)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(title) · \(formatAudioDurationLabel(log.totalEffectiveSec))")
@@ -1297,12 +1310,10 @@ public struct CalendarStatsView: View {
 
                 Spacer(minLength: 4)
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, embedded ? 2 : 12)
             .padding(.vertical, 10)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(palette.isNight ? Color.white.opacity(0.05) : Color.white.opacity(0.86))
-            )
+            .background(palette.cardNeutral)
+            .clipShape(RoundedRectangle(cornerRadius: embedded ? 12 : 16, style: .continuous))
         }
     }
 
