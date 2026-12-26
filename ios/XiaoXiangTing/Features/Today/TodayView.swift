@@ -177,7 +177,7 @@ public struct TodayView: View {
                     vm.openCalendarStats(initialTab: .calendar)
                 } label: {
                     Text(formattedSelectedDateLabel)
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .appTextStyle(.sublabel)
                         .foregroundStyle(palette.textSecondary)
                 }
                 .buttonStyle(.plain)
@@ -187,16 +187,15 @@ public struct TodayView: View {
                     Haptics.light()
                     vm.openCalendarStats(initialTab: .calendar)
                 } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
                         Text("\(selDay.totalMin)")
-                            .font(AppTypography.heroMetric)
-                            .monospacedDigit()
+                            .appTextStyle(.heroMetric)
                             .contentTransition(.numericText())
                             .foregroundStyle(palette.textPrimary)
                             .animation(reduceMotion ? AppSpring.xswap : AppSpring.settle, value: selDay.totalMin)
 
                         Text("分钟")
-                            .font(.system(size: 16, weight: .medium))
+                            .appTextStyle(.bodyRegular)
                             .foregroundStyle(palette.textSecondary)
                     }
                 }
@@ -225,7 +224,7 @@ public struct TodayView: View {
                                 .stroke(palette.qualifiedText, style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round))
                                 .frame(width: 9, height: 9)
                             Text("已达标")
-                                .font(.system(size: 11, weight: .semibold))
+                                .appTextStyle(.labelMicroStrong)
                         }
                         .foregroundStyle(palette.qualifiedText)
                         .padding(.horizontal, 7)
@@ -235,7 +234,7 @@ public struct TodayView: View {
                         .transition(.opacity.combined(with: .scale(scale: 0.92)))
                     }
                 }
-                .font(.system(size: 12.5, weight: .medium))
+                .appTextStyle(.bodyMeta)
                 .monospacedDigit()
                 .foregroundStyle(palette.textSecondary)
             }
@@ -283,7 +282,7 @@ public struct TodayView: View {
             } label: {
                 HStack(spacing: 8) {
                     Text("本周熏听节奏")
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .appTextStyle(.sublabelStrong)
                         .foregroundStyle(palette.textPrimary)
 
                     if vm.streakDays > 0 {
@@ -291,7 +290,7 @@ public struct TodayView: View {
                             ClayIconImage(AppAsset.streakFire, fallbackSymbol: "flame.fill", fallbackColor: palette.streakText)
                                 .frame(width: 13, height: 13)
                             Text("\(vm.streakDays)天")
-                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .appTextStyle(.labelMicroStrong)
                                 .monospacedDigit()
                                 .foregroundStyle(palette.isNight ? Color(hex: "#FCD34D") : palette.streakText)
                         }
@@ -314,7 +313,7 @@ public struct TodayView: View {
                             Text("阅读")
                         }
                     }
-                    .font(.system(size: 11, weight: .medium))
+                    .appTextStyle(.labelMicro)
                     .foregroundStyle(palette.textSecondary)
                 }
             }
@@ -341,7 +340,7 @@ public struct TodayView: View {
                     .frame(height: 1)
 
                     Text("\(goalMin)m")
-                        .font(.system(size: 9, weight: .semibold, design: .rounded))
+                        .appTextStyle(.labelMicro)
                         .monospacedDigit()
                         .foregroundStyle(palette.textMuted)
                 }
@@ -370,10 +369,10 @@ public struct TodayView: View {
                             VStack(spacing: 6) {
                                 // Floating Minute Readout Above Selected Bar
                                 Text((isSelected && day.totalMin > 0) ? "\(day.totalMin)m" : " ")
-                                    .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                                    .appTextStyle(.labelMicroStrong)
                                     .monospacedDigit()
                                     .foregroundStyle(palette.accent)
-                                    .frame(height: 12)
+                                    .frame(height: 14)
 
                                 // Unified Slim 13pt Two-Tone Capsule Bar
                                 ZStack(alignment: .bottom) {
@@ -414,7 +413,7 @@ public struct TodayView: View {
                                 // Real Weekday Label + Today Dot
                                 VStack(spacing: 3) {
                                     Text(day.weekdayLabel)
-                                        .font(.system(size: 11, weight: isSelected ? .bold : .semibold))
+                                        .appTextStyle(isSelected ? .labelMicroStrong : .labelMicro)
                                         .foregroundStyle(isSelected ? palette.accent : (day.isFuture ? palette.textMuted : palette.textSecondary))
                                         .padding(.horizontal, isSelected ? 6 : 0)
                                         .padding(.vertical, isSelected ? 1.5 : 0)
@@ -478,7 +477,7 @@ public struct TodayView: View {
             } label: {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("\(stage.name) 路线")
-                        .font(.system(size: 12, weight: .semibold))
+                        .appTextStyle(.bodyMetaStrong)
                         .foregroundStyle(palette.accent)
 
                     Spacer(minLength: 8)
@@ -486,23 +485,21 @@ public struct TodayView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
                         if isSubHour {
                             Text("\(max(1, totalMinutes))")
-                                .font(.system(size: 23, weight: .bold, design: .rounded))
-                                .monospacedDigit()
+                                .appTextStyle(.metricCard)
                                 .foregroundStyle(palette.textPrimary)
                             Text("m")
-                                .font(.system(size: 13, weight: .bold, design: .rounded))
+                                .appTextStyle(.sublabelStrong)
                                 .foregroundStyle(palette.textPrimary.opacity(0.85))
                             Text(" / \(targetH)H")
-                                .font(.system(size: 12, weight: .medium))
+                                .appTextStyle(.bodyMeta)
                                 .monospacedDigit()
                                 .foregroundStyle(palette.textSecondary)
                         } else {
                             Text(formatHours(prog.totalHours))
-                                .font(.system(size: 23, weight: .bold, design: .rounded))
-                                .monospacedDigit()
+                                .appTextStyle(.metricCard)
                                 .foregroundStyle(palette.textPrimary)
                             Text(" / \(targetH)H")
-                                .font(.system(size: 12, weight: .medium))
+                                .appTextStyle(.bodyMeta)
                                 .monospacedDigit()
                                 .foregroundStyle(palette.textSecondary)
                         }
@@ -584,7 +581,7 @@ public struct TodayView: View {
             } label: {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("今日复习")
-                        .font(.system(size: 12, weight: .semibold))
+                        .appTextStyle(.bodyMetaStrong)
                         .foregroundStyle(palette.qualifiedText)
 
                     Spacer(minLength: 6)
@@ -668,10 +665,10 @@ public struct TodayView: View {
 
                         VStack(alignment: .leading, spacing: 2.5) {
                             Text(!hasQueue ? "暂无待复习" : (allDone ? "已清空" : "剩 \(vm.todayQueuePendingCount) 本"))
-                                .font(.system(size: 14.5, weight: .bold))
+                                .appTextStyle(.bodyStrong)
                                 .foregroundStyle(palette.textPrimary)
                             Text(!hasQueue ? "去路线选书" : (allDone ? "\(doneCount)/\(vm.todayQueue.count) 完成" : "\(doneCount)/\(vm.todayQueue.count) · 约 \(vm.todayQueueRemainingMinutes)m"))
-                                .font(.system(size: 11.5, weight: .medium))
+                                .appTextStyle(.bodyMeta)
                                 .monospacedDigit()
                                 .foregroundStyle(palette.textSecondary)
                                 .lineLimit(1)
@@ -711,7 +708,7 @@ public struct TodayView: View {
             // Section Header + Subtle Text Toggle
             HStack {
                 Text("今日熏听队列")
-                    .font(AppTypography.sectionTitle)
+                    .appTextStyle(.sectionTitle)
                     .foregroundStyle(palette.textPrimary)
                 Spacer()
                 if allCount > 0 {
@@ -720,7 +717,7 @@ public struct TodayView: View {
                         vm.toggleAllQueueDone()
                     } label: {
                         Text(allDone ? "取消已听" : "全部已听")
-                            .font(.system(size: 12.5, weight: .semibold))
+                            .appTextStyle(.sublabel)
                             .foregroundStyle(allDone ? palette.textSecondary : palette.accent)
                     }
                     .buttonStyle(.plain)
@@ -751,7 +748,7 @@ public struct TodayView: View {
                 }()
                 VStack(spacing: 8) {
                     Text(emptyMessage)
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .appTextStyle(.sublabelRegular)
                         .foregroundStyle(palette.textSecondary)
                     if allDone {
                         Button {
@@ -759,7 +756,7 @@ public struct TodayView: View {
                             vm.playTodayQueueNow(switchToFocus: true)
                         } label: {
                             Text("进入自由熏听")
-                                .font(.system(size: 12.5, weight: .semibold))
+                                .appTextStyle(.sublabelStrong)
                                 .foregroundStyle(palette.accent)
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 7)
@@ -804,7 +801,7 @@ public struct TodayView: View {
             }
         } label: {
             Text(title)
-                .font(.system(size: 12.5, weight: .semibold))
+                .appTextStyle(isSelected ? .sublabelStrong : .sublabel)
                 .monospacedDigit()
                 .foregroundStyle(isSelected ? .white : palette.textSecondary)
                 .padding(.horizontal, 13)
@@ -849,7 +846,7 @@ private struct TodayQueueRowView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         // Animated Strikethrough Sweep (Beat 1)
                         Text(item.track.displayTitle)
-                            .font(AppTypography.bodyCard)
+                            .appTextStyle(.bodyCard)
                             .foregroundStyle(item.isDone ? palette.textSecondary.opacity(0.65) : palette.textPrimary)
                             .lineLimit(1)
                             .overlay(alignment: .leading) {
@@ -864,7 +861,7 @@ private struct TodayQueueRowView: View {
 
                         HStack(spacing: 6) {
                             Text(item.curveLabel)
-                                .font(AppTypography.labelMicro)
+                                .appTextStyle(.labelMicro)
                                 .foregroundStyle(
                                     item.isNew
                                         ? palette.accent
@@ -882,7 +879,7 @@ private struct TodayQueueRowView: View {
                                 )
 
                             Text(formatMMSS(item.track.durationSec))
-                                .font(.system(size: 11, weight: .medium))
+                                .appTextStyle(.bodyMeta)
                                 .monospacedDigit()
                                 .foregroundStyle(palette.textSecondary)
 

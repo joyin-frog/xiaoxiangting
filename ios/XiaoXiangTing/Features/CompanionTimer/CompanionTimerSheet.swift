@@ -145,7 +145,7 @@ public struct CompanionTimerSheet: View {
                                         Image(systemName: tab == .timer ? "timer" : "square.and.pencil")
                                             .font(.system(size: 13.5, weight: .semibold))
                                         Text(tab.title)
-                                            .font(.system(size: 14, weight: .bold))
+                                            .appTextStyle(.bodyStrong)
                                     }
                                     .foregroundStyle(active ? (palette.isNight ? .white : palette.textPrimary) : palette.textSecondary)
                                     .frame(minWidth: 86, minHeight: 36)
@@ -261,7 +261,7 @@ public struct CompanionTimerSheet: View {
                                 Image(systemName: "play.fill")
                                     .font(.system(size: 14, weight: .bold))
                                 Text(timerPrimaryButtonTitle)
-                                    .font(.system(size: 15.5, weight: .bold))
+                                    .appTextStyle(.bodyStrong)
                             }
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
@@ -279,7 +279,7 @@ public struct CompanionTimerSheet: View {
                             commitManualLog()
                         } label: {
                             Text("确认补录 +\(manualPresetMinutes) 分钟\(preSelectedTrackIds.isEmpty || isUsingCustomInManual ? "" : " · \(preSelectedTrackIds.count) 本入明日")")
-                                .font(.system(size: 15.5, weight: .bold))
+                                .appTextStyle(.bodyStrong)
                                 .foregroundStyle(.white)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 52)
@@ -326,7 +326,7 @@ public struct CompanionTimerSheet: View {
                     searchAllStages ? "搜全部阶段或输入任意库外绘本/动画..." : "搜 \(vm.activeStage.name) 或输入任意库外绘本/动画...",
                     text: $searchQuery
                 )
-                .font(.system(size: 14, weight: .medium))
+                .appTextStyle(.bodyRegular)
                 .foregroundStyle(palette.textPrimary)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -359,7 +359,7 @@ public struct CompanionTimerSheet: View {
                 Spacer()
                 if !trimmedQuery.isEmpty {
                     Text("\(timerFilteredSeries(trimmedQuery: trimmedQuery).count) 个匹配")
-                        .font(.system(size: 11.5, weight: .medium))
+                        .appTextStyle(.bodyMeta)
                         .foregroundStyle(palette.textSecondary)
                 }
             }
@@ -374,7 +374,7 @@ public struct CompanionTimerSheet: View {
         if !seriesList.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 Text(trimmedQuery.isEmpty ? "选择系列" : "匹配系列")
-                    .font(.system(size: 14, weight: .bold))
+                    .appTextStyle(.sublabelStrong)
                     .foregroundStyle(palette.textPrimary)
 
                 LazyVGrid(
@@ -409,7 +409,7 @@ public struct CompanionTimerSheet: View {
                                         .frame(width: 30, height: 30)
                                     Spacer()
                                     Text(badgeText)
-                                        .font(.system(size: 10, weight: .bold))
+                                        .appTextStyle(.labelMicroStrong)
                                         .foregroundStyle(cat.accentColor(isNight: palette.isNight))
                                         .lineLimit(1)
                                         .padding(.horizontal, 7)
@@ -422,11 +422,11 @@ public struct CompanionTimerSheet: View {
 
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(ser.name)
-                                        .font(.system(size: 13.5, weight: .bold))
+                                        .appTextStyle(.bodyCard)
                                         .foregroundStyle(palette.textPrimary)
                                         .lineLimit(1)
                                     Text("累计 \(formatHours(hrs))H")
-                                        .font(.system(size: 11, weight: .medium))
+                                        .appTextStyle(.bodyMeta)
                                         .monospacedDigit()
                                         .foregroundStyle(palette.textSecondary)
                                         .lineLimit(1)
@@ -460,7 +460,7 @@ public struct CompanionTimerSheet: View {
             if !matchingTracks.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("匹配单集")
-                        .font(.system(size: 13.5, weight: .bold))
+                        .appTextStyle(.sublabelStrong)
                         .foregroundStyle(palette.textPrimary)
 
                     ForEach(matchingTracks.prefix(4)) { track in
@@ -477,16 +477,16 @@ public struct CompanionTimerSheet: View {
                             HStack(spacing: 10) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(track.displayTitle)
-                                        .font(AppTypography.bodyCard)
+                                        .appTextStyle(.bodyCard)
                                         .foregroundStyle(palette.textPrimary)
                                         .lineLimit(1)
                                     Text("\(vm.seriesName(for: track.seriesId)) · \(formatMMSS(track.durationSec))")
-                                        .font(AppTypography.bodyMeta)
+                                        .appTextStyle(.bodyMeta)
                                         .foregroundStyle(palette.textSecondary)
                                 }
                                 Spacer()
                                 Text(picked ? "✓ 已选" : "+ 关联")
-                                    .font(.system(size: 11.5, weight: .bold))
+                                    .appTextStyle(.bodyMetaStrong)
                                     .foregroundStyle(picked ? .white : palette.accent)
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 5)
@@ -536,7 +536,7 @@ public struct CompanionTimerSheet: View {
                     searchAllStages ? "搜全部阶段或输入任意库外绘本/动画..." : "搜 \(vm.activeStage.name) 或输入任意库外绘本/动画...",
                     text: $manualCustomTitle
                 )
-                .font(.system(size: 14, weight: .medium))
+                .appTextStyle(.bodyRegular)
                 .foregroundStyle(palette.textPrimary)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -580,7 +580,7 @@ public struct CompanionTimerSheet: View {
                 Spacer()
                 if !trimmed.isEmpty {
                     Text("\(filteredSeries.count) 个匹配")
-                        .font(.system(size: 11.5, weight: .medium))
+                        .appTextStyle(.bodyMeta)
                         .foregroundStyle(palette.textSecondary)
                 }
             }
@@ -590,7 +590,7 @@ public struct CompanionTimerSheet: View {
         if !filteredSeries.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 Text(trimmed.isEmpty ? "选择系列" : "匹配系列")
-                    .font(.system(size: 14, weight: .bold))
+                    .appTextStyle(.sublabelStrong)
                     .foregroundStyle(palette.textPrimary)
 
                 LazyVGrid(
@@ -624,7 +624,7 @@ public struct CompanionTimerSheet: View {
                                             .foregroundStyle(palette.accent)
                                     } else {
                                         Text(cat.displayName)
-                                            .font(.system(size: 10, weight: .bold))
+                                            .appTextStyle(.labelMicroStrong)
                                             .foregroundStyle(cat.accentColor(isNight: palette.isNight))
                                             .padding(.horizontal, 7)
                                             .padding(.vertical, 2.5)
@@ -637,11 +637,11 @@ public struct CompanionTimerSheet: View {
 
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(ser.name)
-                                        .font(.system(size: 13.5, weight: .bold))
+                                        .appTextStyle(.bodyCard)
                                         .foregroundStyle(palette.textPrimary)
                                         .lineLimit(1)
                                     Text("累计 \(formatHours(hrs))H")
-                                        .font(.system(size: 11, weight: .medium))
+                                        .appTextStyle(.bodyMeta)
                                         .monospacedDigit()
                                         .foregroundStyle(palette.textSecondary)
                                         .lineLimit(1)
@@ -689,7 +689,7 @@ public struct CompanionTimerSheet: View {
             if !candidates.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("关联单集")
-                        .font(.system(size: 13, weight: .bold))
+                        .appTextStyle(.sublabelStrong)
                         .foregroundStyle(palette.textPrimary)
 
                     FlowChipWrap(items: Array(candidates.prefix(5))) { track in
@@ -704,7 +704,7 @@ public struct CompanionTimerSheet: View {
                                 Text(track.displayTitle)
                                     .lineLimit(1)
                             }
-                            .font(.system(size: 12, weight: .semibold))
+                            .appTextStyle(.sublabel)
                             .foregroundStyle(picked ? .white : palette.textSecondary)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 7)
@@ -756,7 +756,7 @@ public struct CompanionTimerSheet: View {
                         .font(.system(size: 13.5, weight: .semibold))
                         .foregroundStyle(palette.textSecondary)
                     Text("库外 · \(customTitle)")
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .appTextStyle(.bodyCard)
                         .foregroundStyle(palette.textPrimary)
                         .lineLimit(1)
                 }
@@ -775,7 +775,7 @@ public struct CompanionTimerSheet: View {
                         )
                     } label: {
                         Text("按库外计时")
-                            .font(.system(size: 12, weight: .semibold))
+                            .appTextStyle(.bodyMetaStrong)
                             .foregroundStyle(isSecondary ? palette.accent : .white)
                             .padding(.horizontal, 11)
                             .padding(.vertical, 6)
@@ -787,7 +787,7 @@ public struct CompanionTimerSheet: View {
                 } else if let onSelectInManual {
                     Button(action: onSelectInManual) {
                         Text(isSelectedInManual ? "✓ 已选" : "按库外补录")
-                            .font(.system(size: 12, weight: .semibold))
+                            .appTextStyle(.bodyMetaStrong)
                             .foregroundStyle(isSelectedInManual ? .white : palette.accent)
                             .padding(.horizontal, 11)
                             .padding(.vertical, 6)
@@ -808,7 +808,7 @@ public struct CompanionTimerSheet: View {
                         onSelectInManual?()
                     } label: {
                         Text(label)
-                            .font(.system(size: 11.5, weight: .semibold))
+                            .appTextStyle(.bodyMetaStrong)
                             .foregroundStyle(active ? .white : palette.textSecondary)
                             .padding(.horizontal, 11)
                             .padding(.vertical, 5)
@@ -875,7 +875,7 @@ public struct CompanionTimerSheet: View {
                                     .fill(isRunning ? palette.accent : Color(hex: "#94A3B8"))
                                     .frame(width: 7, height: 7)
                                 Text(vm.companionTimer.title.isEmpty ? "自由阅读" : vm.companionTimer.title)
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .appTextStyle(.sublabelStrong)
                                     .foregroundStyle(palette.textPrimary)
                                     .lineLimit(1)
                             }
@@ -974,7 +974,7 @@ public struct CompanionTimerSheet: View {
                         // Monumental Digits + Minimal Linear Progress Bar (Zero redundant status copy)
                         VStack(spacing: 16) {
                             Text(formatMMSS(displaySeconds))
-                                .font(.system(size: 66, weight: .bold, design: .rounded))
+                                .appTextStyle(.heroClock)
                                 .monospacedDigit()
                                 .foregroundStyle(palette.textPrimary)
                                 .opacity(isRunning ? 1.0 : 0.62)
@@ -1015,11 +1015,11 @@ public struct CompanionTimerSheet: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack {
                                     Text("顺手勾已读")
-                                        .font(.system(size: 12, weight: .semibold))
+                                        .appTextStyle(.bodyMetaStrong)
                                         .foregroundStyle(palette.textSecondary)
                                     Spacer()
                                     Text("已勾 \(vm.companionTimer.checkedTrackIds.count) 本")
-                                        .font(.system(size: 11.5, weight: .bold))
+                                        .appTextStyle(.bodyMetaStrong)
                                         .monospacedDigit()
                                         .foregroundStyle(palette.accent)
                                 }
@@ -1035,7 +1035,7 @@ public struct CompanionTimerSheet: View {
                                             Text(track.displayTitle)
                                                 .lineLimit(1)
                                         }
-                                        .font(.system(size: 12, weight: .semibold))
+                                        .appTextStyle(.bodyMetaStrong)
                                         .foregroundStyle(picked ? .white : palette.textPrimary)
                                         .padding(.horizontal, 11)
                                         .padding(.vertical, 6)
@@ -1074,7 +1074,7 @@ public struct CompanionTimerSheet: View {
                                         .font(.system(size: 14.5, weight: .bold))
                                         .contentTransition(.symbolEffect(.replace))
                                     Text(isRunning ? "暂停" : "继续")
-                                        .font(.system(size: 15.5, weight: .bold))
+                                        .appTextStyle(.bodyStrong)
                                 }
                                 .foregroundStyle(palette.isNight ? Color(hex: "#0D1426") : .white)
                                 .frame(maxWidth: .infinity)
@@ -1095,7 +1095,7 @@ public struct CompanionTimerSheet: View {
                                     Image(systemName: "checkmark")
                                         .font(.system(size: 14.5, weight: .bold))
                                     Text("完成")
-                                        .font(.system(size: 15.5, weight: .bold))
+                                        .appTextStyle(.bodyStrong)
                                 }
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 26)
@@ -1178,7 +1178,7 @@ public struct CompanionTimerSheet: View {
                             .foregroundStyle(palette.textSecondary)
                             .frame(width: 22)
                         Text("屏幕常亮")
-                            .font(AppTypography.bodyCard)
+                            .appTextStyle(.bodyCard)
                             .foregroundStyle(palette.textPrimary)
                     }
                 }
@@ -1201,7 +1201,7 @@ public struct CompanionTimerSheet: View {
                         Image(systemName: "trash")
                             .font(.system(size: 14, weight: .semibold))
                         Text("放弃本次计时")
-                            .font(.system(size: 15, weight: .semibold))
+                            .appTextStyle(.bodyCard)
                     }
                     .foregroundStyle(palette.destructive)
                     .frame(maxWidth: .infinity)
@@ -1272,7 +1272,7 @@ public struct CompanionTimerSheet: View {
             withAnimation(AppSpring.settle) { action() }
         } label: {
             Text(title)
-                .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                .appTextStyle(.sublabelStrong)
                 .monospacedDigit()
                 .foregroundStyle(active ? .white : palette.textSecondary)
                 .frame(maxWidth: .infinity)
@@ -1332,7 +1332,7 @@ public struct CompanionTimerSheet: View {
                     Spacer()
 
                     Text("阅读结算")
-                        .font(.system(size: 15.5, weight: .bold))
+                        .appTextStyle(.sectionTitle)
                         .foregroundStyle(palette.textPrimary)
 
                     Spacer()
@@ -1417,12 +1417,12 @@ public struct CompanionTimerSheet: View {
                                         .font(.system(size: 16, weight: .bold))
                                         .foregroundStyle(palette.qualifiedText)
                                     Text("太棒了！")
-                                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                                        .appTextStyle(.trackTitle)
                                         .foregroundStyle(palette.textPrimary)
                                 }
 
                                 Text("完成 \(displayMin) 分钟 · \(vm.companionTimer.title)\(vm.companionTimer.isCustom ? "（库外）" : "")")
-                                    .font(.system(size: 13.5, weight: .semibold))
+                                    .appTextStyle(.sublabel)
                                     .foregroundStyle(palette.textSecondary)
                                     .lineLimit(1)
                             }
@@ -1433,7 +1433,7 @@ public struct CompanionTimerSheet: View {
                                         .font(.system(size: 13, weight: .bold))
                                         .foregroundStyle(palette.streakText)
                                     Text("计时超 3 小时，可点下方修正")
-                                        .font(.system(size: 12, weight: .semibold))
+                                        .appTextStyle(.bodyMeta)
                                         .foregroundStyle(palette.streakText)
                                 }
                                 .padding(.horizontal, 12)
@@ -1454,7 +1454,7 @@ public struct CompanionTimerSheet: View {
                                         overrideFinishMinutes = m
                                     } label: {
                                         Text("\(m)m")
-                                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                                            .appTextStyle(.bodyMetaStrong)
                                             .monospacedDigit()
                                             .foregroundStyle(active ? .white : palette.textSecondary)
                                             .padding(.horizontal, 12)
@@ -1470,7 +1470,7 @@ public struct CompanionTimerSheet: View {
                             // Compact Stage Progress Preview
                             HStack(spacing: 8) {
                                 Text(stageName)
-                                    .font(.system(size: 11.5, weight: .semibold))
+                                    .appTextStyle(.bodyMetaStrong)
                                     .foregroundStyle(palette.textSecondary)
                                 GeometryReader { geo in
                                     let ratio = min(1.0, previewHours / Double(max(1, targetHours)))
@@ -1483,7 +1483,7 @@ public struct CompanionTimerSheet: View {
                                 }
                                 .frame(height: 6)
                                 Text("\(formatHours(previewHours)) / \(targetHours)H")
-                                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                                    .appTextStyle(.bodyMetaStrong)
                                     .monospacedDigit()
                                     .foregroundStyle(palette.textPrimary)
                             }
@@ -1508,11 +1508,11 @@ public struct CompanionTimerSheet: View {
                             VStack(alignment: .leading, spacing: 12) {
                                 HStack {
                                     Text("关联绘本")
-                                        .font(AppTypography.sectionTitle)
+                                        .appTextStyle(.sectionTitle)
                                         .foregroundStyle(palette.textPrimary)
                                     Spacer()
                                     Text("已选 \(vm.companionTimer.checkedTrackIds.count) 本")
-                                        .font(.system(size: 12.5, weight: .bold))
+                                        .appTextStyle(.sublabelStrong)
                                         .foregroundStyle(palette.accent)
                                 }
 
@@ -1520,7 +1520,7 @@ public struct CompanionTimerSheet: View {
                                     Image(systemName: "magnifyingglass")
                                         .foregroundStyle(palette.accent)
                                     TextField("搜绘本或剧集...", text: $finishSearchQuery)
-                                        .font(.system(size: 14, weight: .medium))
+                                        .appTextStyle(.bodyRegular)
                                         .foregroundStyle(palette.textPrimary)
                                 }
                                 .padding(.horizontal, 14)
@@ -1541,11 +1541,11 @@ public struct CompanionTimerSheet: View {
                                                 HStack(spacing: 12) {
                                                     VStack(alignment: .leading, spacing: 2) {
                                                         Text(track.displayTitle)
-                                                            .font(AppTypography.bodyCard)
+                                                            .appTextStyle(.bodyCard)
                                                             .foregroundStyle(palette.textPrimary)
                                                             .lineLimit(1)
                                                         Text("\(vm.seriesName(for: track.seriesId)) · \(formatMMSS(track.durationSec))")
-                                                            .font(AppTypography.bodyMeta)
+                                                            .appTextStyle(.bodyMeta)
                                                             .foregroundStyle(palette.textSecondary)
                                                     }
                                                     Spacer()
@@ -1573,7 +1573,7 @@ public struct CompanionTimerSheet: View {
                                 if !vm.companionTimer.checkedTrackIds.isEmpty {
                                     Toggle(isOn: $finishEnqueueD1) {
                                         Text("加入明日 D+1 复习")
-                                            .font(.system(size: 13.5, weight: .semibold))
+                                            .appTextStyle(.bodyCard)
                                             .foregroundStyle(palette.accent)
                                     }
                                     .tint(palette.accent)
@@ -1604,7 +1604,7 @@ public struct CompanionTimerSheet: View {
                         ? " · \(count) 本入明日 D+1"
                         : ""
                     Text("保存 \(displayMin) 分钟\(suffix)")
-                        .font(.system(size: 15.5, weight: .bold))
+                        .appTextStyle(.bodyStrong)
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .frame(height: 52)
@@ -1637,7 +1637,7 @@ public struct CompanionTimerSheet: View {
             withAnimation(AppSpring.soft) { action() }
         } label: {
             Text(title)
-                .font(.system(size: 13, weight: .semibold))
+                .appTextStyle(.sublabel)
                 .foregroundStyle(active ? .white : palette.textSecondary)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
@@ -1794,7 +1794,7 @@ private struct HorizontalDurationRuler: View {
                             }
                         } label: {
                             Text(m == 0 ? "不限时" : "\(m)m")
-                                .font(.system(size: 12, weight: .bold, design: .rounded))
+                                .appTextStyle(.bodyMetaStrong)
                                 .monospacedDigit()
                                 .foregroundStyle(active ? .white : palette.textSecondary)
                                 .padding(.horizontal, 10)
@@ -1812,17 +1812,17 @@ private struct HorizontalDurationRuler: View {
 
                 if allowUnlimited && minutes == 0 {
                     Text("不限时")
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .appTextStyle(.bodyStrong)
                         .foregroundStyle(palette.accent)
                 } else {
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
                         Text("\(minutes)")
-                            .font(.system(size: 19, weight: .bold, design: .rounded))
+                            .appTextStyle(.metricCard)
                             .monospacedDigit()
                             .foregroundStyle(palette.accent)
                             .contentTransition(.numericText())
                         Text("分钟")
-                            .font(.system(size: 11.5, weight: .semibold))
+                            .appTextStyle(.bodyMeta)
                             .foregroundStyle(palette.textSecondary)
                     }
                 }
@@ -1863,7 +1863,7 @@ private struct HorizontalDurationRuler: View {
                             if isMajor {
                                 let labelStr = (val == 0) ? "∞" : "\(val)"
                                 let text = Text(labelStr)
-                                    .font(.system(size: val == 0 ? 11.5 : 9.5, weight: .semibold, design: .rounded))
+                                    .font(AppTypography.labelMicro)
                                     .foregroundStyle(palette.textSecondary.opacity(0.25 + 0.60 * proximity))
                                 ctx.draw(text, at: CGPoint(x: x, y: 27), anchor: .center)
                             }

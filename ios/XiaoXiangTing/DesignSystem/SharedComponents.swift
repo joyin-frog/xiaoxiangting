@@ -215,7 +215,7 @@ public struct JellyAudioScrubber: View {
                     // Floating Time Preview Bubble while Scrubbing
                     if isScrubbing {
                         Text(isCancelledVertically ? "松手取消" : formatMMSS(previewSec))
-                            .font(AppTypography.labelMicro)
+                            .appTextStyle(.labelMicroStrong)
                             .monospacedDigit()
                             .foregroundStyle(.white)
                             .padding(.horizontal, 9)
@@ -308,12 +308,12 @@ public struct JellyAudioScrubber: View {
             // Monospaced Time Labels
             HStack {
                 Text(formatMMSS(displayedSec))
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .appTextStyle(.labelMicro)
                     .monospacedDigit()
                     .foregroundStyle(isNight ? Color.white.opacity(0.55) : Color(hex: "#64748B"))
                 Spacer()
                 Text(formatMMSS(durationSec))
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .appTextStyle(.labelMicro)
                     .monospacedDigit()
                     .foregroundStyle(isNight ? Color.white.opacity(0.55) : Color(hex: "#64748B"))
             }
@@ -937,7 +937,7 @@ public struct DualFloatingDock: View {
                 Image(systemName: tab.systemImage)
                     .font(.system(size: 18, weight: active ? .semibold : .medium))
                 Text(tab.title)
-                    .font(.system(size: 10, weight: .semibold))
+                    .appTextStyle(active ? .labelMicroStrong : .labelMicro)
             }
             .foregroundStyle(active ? palette.accent : palette.textSecondary)
             .frame(maxWidth: .infinity)
@@ -1015,11 +1015,11 @@ public struct DualFloatingDock: View {
 
                         VStack(alignment: .leading, spacing: 1) {
                             Text(miniTrackTitle)
-                                .font(.system(size: 12.5, weight: .semibold))
+                                .appTextStyle(.sublabelStrong)
                                 .foregroundStyle(palette.textPrimary)
                                 .lineLimit(1)
                             Text("\(miniSeriesName) · \(formatMMSS(miniCurrentSec)) / \(formatMMSS(miniDurationSec))")
-                                .font(.system(size: 10.5, weight: .medium))
+                                .appTextStyle(.labelMicro)
                                 .monospacedDigit()
                                 .foregroundStyle(palette.textSecondary)
                                 .lineLimit(1)
@@ -1136,11 +1136,11 @@ public struct DualFloatingDock: View {
 
                     VStack(alignment: .leading, spacing: 1) {
                         Text(timerTitle.isEmpty ? "阅读计时" : timerTitle)
-                            .font(.system(size: 12.5, weight: .semibold))
+                            .appTextStyle(.sublabelStrong)
                             .foregroundStyle(palette.textPrimary)
                             .lineLimit(1)
                         Text("\(formatMMSS(timerElapsedSec)) · \(isTimerRunning ? "计时中" : "已暂停")")
-                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                            .appTextStyle(.labelMicroStrong)
                             .monospacedDigit()
                             .foregroundStyle(palette.isNight ? Color(hex: "#FCD34D") : Color(hex: "#D97706"))
                     }
@@ -1244,14 +1244,14 @@ public struct DualFloatingDock: View {
                             .frame(width: 28, height: 28)
 
                             Text(timerTitle.isEmpty ? "阅读计时" : timerTitle)
-                                .font(.system(size: 12, weight: .semibold))
+                                .appTextStyle(.sublabel)
                                 .foregroundStyle(palette.textPrimary)
                                 .lineLimit(1)
 
                             Spacer(minLength: 4)
 
                             Text(formatMMSS(timerElapsedSec))
-                                .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                                .appTextStyle(.bodyMetaStrong)
                                 .monospacedDigit()
                                 .foregroundStyle(palette.isNight ? Color(hex: "#FCD34D") : Color(hex: "#D97706"))
                         }
@@ -1319,7 +1319,7 @@ public struct DualFloatingDock: View {
                                 .frame(width: 28, height: 28)
 
                                 Text(miniTrackTitle)
-                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .appTextStyle(.sublabel)
                                     .foregroundStyle(palette.textPrimary)
                                     .lineLimit(1)
                                 Spacer(minLength: 0)
@@ -1472,12 +1472,12 @@ public struct EmptyStateCard: View {
                 .frame(width: 110, height: 110)
 
             Text(title)
-                .font(AppTypography.sectionTitle)
+                .appTextStyle(.sectionTitle)
                 .foregroundStyle(palette.textPrimary)
 
             if let subtitle, !subtitle.isEmpty {
                 Text(subtitle)
-                    .font(AppTypography.bodyMeta)
+                    .appTextStyle(.sublabelRegular)
                     .foregroundStyle(palette.textSecondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 20)
@@ -1489,7 +1489,7 @@ public struct EmptyStateCard: View {
                     onAction()
                 } label: {
                     Text(actionTitle)
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .appTextStyle(.sublabelStrong)
                         .foregroundStyle(.white)
                         .padding(.horizontal, 20)
                         .padding(.vertical, 10)
@@ -1517,7 +1517,7 @@ public struct OfflineBannerPill: View {
             Image(systemName: "wifi.slash")
                 .font(.system(size: 11, weight: .semibold))
             Text("离线模式 · 仅可播放已缓存音频")
-                .font(.system(size: 11.5, weight: .semibold))
+                .appTextStyle(.bodyMetaStrong)
         }
         .foregroundStyle(palette.isNight ? Color(hex: "#FCD34D") : Color(hex: "#B45309"))
         .padding(.horizontal, 14)
@@ -1573,7 +1573,7 @@ public struct UndoSnackbarView: View {
                 .frame(width: 7, height: 7)
 
             Text(message)
-                .font(.system(size: 12.5, weight: .semibold))
+                .appTextStyle(.sublabel)
                 .foregroundStyle(palette.textPrimary)
                 .lineLimit(1)
 
@@ -1583,7 +1583,7 @@ public struct UndoSnackbarView: View {
                     onUndo()
                 } label: {
                     Text(undoTitle)
-                        .font(.system(size: 12, weight: .bold))
+                        .appTextStyle(.bodyMetaStrong)
                         .foregroundStyle(palette.accent)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)
@@ -1882,7 +1882,7 @@ public struct SwipeActionRow<Content: View>: View {
                             Image(systemName: "pencil")
                                 .font(.system(size: 13.5, weight: .bold))
                             Text("编辑")
-                                .font(.system(size: 11, weight: .bold))
+                                .appTextStyle(.labelMicroStrong)
                         }
                         .foregroundStyle(.white)
                         .frame(width: 62)
@@ -1905,7 +1905,7 @@ public struct SwipeActionRow<Content: View>: View {
                         Image(systemName: "trash")
                             .font(.system(size: 13.5, weight: .bold))
                         Text("删除")
-                            .font(.system(size: 11, weight: .bold))
+                            .appTextStyle(.labelMicroStrong)
                     }
                     .foregroundStyle(.white)
                     .frame(width: 66)

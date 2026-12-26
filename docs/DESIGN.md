@@ -8,7 +8,7 @@
 
 - **品牌与吉祥物**：佩戴奶油耳机的 3D 哑光软陶蓝小象（`blue_elephant_mascot_1024`），配合晚安态（`mascot_sleepy_1024`）、庆祝态（`mascot_celebrate_1024`）、云朵空态（`mascot_nas_cloud_1024`）及按倍率切图的开屏形象（`launch_mascot`：`180/360/540px`）。
 - **三时段自然天光**：默认随本地时间自动流转（`早安晴空 05:00–13:59` → `午后暖阳 14:00–18:59` → `晚安星空 19:00–04:59`），支持在「我的 → 氛围」中手动锁定 `自动 / 晴空 / 暖阳 / 星空`。
-- **轻字重层级（700 / 600 / 500）**：统一用 `Bold (700)` 做核心数字与标题，`SemiBold (600)` 做主文与胶囊，`Medium (500)` 做元信息；所有动态数字开启 `.monospacedDigit()`。
+- **四档克制字重（700 / 600 / 500 / 400）**：`Bold (700)` 仅用于主数字与页面主标题，`Semibold (600)` 用于区块标题与主按钮，`Medium (500)` 用于列表主文与常规胶囊，`Regular (400)` 用于说明正文、输入文本与次级元信息；所有动态数字开启 `.monospacedDigit()`，全量视图通过 `.appTextStyle(...)` 落地字距与行距。
 - **克制极简与原生 HIG**：
   - 玻璃材质仅用于**导航与悬浮控制层**（底栏、顶栏圆钮/胶囊、Toast），内容卡片保持干净纯色/粉彩底色；
   - 弹窗工具栏统一使用 **iOS 26 原生单层 `✕` / `✓` 图标按钮**（不堆文字 `完成/关闭/取消`，不手动双层套圈）：即时生效/只读弹窗用 **`✕`**，表单确认弹窗用左上 **`✕`** + 右上 **`✓`**；运行态收起用 **`chevron.down`**，层级返回用 **`chevron.left`**；
@@ -71,8 +71,9 @@
 
 ## 3. 排版与圆角规范
 
-- **字体**：iOS `SF Pro Rounded` / `SF Pro` + `PingFang SC`（`.monospacedDigit()`）。
-  - `heroMetric` `52pt / 700`（今日分钟） · `displayClock` `44pt / 700`（计时表盘） · `pageTitle` `26pt / 700`（路线 / 我的） · `metricCard` `24pt / 700`（圆环/主卡） · `trackTitle` `20pt / 700` · `sectionTitle` `16pt / 700` · `bodyCard` `14pt / 600` · `bodyMeta` `12pt / 500` · `labelMicro` `10.5pt / 600`。
+- **字体**：纯大数字指标用 `SF Pro Rounded` + `.monospacedDigit()` + 微负字距；所有中英文 UI 标题与正文统一使用默认 `SF Pro` + `PingFang SC`（不混用 `.rounded`），全量通过 `.appTextStyle(...)` 调用（禁止散落硬编码字号及 `< 11pt` 极小字）：
+  - **数字指标（`.rounded`）**：`heroClock` `64pt / 700`（全屏表盘）· `heroMetric` `52pt / 700`（今日分钟）· `displayClock` `44pt / 700` · `metricHero` `28pt / 700` · `metricCard` `22pt / 700` · `metricCompact` `16pt / 700`；
+  - **7 档 UI 文字阶梯**：`pageTitle` `26pt / 700` · `trackTitle` `20pt / 600` · `sectionTitle` `17pt / 600` · `bodyStrong / bodyCard / bodyRegular` `15pt / 600·500·400` · `sublabelStrong / sublabel / sublabelRegular` `13pt / 600·500·400` · `bodyMetaStrong / bodyMeta` `12pt / 600·400` · `labelMicro / labelMicroStrong` `11pt / 500·600`（技术路径/日志另设 `codeMono` `12pt / 400 / monospaced`）。
 - **圆角（`.continuous`）**：主卡/底栏 `28pt` · 跨界卡 `26pt` · 标准卡 `24pt` · 系列卡 `22pt` · 单曲行 `20pt` · 内嵌条 `16pt` · 胶囊/圆钮 `Capsule()` / `Circle()`。
 - **间距**：栅格 `4pt` · 页面左右 `20pt` · 区块间距 `16pt` · 底部滚动留白 `148pt`。
 

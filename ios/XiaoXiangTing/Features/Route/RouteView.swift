@@ -182,7 +182,7 @@ public struct RouteView: View {
             } label: {
                 HStack(alignment: .center, spacing: 6) {
                     Text(activeStage.name)
-                        .font(AppTypography.pageTitle)
+                        .appTextStyle(.pageTitle)
                         .foregroundStyle(palette.textPrimary)
 
                     Image(systemName: "chevron.down")
@@ -214,7 +214,7 @@ public struct RouteView: View {
                         : "搜全部阶段绘本、动画或系列...",
                     text: $searchQuery
                 )
-                .font(.system(size: 14, weight: .medium))
+                .appTextStyle(.bodyRegular)
                 .foregroundStyle(palette.textPrimary)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -253,7 +253,7 @@ public struct RouteView: View {
                             }
                         } label: {
                             Text(scope.title)
-                                .font(.system(size: 13, weight: .semibold))
+                                .appTextStyle(active ? .sublabelStrong : .sublabel)
                                 .foregroundStyle(active ? .white : palette.textSecondary)
                                 .padding(.horizontal, 16)
                                 .frame(minHeight: 34)
@@ -276,15 +276,15 @@ public struct RouteView: View {
 
                 if searchScope == .all {
                     Text("共 \(vm.orderedStages.count) 个阶段")
-                        .font(AppTypography.bodyMeta)
+                        .appTextStyle(.bodyMeta)
                         .foregroundStyle(palette.textSecondary)
                 } else if !activeStage.isBrowseOnly {
                     Text(activeStage.vocabRange)
-                        .font(AppTypography.bodyMeta)
+                        .appTextStyle(.bodyMeta)
                         .foregroundStyle(palette.textSecondary)
                 } else {
                     Text("时长计入当前阶段")
-                        .font(AppTypography.labelMicro)
+                        .appTextStyle(.labelMicro)
                         .foregroundStyle(palette.textSecondary)
                 }
             }
@@ -311,12 +311,12 @@ public struct RouteView: View {
                                 .fill(stageStyle.dot)
                                 .frame(width: 8, height: 8)
                             Text("\(activeStage.name) · 累计输入")
-                                .font(.system(size: 12.5, weight: .semibold))
+                                .appTextStyle(.sublabel)
                                 .foregroundStyle(stageStyle.pillText(isNight: palette.isNight))
                         }
                         Spacer()
                         Text("\(formatHours(progress.totalHours)) / \(target)H · \(pct)%")
-                            .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                            .appTextStyle(.sublabelStrong)
                             .monospacedDigit()
                             .foregroundStyle(palette.textPrimary)
                     }
@@ -361,11 +361,11 @@ public struct RouteView: View {
                         .fill(stageStyle.dot)
                         .frame(width: 8, height: 8)
                     Text(activeStage.name)
-                        .font(.system(size: 13, weight: .semibold))
+                        .appTextStyle(.sublabelStrong)
                         .foregroundStyle(stageStyle.pillText(isNight: palette.isNight))
                     Spacer()
                     Text("时长计入当前阶段")
-                        .font(.system(size: 11.5, weight: .medium))
+                        .appTextStyle(.bodyMeta)
                         .foregroundStyle(palette.textSecondary)
                 }
                 .padding(14)
@@ -399,7 +399,7 @@ public struct RouteView: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text(sectionHeading)
-                    .font(AppTypography.sectionTitle)
+                    .appTextStyle(.sectionTitle)
                     .foregroundStyle(palette.textPrimary)
                 Spacer()
                 if !trimmedQuery.isEmpty && searchScope == .current {
@@ -409,7 +409,7 @@ public struct RouteView: View {
                             searchScope = .all
                         }
                     }
-                    .font(.system(size: 12, weight: .semibold))
+                    .appTextStyle(.sublabel)
                     .foregroundStyle(palette.accent)
                 }
             }
@@ -488,7 +488,7 @@ public struct RouteView: View {
 
                         VStack(alignment: .trailing, spacing: 4) {
                             Text(series.categoryLabel)
-                                .font(.system(size: 10, weight: .bold))
+                                .appTextStyle(.labelMicroStrong)
                                 .foregroundStyle(accentColor)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
@@ -509,25 +509,25 @@ public struct RouteView: View {
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text(series.name)
-                            .font(.system(size: 13.5, weight: .bold))
+                            .appTextStyle(.bodyStrong)
                             .foregroundStyle(palette.textPrimary)
                             .lineLimit(1)
 
                         if series.externalOnly {
                             Text("\(formatHours(hrs))H · 点此记阅读")
-                                .font(.system(size: 11, weight: .medium))
+                                .appTextStyle(.bodyMeta)
                                 .monospacedDigit()
                                 .foregroundStyle(palette.textSecondary)
                                 .lineLimit(1)
                         } else if !seriesTracks.isEmpty {
                             Text("已读 \(readCount)/\(seriesTracks.count) · \(formatHours(hrs))H")
-                                .font(.system(size: 11, weight: .medium))
+                                .appTextStyle(.bodyMeta)
                                 .monospacedDigit()
                                 .foregroundStyle(palette.textSecondary)
                                 .lineLimit(1)
                         } else {
                             Text(searchScope == .all ? "\(stage.name) · 待扫库" : "待扫库 · 点此查看")
-                                .font(.system(size: 11, weight: .medium))
+                                .appTextStyle(.bodyMeta)
                                 .foregroundStyle(palette.textSecondary)
                                 .lineLimit(1)
                         }
@@ -585,7 +585,7 @@ public struct RouteView: View {
     private func matchedTracksSection(_ tracks: [TrackRecord]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("匹配单集（\(tracks.count)）")
-                .font(AppTypography.sectionTitle)
+                .appTextStyle(.sectionTitle)
                 .foregroundStyle(palette.textPrimary)
 
             VStack(spacing: 0) {
@@ -599,11 +599,11 @@ public struct RouteView: View {
                                 CategoryIconBadge(categoryKey: track.categoryKey, isNight: palette.isNight, size: 36, cornerRadius: 11)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(track.displayTitle)
-                                        .font(AppTypography.bodyCard)
+                                        .appTextStyle(.bodyCard)
                                         .foregroundStyle(palette.textPrimary)
                                         .lineLimit(1)
                                     Text("\(vm.seriesName(for: track.seriesId)) · \(formatMMSS(track.durationSec))")
-                                        .font(AppTypography.bodyMeta)
+                                        .appTextStyle(.bodyMeta)
                                         .monospacedDigit()
                                         .foregroundStyle(palette.textSecondary)
                                         .lineLimit(1)
@@ -652,7 +652,7 @@ public struct RouteView: View {
                 Image(systemName: "eye.slash")
                     .font(.system(size: 13, weight: .semibold))
                 Text("管理已隐藏系列（\(count) 个）")
-                    .font(.system(size: 13, weight: .semibold))
+                    .appTextStyle(.sublabel)
                 Spacer()
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .semibold))
@@ -904,13 +904,13 @@ public struct SeriesDetailView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(series.name)
-                    .font(AppTypography.trackTitle)
+                    .appTextStyle(.trackTitle)
                     .foregroundStyle(palette.textPrimary)
                     .lineLimit(2)
 
                 HStack(spacing: 6) {
                     Text(series.categoryLabel)
-                        .font(.system(size: 11, weight: .semibold))
+                        .appTextStyle(.labelMicroStrong)
                         .foregroundStyle(cat.accentColor(isNight: palette.isNight))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 2)
@@ -918,13 +918,13 @@ public struct SeriesDetailView: View {
 
                     if !series.externalOnly {
                         Text("已读 \(readCnt)/\(allTracks.count)")
-                            .font(AppTypography.bodyMeta)
+                            .appTextStyle(.bodyMeta)
                             .monospacedDigit()
                             .foregroundStyle(palette.textSecondary)
                     }
 
                     Text("累计 \(formatHours(hours.totalHours))H")
-                        .font(AppTypography.bodyMeta)
+                        .appTextStyle(.bodyMeta)
                         .monospacedDigit()
                         .foregroundStyle(palette.textSecondary)
                 }
@@ -947,7 +947,7 @@ public struct SeriesDetailView: View {
                         }
                     } label: {
                         Text(level)
-                            .font(.system(size: 12.5, weight: .semibold))
+                            .appTextStyle(.sublabel)
                             .foregroundStyle(active ? .white : palette.textSecondary)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 7)
@@ -970,7 +970,7 @@ public struct SeriesDetailView: View {
                 ClayIconImage(AppAsset.categoryApp, fallbackSymbol: "ipad.landscape", fallbackColor: cat.accentColor(isNight: palette.isNight))
                     .frame(width: 44, height: 44)
                 Text("外部融合 APP")
-                    .font(AppTypography.sectionTitle)
+                    .appTextStyle(.sectionTitle)
                     .foregroundStyle(palette.textPrimary)
             }
 
@@ -980,7 +980,7 @@ public struct SeriesDetailView: View {
                     vm.openCompanionLauncher(seriesId: series.id, initialTab: .timer)
                 } label: {
                     Label("开启阅读计时", systemImage: "timer")
-                        .font(.system(size: 14, weight: .semibold))
+                        .appTextStyle(.bodyStrong)
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
@@ -993,7 +993,7 @@ public struct SeriesDetailView: View {
                     vm.openCompanionLauncher(seriesId: series.id, initialTab: .manual)
                 } label: {
                     Label("手动补录", systemImage: "square.and.pencil")
-                        .font(.system(size: 14, weight: .semibold))
+                        .appTextStyle(.bodyCard)
                         .foregroundStyle(palette.accent)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
@@ -1030,7 +1030,7 @@ public struct SeriesDetailView: View {
                                         .foregroundStyle(palette.accent)
                                 } else {
                                     Text(String(format: "%02d", index + 1))
-                                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                        .appTextStyle(.bodyMeta)
                                         .monospacedDigit()
                                         .foregroundStyle(palette.textMuted)
                                 }
@@ -1039,19 +1039,19 @@ public struct SeriesDetailView: View {
 
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(track.displayTitle)
-                                    .font(AppTypography.bodyCard)
+                                    .appTextStyle(.bodyCard)
                                     .foregroundStyle(isPlayingThis ? palette.accent : palette.textPrimary)
                                     .lineLimit(1)
 
                                 HStack(spacing: 6) {
                                     Text(formatMMSS(track.durationSec))
-                                        .font(AppTypography.bodyMeta)
+                                        .appTextStyle(.bodyMeta)
                                         .monospacedDigit()
                                         .foregroundStyle(palette.textSecondary)
 
                                     if let sub = track.subLevel, !sub.isEmpty, sub != "全部" {
                                         Text("· \(sub)")
-                                            .font(AppTypography.bodyMeta)
+                                            .appTextStyle(.bodyMeta)
                                             .foregroundStyle(palette.textSecondary)
                                     }
 
@@ -1107,7 +1107,7 @@ public struct SeriesDetailView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(palette.accent)
                 Text("已开启「按文件夹合并为 1 本」· 共 \(groups.count) 本")
-                    .font(AppTypography.bodyMeta)
+                    .appTextStyle(.bodyMeta)
                     .foregroundStyle(palette.textSecondary)
             }
 
@@ -1134,11 +1134,11 @@ public struct SeriesDetailView: View {
 
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(group.folderName)
-                                        .font(AppTypography.bodyCard)
+                                        .appTextStyle(.bodyCard)
                                         .foregroundStyle(palette.textPrimary)
                                         .lineLimit(1)
                                     Text("\(group.tracks.count) 个音频 · 共 \(formatMMSS(totalSec))")
-                                        .font(AppTypography.bodyMeta)
+                                        .appTextStyle(.bodyMeta)
                                         .monospacedDigit()
                                         .foregroundStyle(palette.textSecondary)
                                 }
@@ -1261,11 +1261,11 @@ public struct StageSwitcherSheet: View {
                                     .fill(style.dot)
                                     .frame(width: 10, height: 10)
                                 Text(stage.name)
-                                    .font(.system(size: 15, weight: .bold))
+                                    .appTextStyle(.bodyStrong)
                                     .foregroundStyle(palette.textPrimary)
                                 if isActive {
                                     Text("当前")
-                                        .font(.system(size: 10.5, weight: .bold))
+                                        .appTextStyle(.labelMicroStrong)
                                         .foregroundStyle(style.pillText(isNight: palette.isNight))
                                         .padding(.horizontal, 8)
                                         .padding(.vertical, 2)
@@ -1277,11 +1277,11 @@ public struct StageSwitcherSheet: View {
 
                             if stage.isBrowseOnly {
                                 Text("拓展分类")
-                                    .font(.system(size: 12, weight: .medium))
+                                    .appTextStyle(.bodyMeta)
                                     .foregroundStyle(palette.textSecondary)
                             } else {
                                 Text("\(formatHours(stats.totalHours)) / \(goal)H")
-                                    .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                                    .appTextStyle(.sublabelStrong)
                                     .monospacedDigit()
                                     .foregroundStyle(palette.textPrimary)
                             }
@@ -1335,7 +1335,7 @@ public struct StageSwitcherSheet: View {
 
                         HStack {
                             Text("\(stage.vocabRange) · \(stage.phaseTarget)")
-                                .font(AppTypography.bodyMeta)
+                                .appTextStyle(.bodyMeta)
                                 .foregroundStyle(palette.textSecondary)
                             Spacer()
                         }
@@ -1350,12 +1350,12 @@ public struct StageSwitcherSheet: View {
 
                 HStack(spacing: 10) {
                     Text("目标小时")
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .appTextStyle(.sublabel)
                         .foregroundStyle(palette.textSecondary)
 
                     Stepper(value: $draftGoalHours, in: 10...300, step: 5) {
                         Text("\(draftGoalHours) H")
-                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .appTextStyle(.metricCompact)
                             .monospacedDigit()
                             .foregroundStyle(palette.textPrimary)
                     }
@@ -1367,7 +1367,7 @@ public struct StageSwitcherSheet: View {
                             editingGoalStageId = nil
                         }
                     }
-                    .font(.system(size: 12.5, weight: .bold))
+                    .appTextStyle(.sublabelStrong)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
@@ -1412,7 +1412,7 @@ private struct SeriesSettingsSheet: View {
                             set: { vm.setSeriesGroupedByFolder(series.id, grouped: $0) }
                         )) {
                             Text("按文件夹合并为 1 本")
-                                .font(AppTypography.bodyCard)
+                                .appTextStyle(.bodyCard)
                                 .foregroundStyle(palette.textPrimary)
                         }
                         .tint(palette.accent)
@@ -1426,7 +1426,7 @@ private struct SeriesSettingsSheet: View {
                         } label: {
                             HStack {
                                 Text("手动绑定目录")
-                                    .font(AppTypography.bodyCard)
+                                    .appTextStyle(.bodyCard)
                                     .foregroundStyle(palette.textPrimary)
                                 Spacer()
                                 Image(systemName: "chevron.right")
@@ -1450,7 +1450,7 @@ private struct SeriesSettingsSheet: View {
                         HStack {
                             Image(systemName: "eye.slash")
                             Text("隐藏此系列")
-                                .font(.system(size: 14, weight: .semibold))
+                                .appTextStyle(.bodyCard)
                         }
                         .foregroundStyle(palette.destructive)
                         .frame(maxWidth: .infinity)
@@ -1528,7 +1528,7 @@ public struct FolderBindingSheet: View {
                         if !vm.folderBindings.isEmpty {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("已绑定目录（\(vm.folderBindings.count)）")
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .appTextStyle(.sublabelStrong)
                                     .foregroundStyle(palette.textSecondary)
 
                                 VStack(spacing: 6) {
@@ -1546,17 +1546,17 @@ public struct FolderBindingSheet: View {
                                                     .foregroundStyle(palette.accent)
                                                 VStack(alignment: .leading, spacing: 2) {
                                                     Text(binding.folderPath)
-                                                        .font(.system(size: 13, weight: .semibold))
+                                                        .appTextStyle(.sublabelStrong)
                                                         .foregroundStyle(palette.textPrimary)
                                                         .lineLimit(1)
                                                     Text("\(vm.stage(id: binding.stageId)?.name ?? binding.stageId) · \(vm.seriesName(for: binding.seriesId))")
-                                                        .font(.system(size: 11.5, weight: .medium))
+                                                        .appTextStyle(.bodyMeta)
                                                         .foregroundStyle(palette.textSecondary)
                                                         .lineLimit(1)
                                                 }
                                                 Spacer()
                                                 Text("修改")
-                                                    .font(.system(size: 11.5, weight: .semibold))
+                                                    .appTextStyle(.bodyMetaStrong)
                                                     .foregroundStyle(palette.accent)
                                             }
                                             .padding(.horizontal, 12)
@@ -1574,11 +1574,11 @@ public struct FolderBindingSheet: View {
 
                         VStack(alignment: .leading, spacing: 8) {
                             Text("音频文件夹路径")
-                                .font(.system(size: 13, weight: .semibold))
+                                .appTextStyle(.sublabelStrong)
                                 .foregroundStyle(palette.textSecondary)
 
                             TextField("例如：/本地导入/小猪佩奇 或 /常规1/Wow English", text: $folderPath)
-                                .font(.system(size: 14, weight: .medium))
+                                .appTextStyle(.bodyRegular)
                                 .foregroundStyle(palette.textPrimary)
                                 .padding(13)
                                 .background(
@@ -1597,7 +1597,7 @@ public struct FolderBindingSheet: View {
                                                 folderPath = path
                                             } label: {
                                                 Text(path)
-                                                    .font(.system(size: 11.5, weight: .medium))
+                                                    .appTextStyle(.bodyMeta)
                                                     .foregroundStyle(folderPath == path ? .white : palette.textSecondary)
                                                     .padding(.horizontal, 10)
                                                     .padding(.vertical, 6)
@@ -1614,7 +1614,7 @@ public struct FolderBindingSheet: View {
 
                         VStack(alignment: .leading, spacing: 8) {
                             Text("绑定到目标阶段")
-                                .font(.system(size: 13, weight: .semibold))
+                                .appTextStyle(.sublabelStrong)
                                 .foregroundStyle(palette.textSecondary)
 
                             ScrollView(.horizontal, showsIndicators: false) {
@@ -1632,7 +1632,7 @@ public struct FolderBindingSheet: View {
                                             HStack(spacing: 5) {
                                                 Circle().fill(st.themeStyle.dot).frame(width: 7, height: 7)
                                                 Text(st.name)
-                                                    .font(.system(size: 12.5, weight: .semibold))
+                                                    .appTextStyle(.sublabel)
                                             }
                                             .foregroundStyle(active ? .white : palette.textPrimary)
                                             .padding(.horizontal, 12)
@@ -1647,7 +1647,7 @@ public struct FolderBindingSheet: View {
 
                         VStack(alignment: .leading, spacing: 8) {
                             Text("绑定到目标系列")
-                                .font(.system(size: 13, weight: .semibold))
+                                .appTextStyle(.sublabelStrong)
                                 .foregroundStyle(palette.textSecondary)
 
                             VStack(spacing: 6) {
@@ -1660,12 +1660,12 @@ public struct FolderBindingSheet: View {
                                     } label: {
                                         HStack {
                                             Text(ser.name)
-                                                .font(AppTypography.bodyCard)
+                                                .appTextStyle(.bodyCard)
                                                 .foregroundStyle(palette.textPrimary)
                                                 .lineLimit(1)
                                             Spacer()
                                             Text(ser.categoryLabel)
-                                                .font(AppTypography.labelMicro)
+                                                .appTextStyle(.labelMicro)
                                                 .foregroundStyle(ser.categoryKey.accentColor(isNight: palette.isNight))
                                             if active {
                                                 Image(systemName: "checkmark.circle.fill")
@@ -1776,10 +1776,10 @@ public struct HiddenSeriesManagerSheet: View {
                                     CategoryIconBadge(categoryKey: series.categoryKey, isNight: palette.isNight, size: 40, cornerRadius: 12)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(series.name)
-                                            .font(AppTypography.bodyCard)
+                                            .appTextStyle(.bodyCard)
                                             .foregroundStyle(palette.textPrimary)
                                         Text(series.categoryLabel)
-                                            .font(AppTypography.bodyMeta)
+                                            .appTextStyle(.bodyMeta)
                                             .foregroundStyle(palette.textSecondary)
                                     }
                                     Spacer()
@@ -1790,7 +1790,7 @@ public struct HiddenSeriesManagerSheet: View {
                                         }
                                     } label: {
                                         Text("恢复")
-                                            .font(.system(size: 12.5, weight: .semibold))
+                                            .appTextStyle(.sublabelStrong)
                                             .foregroundStyle(.white)
                                             .padding(.horizontal, 14)
                                             .padding(.vertical, 7)

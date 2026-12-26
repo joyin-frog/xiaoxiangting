@@ -479,18 +479,138 @@ public enum AppSpacing {
     public static let collapsedDockHeight: CGFloat = 48
 }
 
-// MARK: - Lightweight Typography Scale (700 / 600 / 500)
+// MARK: - Semantic Typography Scale (700 / 600 / 500 / 400 + Micro-Typography)
+//
+// Design rules (aligned with docs/DESIGN.md & shared/design_tokens.json):
+// 1. `.rounded` is reserved exclusively for pure display/KPI numbers so Chinese + English text
+//    stays optically unified in SF Pro + PingFang SC.
+// 2. Introduce Regular (400) for prose & metadata to reduce typographic density ("版面灰度").
+// 3. Eliminate fractional (.5pt) and sub-11pt ant-text sizes across the app.
+// 4. Apply tight negative tracking on large display/heading text and comfortable lineSpacing on prose.
+
+public struct AppTextStyle: Sendable {
+    public let font: Font
+    public let tracking: CGFloat
+    public let lineSpacing: CGFloat
+    public let monospacedDigits: Bool
+
+    public init(
+        font: Font,
+        tracking: CGFloat = 0,
+        lineSpacing: CGFloat = 0,
+        monospacedDigits: Bool = false
+    ) {
+        self.font = font
+        self.tracking = tracking
+        self.lineSpacing = lineSpacing
+        self.monospacedDigits = monospacedDigits
+    }
+
+    // Display & Numeric Metrics (.rounded + monospaced digits)
+    public static let heroClock = AppTextStyle(
+        font: AppTypography.heroClock, tracking: -1.2, lineSpacing: 0, monospacedDigits: true
+    )
+    public static let heroMetric = AppTextStyle(
+        font: AppTypography.heroMetric, tracking: -1.0, lineSpacing: 0, monospacedDigits: true
+    )
+    public static let displayClock = AppTextStyle(
+        font: AppTypography.displayClock, tracking: -0.8, lineSpacing: 0, monospacedDigits: true
+    )
+    public static let metricHero = AppTextStyle(
+        font: AppTypography.metricHero, tracking: -0.5, lineSpacing: 0, monospacedDigits: true
+    )
+    public static let metricCard = AppTextStyle(
+        font: AppTypography.metricCard, tracking: -0.4, lineSpacing: 0, monospacedDigits: true
+    )
+    public static let metricCompact = AppTextStyle(
+        font: AppTypography.metricCompact, tracking: -0.2, lineSpacing: 0, monospacedDigits: true
+    )
+
+    // UI Headings & Body Hierarchy (SF Pro + PingFang SC, never .rounded)
+    public static let pageTitle = AppTextStyle(
+        font: AppTypography.pageTitle, tracking: -0.5, lineSpacing: 2
+    )
+    public static let trackTitle = AppTextStyle(
+        font: AppTypography.trackTitle, tracking: -0.3, lineSpacing: 3
+    )
+    public static let sectionTitle = AppTextStyle(
+        font: AppTypography.sectionTitle, tracking: -0.2, lineSpacing: 2
+    )
+    public static let bodyStrong = AppTextStyle(
+        font: AppTypography.bodyStrong, tracking: -0.1, lineSpacing: 3
+    )
+    public static let bodyCard = AppTextStyle(
+        font: AppTypography.bodyCard, tracking: 0, lineSpacing: 3
+    )
+    public static let bodyRegular = AppTextStyle(
+        font: AppTypography.bodyRegular, tracking: 0, lineSpacing: 4
+    )
+    public static let sublabelStrong = AppTextStyle(
+        font: AppTypography.sublabelStrong, tracking: 0, lineSpacing: 2
+    )
+    public static let sublabel = AppTextStyle(
+        font: AppTypography.sublabel, tracking: 0, lineSpacing: 2
+    )
+    public static let sublabelRegular = AppTextStyle(
+        font: AppTypography.sublabelRegular, tracking: 0, lineSpacing: 3
+    )
+    public static let bodyMetaStrong = AppTextStyle(
+        font: AppTypography.bodyMetaStrong, tracking: 0, lineSpacing: 2
+    )
+    public static let bodyMeta = AppTextStyle(
+        font: AppTypography.bodyMeta, tracking: 0, lineSpacing: 3
+    )
+    public static let labelMicro = AppTextStyle(
+        font: AppTypography.labelMicro, tracking: 0.1, lineSpacing: 1
+    )
+    public static let labelMicroStrong = AppTextStyle(
+        font: AppTypography.labelMicroStrong, tracking: 0.1, lineSpacing: 1
+    )
+    public static let codeMono = AppTextStyle(
+        font: AppTypography.codeMono, tracking: 0, lineSpacing: 3
+    )
+}
+
+public extension View {
+    @ViewBuilder
+    func appTextStyle(_ style: AppTextStyle) -> some View {
+        if style.monospacedDigits {
+            self.font(style.font)
+                .tracking(style.tracking)
+                .lineSpacing(style.lineSpacing)
+                .monospacedDigit()
+        } else {
+            self.font(style.font)
+                .tracking(style.tracking)
+                .lineSpacing(style.lineSpacing)
+        }
+    }
+}
 
 public enum AppTypography {
+    // Pure Display / KPI Numbers (.rounded)
+    public static let heroClock = Font.system(size: 64, weight: .bold, design: .rounded)
     public static let heroMetric = Font.system(size: 52, weight: .bold, design: .rounded)
     public static let displayClock = Font.system(size: 44, weight: .bold, design: .rounded)
-    public static let pageTitle = Font.system(size: 26, weight: .bold, design: .rounded)
-    public static let metricCard = Font.system(size: 24, weight: .bold, design: .rounded)
-    public static let trackTitle = Font.system(size: 20, weight: .bold, design: .rounded)
-    public static let sectionTitle = Font.system(size: 16, weight: .bold, design: .rounded)
-    public static let bodyCard = Font.system(size: 14, weight: .semibold)
-    public static let bodyMeta = Font.system(size: 12, weight: .medium)
-    public static let labelMicro = Font.system(size: 10.5, weight: .semibold)
+    public static let metricHero = Font.system(size: 28, weight: .bold, design: .rounded)
+    public static let metricCard = Font.system(size: 22, weight: .bold, design: .rounded)
+    public static let metricCompact = Font.system(size: 16, weight: .bold, design: .rounded)
+
+    // UI Headings & Body (default SF Pro + PingFang SC)
+    public static let pageTitle = Font.system(size: 26, weight: .bold)
+    public static let trackTitle = Font.system(size: 20, weight: .semibold)
+    public static let sectionTitle = Font.system(size: 17, weight: .semibold)
+    public static let bodyStrong = Font.system(size: 15, weight: .semibold)
+    public static let bodyCard = Font.system(size: 15, weight: .medium)
+    public static let bodyRegular = Font.system(size: 15, weight: .regular)
+    public static let sublabelStrong = Font.system(size: 13, weight: .semibold)
+    public static let sublabel = Font.system(size: 13, weight: .medium)
+    public static let sublabelRegular = Font.system(size: 13, weight: .regular)
+    public static let bodyMetaStrong = Font.system(size: 12, weight: .semibold)
+    public static let bodyMeta = Font.system(size: 12, weight: .regular)
+    public static let labelMicro = Font.system(size: 11, weight: .medium)
+    public static let labelMicroStrong = Font.system(size: 11, weight: .semibold)
+    public static let codeMono = Font.system(size: 12, weight: .regular, design: .monospaced)
 }
 
 // MARK: - Physics Spring Presets (docs/MOTION.md)

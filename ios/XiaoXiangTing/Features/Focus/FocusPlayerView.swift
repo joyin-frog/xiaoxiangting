@@ -272,7 +272,7 @@ public struct FocusPlayerView: View {
                 Image(systemName: icon)
                     .font(.system(size: 11.5, weight: .semibold))
                 Text(label)
-                    .font(.system(size: 12.5, weight: .bold))
+                    .appTextStyle(active ? .sublabelStrong : .sublabel)
             }
             .foregroundStyle(active ? .white : palette.textSecondary)
             .padding(.horizontal, 14)
@@ -376,7 +376,7 @@ public struct FocusPlayerView: View {
             VStack(spacing: 6) {
                 ZStack {
                     Text(track?.displayTitle ?? (queueDone ? "今日复习已完成 ✓" : "先去路线页挑本书"))
-                        .font(AppTypography.trackTitle)
+                        .appTextStyle(.trackTitle)
                         .foregroundStyle(palette.textPrimary)
                         .lineLimit(1)
                         .id(track?.id ?? "empty-title")
@@ -395,20 +395,20 @@ public struct FocusPlayerView: View {
 
                 HStack(spacing: 6) {
                     Text(vm.currentSeriesName.isEmpty ? vm.activeStage.name : vm.currentSeriesName)
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .appTextStyle(.sublabel)
                         .foregroundStyle(palette.accent)
                         .lineLimit(1)
 
                     if let queueItem {
                         Text(queueItem.curveLabel)
-                            .font(AppTypography.labelMicro)
+                            .appTextStyle(.labelMicro)
                             .foregroundStyle(palette.accent)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
                             .background(Capsule().fill(palette.accentSoft))
                     } else if vm.playbackSource == .free {
                         Text("自由熏听")
-                            .font(AppTypography.labelMicro)
+                            .appTextStyle(.labelMicro)
                             .foregroundStyle(palette.qualifiedText)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
@@ -446,7 +446,7 @@ public struct FocusPlayerView: View {
                                 Image(systemName: "moon.fill")
                                     .font(.system(size: 10))
                                 Text(vm.sleepTimer.displayName)
-                                    .font(.system(size: 11, weight: .bold))
+                                    .appTextStyle(.labelMicroStrong)
                             }
                             .foregroundStyle(palette.accent)
                             .padding(.horizontal, 10)
@@ -462,7 +462,7 @@ public struct FocusPlayerView: View {
                             showMoreSheet = true
                         } label: {
                             Text(vm.playbackRate.displayName)
-                                .font(.system(size: 11, weight: .bold))
+                                .appTextStyle(.labelMicroStrong)
                                 .monospacedDigit()
                                 .foregroundStyle(palette.accent)
                                 .padding(.horizontal, 10)
@@ -647,7 +647,7 @@ public struct FocusPlayerView: View {
             VStack(alignment: .leading, spacing: 22) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("定时关闭")
-                        .font(AppTypography.sectionTitle)
+                        .appTextStyle(.sectionTitle)
                         .foregroundStyle(palette.textPrimary)
 
                     HStack(spacing: 8) {
@@ -657,7 +657,7 @@ public struct FocusPlayerView: View {
                                 vm.setSleepTimer(opt)
                             } label: {
                                 Text(opt.displayName)
-                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .appTextStyle(selected ? .sublabelStrong : .sublabel)
                                     .foregroundStyle(selected ? .white : palette.textPrimary)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 11)
@@ -673,7 +673,7 @@ public struct FocusPlayerView: View {
 
                 VStack(alignment: .leading, spacing: 10) {
                     Text("播放语速")
-                        .font(AppTypography.sectionTitle)
+                        .appTextStyle(.sectionTitle)
                         .foregroundStyle(palette.textPrimary)
 
                     HStack(spacing: 8) {
@@ -683,7 +683,7 @@ public struct FocusPlayerView: View {
                                 vm.setPlaybackRate(rate)
                             } label: {
                                 Text(rate.displayName)
-                                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                                    .appTextStyle(selected ? .bodyStrong : .bodyCard)
                                     .monospacedDigit()
                                     .foregroundStyle(selected ? .white : palette.textPrimary)
                                     .frame(maxWidth: .infinity)
@@ -729,7 +729,7 @@ public struct FocusPlayerView: View {
                     if vm.todayQueue.isEmpty {
                         VStack(spacing: 12) {
                             Text("今日队列已完成")
-                                .font(AppTypography.sectionTitle)
+                                .appTextStyle(.sectionTitle)
                                 .foregroundStyle(palette.textPrimary)
                             Button {
                                 Haptics.medium()
@@ -737,7 +737,7 @@ public struct FocusPlayerView: View {
                                 showQueueSheet = false
                             } label: {
                                 Label("自由熏听", systemImage: "play.fill")
-                                    .font(.system(size: 13.5, weight: .bold))
+                                    .appTextStyle(.sublabelStrong)
                                     .foregroundStyle(.white)
                                     .padding(.horizontal, 18)
                                     .padding(.vertical, 10)
@@ -765,11 +765,11 @@ public struct FocusPlayerView: View {
                                         )
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(item.track.displayTitle)
-                                                .font(AppTypography.bodyCard)
+                                                .appTextStyle(.bodyCard)
                                                 .foregroundStyle(item.isDone ? palette.textSecondary : palette.textPrimary)
                                                 .lineLimit(1)
                                             Text("\(item.seriesName) · \(item.curveLabel) · \(formatMMSS(item.track.durationSec))")
-                                                .font(.system(size: 11, weight: .medium))
+                                                .appTextStyle(.bodyMeta)
                                                 .monospacedDigit()
                                                 .foregroundStyle(palette.textSecondary)
                                                 .lineLimit(1)
