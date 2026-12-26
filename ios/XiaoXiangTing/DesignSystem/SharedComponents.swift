@@ -215,7 +215,7 @@ public struct JellyAudioScrubber: View {
                     // Floating Time Preview Bubble while Scrubbing
                     if isScrubbing {
                         Text(isCancelledVertically ? "松手取消" : formatMMSS(previewSec))
-                            .font(AppTypography.labelMicro)
+                            .appTextStyle(.labelMicroStrong)
                             .monospacedDigit()
                             .foregroundStyle(.white)
                             .padding(.horizontal, 9)
@@ -308,12 +308,12 @@ public struct JellyAudioScrubber: View {
             // Monospaced Time Labels
             HStack {
                 Text(formatMMSS(displayedSec))
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .appTextStyle(.labelMicro)
                     .monospacedDigit()
                     .foregroundStyle(isNight ? Color.white.opacity(0.55) : Color(hex: "#64748B"))
                 Spacer()
                 Text(formatMMSS(durationSec))
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .appTextStyle(.labelMicro)
                     .monospacedDigit()
                     .foregroundStyle(isNight ? Color.white.opacity(0.55) : Color(hex: "#64748B"))
             }
@@ -937,7 +937,7 @@ public struct DualFloatingDock: View {
                 Image(systemName: tab.systemImage)
                     .font(.system(size: 18, weight: active ? .semibold : .medium))
                 Text(tab.title)
-                    .font(.system(size: 10, weight: .semibold))
+                    .appTextStyle(active ? .labelMicroStrong : .labelMicro)
             }
             .foregroundStyle(active ? palette.accent : palette.textSecondary)
             .frame(maxWidth: .infinity)
@@ -991,35 +991,29 @@ public struct DualFloatingDock: View {
         .accessibilityLabel(isTimerActive ? "查看进行中的计时" : "开启计时")
     }
 
-    // MARK: - Independent Floating Mini Player Capsule (8pt above 5-slot dock)
+    // MARK: - Independent Floating Mini Player Capsule (Slim ~46pt Pill)
 
     private var floatingMiniPlayerBar: some View {
         let cat = miniCategoryKey
         let pct = miniDurationSec > 0 ? min(1, max(0, miniCurrentSec / miniDurationSec)) : 0
         return ZStack(alignment: .bottom) {
-            HStack(spacing: 10) {
+            HStack(spacing: 9) {
                 Button {
                     guard !isSwipingMiniBar else { return }
                     Haptics.light()
                     onTapMiniPlayer()
                 } label: {
-                    HStack(spacing: 10) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(palette.isNight ? Color.white.opacity(0.10) : Color.white)
-                                .shadow(color: Color.black.opacity(0.05), radius: 2, y: 1)
-                            ClayIconImage(cat.assetName, fallbackSymbol: cat.fallbackSymbol, fallbackColor: cat.accentColor(isNight: palette.isNight))
-                                .padding(4)
-                        }
-                        .frame(width: 34, height: 34)
+                    HStack(spacing: 9) {
+                        ClayIconImage(cat.assetName, fallbackSymbol: cat.fallbackSymbol, fallbackColor: cat.accentColor(isNight: palette.isNight))
+                            .frame(width: 28, height: 28)
 
-                        VStack(alignment: .leading, spacing: 1) {
+                        VStack(alignment: .leading, spacing: 0.5) {
                             Text(miniTrackTitle)
-                                .font(.system(size: 12.5, weight: .semibold))
+                                .appTextStyle(.sublabelStrong)
                                 .foregroundStyle(palette.textPrimary)
                                 .lineLimit(1)
                             Text("\(miniSeriesName) · \(formatMMSS(miniCurrentSec)) / \(formatMMSS(miniDurationSec))")
-                                .font(.system(size: 10.5, weight: .medium))
+                                .appTextStyle(.labelMicro)
                                 .monospacedDigit()
                                 .foregroundStyle(palette.textSecondary)
                                 .lineLimit(1)
@@ -1030,18 +1024,18 @@ public struct DualFloatingDock: View {
                 }
                 .buttonStyle(.plain)
 
-                HStack(spacing: 2) {
+                HStack(spacing: 0) {
                     Button {
                         Haptics.light()
                         onTogglePlay()
                     } label: {
                         Image(systemName: isPlayingAudio ? "pause.fill" : "play.fill")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.system(size: 11.5, weight: .bold))
                             .contentTransition(.symbolEffect(.replace))
                             .foregroundStyle(palette.isNight ? Color(hex: "#0D1426") : .white)
-                            .frame(width: 30, height: 30)
+                            .frame(width: 28, height: 28)
                             .background(Circle().fill(palette.isNight ? Color.white : palette.accent))
-                            .frame(minWidth: 40, minHeight: 40)
+                            .frame(minWidth: 36, minHeight: 36)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(SpringPressButtonStyle())
@@ -1052,18 +1046,19 @@ public struct DualFloatingDock: View {
                         onNextTrack()
                     } label: {
                         Image(systemName: "forward.end.fill")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(size: 12.5, weight: .semibold))
                             .foregroundStyle(palette.textSecondary)
-                            .frame(width: 28, height: 28)
-                            .frame(minWidth: 40, minHeight: 40)
+                            .frame(width: 26, height: 26)
+                            .frame(minWidth: 36, minHeight: 36)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(SpringPressButtonStyle())
                     .accessibilityLabel("下一首")
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.leading, 12)
+            .padding(.trailing, 8)
+            .padding(.vertical, 5)
 
             // 2pt Progress Hairline at Bottom
             GeometryReader { geo in
@@ -1074,15 +1069,15 @@ public struct DualFloatingDock: View {
                 }
             }
             .frame(height: 2)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 22)
         }
         .appLiquidGlass(
-            in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous),
+            in: Capsule(),
             isNight: palette.isNight,
             useSolid: useSolidDock,
             solidColor: palette.glassDockSolid
         )
-        .shadow(color: palette.shadowColor.opacity(0.9), radius: 12, y: 5)
+        .shadow(color: palette.shadowColor.opacity(0.75), radius: 10, y: 4)
         .offset(x: miniBarDragOffsetX)
         .simultaneousGesture(
             DragGesture(minimumDistance: 14, coordinateSpace: .local)
@@ -1115,32 +1110,32 @@ public struct DualFloatingDock: View {
         .appGlassEffectID("upperCapsuleAnchor", in: dockNamespace)
     }
 
-    // MARK: - Independent Companion Timer Capsule (Clean Borderless Frosted Glass)
+    // MARK: - Independent Companion Timer Capsule (Slim ~46pt Frosted Pill)
 
     private var floatingTimerBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 9) {
             Button {
                 Haptics.light()
                 onTapTimerBar()
             } label: {
-                HStack(spacing: 10) {
+                HStack(spacing: 9) {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(palette.isNight ? Color(hex: "#F59E0B", alpha: 0.16) : Color(hex: "#FEF3C7", alpha: 0.72))
+                        Circle()
+                            .fill(palette.isNight ? Color(hex: "#F59E0B", alpha: 0.16) : Color(hex: "#FEF3C7", alpha: 0.80))
                         Circle()
                             .fill(isTimerRunning ? Color(hex: "#F59E0B") : Color(hex: "#94A3B8"))
-                            .frame(width: 9, height: 9)
+                            .frame(width: 8, height: 8)
                             .scaleEffect(isTimerRunning && timerHaloPulse && !reduceMotion ? 0.80 : 1.12)
                     }
-                    .frame(width: 34, height: 34)
+                    .frame(width: 28, height: 28)
 
-                    VStack(alignment: .leading, spacing: 1) {
+                    VStack(alignment: .leading, spacing: 0.5) {
                         Text(timerTitle.isEmpty ? "阅读计时" : timerTitle)
-                            .font(.system(size: 12.5, weight: .semibold))
+                            .appTextStyle(.sublabelStrong)
                             .foregroundStyle(palette.textPrimary)
                             .lineLimit(1)
                         Text("\(formatMMSS(timerElapsedSec)) · \(isTimerRunning ? "计时中" : "已暂停")")
-                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                            .appTextStyle(.labelMicroStrong)
                             .monospacedDigit()
                             .foregroundStyle(palette.isNight ? Color(hex: "#FCD34D") : Color(hex: "#D97706"))
                     }
@@ -1150,21 +1145,21 @@ public struct DualFloatingDock: View {
             }
             .buttonStyle(.plain)
 
-            HStack(spacing: 2) {
+            HStack(spacing: 0) {
                 Button {
                     Haptics.light()
                     onToggleTimerPause()
                 } label: {
                     Image(systemName: isTimerRunning ? "pause.fill" : "play.fill")
-                        .font(.system(size: 11.5, weight: .bold))
+                        .font(.system(size: 11, weight: .bold))
                         .contentTransition(.symbolEffect(.replace))
                         .foregroundStyle(palette.textPrimary)
-                        .frame(width: 30, height: 30)
+                        .frame(width: 28, height: 28)
                         .background(
                             Circle()
                                 .fill(palette.isNight ? Color.white.opacity(0.12) : Color.black.opacity(0.05))
                         )
-                        .frame(minWidth: 40, minHeight: 40)
+                        .frame(minWidth: 36, minHeight: 36)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(SpringPressButtonStyle())
@@ -1175,26 +1170,27 @@ public struct DualFloatingDock: View {
                     onFinishTimer()
                 } label: {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 12, weight: .bold))
+                        .font(.system(size: 11.5, weight: .bold))
                         .foregroundStyle(.white)
-                        .frame(width: 30, height: 30)
+                        .frame(width: 28, height: 28)
                         .background(Circle().fill(Color(hex: "#F59E0B")))
-                        .frame(minWidth: 40, minHeight: 40)
+                        .frame(minWidth: 36, minHeight: 36)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(SpringPressButtonStyle())
                 .accessibilityLabel("完成并结算")
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.leading, 12)
+        .padding(.trailing, 8)
+        .padding(.vertical, 5)
         .appLiquidGlass(
-            in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous),
+            in: Capsule(),
             isNight: palette.isNight,
             useSolid: useSolidDock,
             solidColor: palette.glassDockSolid
         )
-        .shadow(color: palette.shadowColor.opacity(0.9), radius: 12, y: 5)
+        .shadow(color: palette.shadowColor.opacity(0.75), radius: 10, y: 4)
         .appGlassEffectID("upperCapsuleAnchor", in: dockNamespace)
     }
 
@@ -1244,14 +1240,14 @@ public struct DualFloatingDock: View {
                             .frame(width: 28, height: 28)
 
                             Text(timerTitle.isEmpty ? "阅读计时" : timerTitle)
-                                .font(.system(size: 12, weight: .semibold))
+                                .appTextStyle(.sublabel)
                                 .foregroundStyle(palette.textPrimary)
                                 .lineLimit(1)
 
                             Spacer(minLength: 4)
 
                             Text(formatMMSS(timerElapsedSec))
-                                .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                                .appTextStyle(.bodyMetaStrong)
                                 .monospacedDigit()
                                 .foregroundStyle(palette.isNight ? Color(hex: "#FCD34D") : Color(hex: "#D97706"))
                         }
@@ -1319,7 +1315,7 @@ public struct DualFloatingDock: View {
                                 .frame(width: 28, height: 28)
 
                                 Text(miniTrackTitle)
-                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .appTextStyle(.sublabel)
                                     .foregroundStyle(palette.textPrimary)
                                     .lineLimit(1)
                                 Spacer(minLength: 0)
@@ -1472,12 +1468,12 @@ public struct EmptyStateCard: View {
                 .frame(width: 110, height: 110)
 
             Text(title)
-                .font(AppTypography.sectionTitle)
+                .appTextStyle(.sectionTitle)
                 .foregroundStyle(palette.textPrimary)
 
             if let subtitle, !subtitle.isEmpty {
                 Text(subtitle)
-                    .font(AppTypography.bodyMeta)
+                    .appTextStyle(.sublabelRegular)
                     .foregroundStyle(palette.textSecondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 20)
@@ -1489,7 +1485,7 @@ public struct EmptyStateCard: View {
                     onAction()
                 } label: {
                     Text(actionTitle)
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .appTextStyle(.sublabelStrong)
                         .foregroundStyle(.white)
                         .padding(.horizontal, 20)
                         .padding(.vertical, 10)
@@ -1517,7 +1513,7 @@ public struct OfflineBannerPill: View {
             Image(systemName: "wifi.slash")
                 .font(.system(size: 11, weight: .semibold))
             Text("离线模式 · 仅可播放已缓存音频")
-                .font(.system(size: 11.5, weight: .semibold))
+                .appTextStyle(.bodyMetaStrong)
         }
         .foregroundStyle(palette.isNight ? Color(hex: "#FCD34D") : Color(hex: "#B45309"))
         .padding(.horizontal, 14)
@@ -1573,7 +1569,7 @@ public struct UndoSnackbarView: View {
                 .frame(width: 7, height: 7)
 
             Text(message)
-                .font(.system(size: 12.5, weight: .semibold))
+                .appTextStyle(.sublabel)
                 .foregroundStyle(palette.textPrimary)
                 .lineLimit(1)
 
@@ -1583,7 +1579,7 @@ public struct UndoSnackbarView: View {
                     onUndo()
                 } label: {
                     Text(undoTitle)
-                        .font(.system(size: 12, weight: .bold))
+                        .appTextStyle(.bodyMetaStrong)
                         .foregroundStyle(palette.accent)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)
@@ -1882,7 +1878,7 @@ public struct SwipeActionRow<Content: View>: View {
                             Image(systemName: "pencil")
                                 .font(.system(size: 13.5, weight: .bold))
                             Text("编辑")
-                                .font(.system(size: 11, weight: .bold))
+                                .appTextStyle(.labelMicroStrong)
                         }
                         .foregroundStyle(.white)
                         .frame(width: 62)
@@ -1905,7 +1901,7 @@ public struct SwipeActionRow<Content: View>: View {
                         Image(systemName: "trash")
                             .font(.system(size: 13.5, weight: .bold))
                         Text("删除")
-                            .font(.system(size: 11, weight: .bold))
+                            .appTextStyle(.labelMicroStrong)
                     }
                     .foregroundStyle(.white)
                     .frame(width: 66)

@@ -46,7 +46,7 @@ public struct OnboardingView: View {
                         vm.completeOnboarding()
                     } label: {
                         Text("跳过")
-                            .font(.system(size: 12.5, weight: .semibold))
+                            .appTextStyle(.sublabel)
                             .foregroundStyle(palette.textSecondary)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
@@ -112,7 +112,7 @@ public struct OnboardingView: View {
                         .padding(.top, 10)
 
                     Text("选择当前启蒙阶段")
-                        .font(AppTypography.pageTitle)
+                        .appTextStyle(.pageTitle)
                         .foregroundStyle(palette.textPrimary)
 
                     VStack(spacing: 10) {
@@ -132,17 +132,17 @@ public struct OnboardingView: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         HStack(spacing: 6) {
                                             Text(stage.name)
-                                                .font(AppTypography.bodyCard)
+                                                .appTextStyle(.bodyCard)
                                                 .foregroundStyle(palette.textPrimary)
                                             Text(stage.vocabRange)
-                                                .font(AppTypography.labelMicro)
+                                                .appTextStyle(.labelMicro)
                                                 .foregroundStyle(style.pillText(isNight: palette.isNight))
                                                 .padding(.horizontal, 7)
                                                 .padding(.vertical, 2)
                                                 .background(Capsule().fill(style.pillBackground(isNight: palette.isNight)))
                                         }
                                         Text("\(stage.targetHoursMin ?? 60)H · \(stage.phaseTarget)")
-                                            .font(AppTypography.bodyMeta)
+                                            .appTextStyle(.bodyMeta)
                                             .foregroundStyle(palette.textSecondary)
                                     }
 
@@ -185,7 +185,7 @@ public struct OnboardingView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("选择音频来源")
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .appTextStyle(.pageTitle)
                         .foregroundStyle(palette.textPrimary)
                         .padding(.top, 10)
 
@@ -195,10 +195,10 @@ public struct OnboardingView: View {
                             sourceIcon("iphone.and.arrow.forward", tint: palette.accent, bg: palette.accentSoft)
                             HStack(spacing: 6) {
                                 Text("从手机导入")
-                                    .font(.system(size: 15.5, weight: .bold))
+                                    .appTextStyle(.bodyStrong)
                                     .foregroundStyle(palette.textPrimary)
                                 Text("推荐")
-                                    .font(.system(size: 10.5, weight: .bold))
+                                    .appTextStyle(.labelMicroStrong)
                                     .foregroundStyle(palette.qualifiedText)
                                     .padding(.horizontal, 7)
                                     .padding(.vertical, 2)
@@ -212,7 +212,7 @@ public struct OnboardingView: View {
                                 activePickerMode = .folders
                             } label: {
                                 Text("选整个文件夹")
-                                    .font(.system(size: 13.5, weight: .bold))
+                                    .appTextStyle(.sublabelStrong)
                                     .foregroundStyle(.white)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 11)
@@ -225,7 +225,7 @@ public struct OnboardingView: View {
                                 activePickerMode = .audioFiles
                             } label: {
                                 Text("选音频文件")
-                                    .font(.system(size: 13.5, weight: .semibold))
+                                    .appTextStyle(.sublabelStrong)
                                     .foregroundStyle(palette.accent)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 11)
@@ -245,7 +245,7 @@ public struct OnboardingView: View {
                         HStack(spacing: 12) {
                             sourceIcon("book.closed.fill", tint: Color(hex: "#D97706"), bg: Color(hex: "#F59E0B", alpha: palette.isNight ? 0.22 : 0.14))
                             Text("只记阅读 / 先体验")
-                                .font(.system(size: 15, weight: .bold))
+                                .appTextStyle(.bodyCard)
                                 .foregroundStyle(palette.textPrimary)
                             Spacer()
                             Image(systemName: "chevron.right")
@@ -266,7 +266,7 @@ public struct OnboardingView: View {
                         HStack(spacing: 12) {
                             sourceIcon("cloud.fill", tint: Color(hex: "#2563EB"), bg: Color(hex: "#2563EB", alpha: palette.isNight ? 0.22 : 0.12))
                             Text("百度网盘")
-                                .font(.system(size: 15, weight: .bold))
+                                .appTextStyle(.bodyCard)
                                 .foregroundStyle(palette.textPrimary)
                             Spacer()
                             Image(systemName: "chevron.right")
@@ -288,10 +288,10 @@ public struct OnboardingView: View {
                             sourceIcon("externaldrive.connected.to.line.below", tint: palette.textSecondary, bg: palette.isNight ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
                             HStack(spacing: 6) {
                                 Text("家庭云盘")
-                                    .font(.system(size: 15, weight: .bold))
+                                    .appTextStyle(.bodyCard)
                                     .foregroundStyle(palette.textPrimary)
                                 Text("WebDAV")
-                                    .font(.system(size: 10, weight: .semibold))
+                                    .appTextStyle(.labelMicro)
                                     .foregroundStyle(palette.textSecondary)
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 2)
@@ -318,7 +318,7 @@ public struct OnboardingView: View {
                     withAnimation(AppSpring.soft) { step = 0 }
                 } label: {
                     Text("上一步")
-                        .font(.system(size: 15, weight: .semibold))
+                        .appTextStyle(.bodyCard)
                         .foregroundStyle(palette.textSecondary)
                         .padding(.horizontal, 20)
                         .padding(.vertical, 15)
@@ -331,7 +331,7 @@ public struct OnboardingView: View {
                     vm.completeOnboarding()
                 } label: {
                     Text(vm.hasRealAudioLibrary ? "进入小象听" : "直接开始")
-                        .font(.system(size: 15, weight: .bold))
+                        .appTextStyle(.bodyStrong)
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 15)
@@ -365,7 +365,7 @@ public struct OnboardingView: View {
                         .frame(width: 52, height: 52)
 
                         Text("家庭云盘（WebDAV）")
-                            .font(.system(size: 20, weight: .bold, design: .rounded))
+                            .appTextStyle(.trackTitle)
                             .foregroundStyle(palette.textPrimary)
                     }
                     .padding(.top, 8)
@@ -399,7 +399,7 @@ public struct OnboardingView: View {
                                 Image(systemName: "antenna.radiowaves.left.and.right")
                             }
                             Text(vm.isTestingConnection ? "正在测试连通性…" : "测试连接")
-                                .font(.system(size: 14, weight: .semibold))
+                                .appTextStyle(.bodyCard)
                         }
                         .foregroundStyle(palette.accent)
                         .frame(maxWidth: .infinity)
@@ -416,7 +416,7 @@ public struct OnboardingView: View {
                             Image(systemName: ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                                 .foregroundStyle(ok ? palette.qualifiedText : palette.destructive)
                             Text(message)
-                                .font(AppTypography.bodyMeta)
+                                .appTextStyle(.bodyMeta)
                                 .foregroundStyle(ok ? palette.qualifiedText : palette.destructive)
                         }
                         .padding(12)
@@ -437,7 +437,7 @@ public struct OnboardingView: View {
                     withAnimation(AppSpring.soft) { step = 1 }
                 } label: {
                     Text("返回")
-                        .font(.system(size: 15, weight: .semibold))
+                        .appTextStyle(.bodyCard)
                         .foregroundStyle(palette.textSecondary)
                         .padding(.horizontal, 20)
                         .padding(.vertical, 15)
@@ -452,7 +452,7 @@ public struct OnboardingView: View {
                     Task { await vm.scanNASLibrary() }
                 } label: {
                     Text("保存并扫描曲库")
-                        .font(.system(size: 15, weight: .bold))
+                        .appTextStyle(.bodyStrong)
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 15)
@@ -489,13 +489,13 @@ public struct OnboardingView: View {
     private func formField(title: String, placeholder: String, text: Binding<String>, keyboard: UIKeyboardType) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title)
-                .font(.system(size: 12, weight: .semibold))
+                .appTextStyle(.bodyMeta)
                 .foregroundStyle(palette.textSecondary)
             TextField(placeholder, text: text)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .keyboardType(keyboard)
-                .font(.system(size: 14, weight: .medium))
+                .appTextStyle(.bodyRegular)
                 .foregroundStyle(palette.textPrimary)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
@@ -509,12 +509,12 @@ public struct OnboardingView: View {
     private func secureFormField(title: String, placeholder: String, text: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title)
-                .font(.system(size: 12, weight: .semibold))
+                .appTextStyle(.bodyMeta)
                 .foregroundStyle(palette.textSecondary)
             SecureField(placeholder, text: text)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .font(.system(size: 14, weight: .medium))
+                .appTextStyle(.bodyRegular)
                 .foregroundStyle(palette.textPrimary)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
@@ -531,7 +531,7 @@ public struct OnboardingView: View {
             action()
         } label: {
             Text(title)
-                .font(.system(size: 15.5, weight: .bold))
+                .appTextStyle(.bodyStrong)
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 15)

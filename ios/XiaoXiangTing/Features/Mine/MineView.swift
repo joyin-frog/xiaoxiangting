@@ -36,7 +36,7 @@ public struct MineView: View {
 
                             VStack(alignment: .leading, spacing: 20) {
                                 Text("我的")
-                                    .font(AppTypography.pageTitle)
+                                    .appTextStyle(.pageTitle)
                                     .foregroundStyle(palette.textPrimary)
 
                                 growthHeroCard
@@ -126,7 +126,7 @@ public struct MineView: View {
                             vm.openCalendarStats(initialTab: .calendar)
                         } label: {
                             Text("宝贝的小象听")
-                                .font(.system(size: 18, weight: .bold, design: .rounded))
+                                .appTextStyle(.trackTitle)
                                 .foregroundStyle(palette.textPrimary)
                         }
                         .buttonStyle(.plain)
@@ -138,7 +138,7 @@ public struct MineView: View {
                             HStack(spacing: 5) {
                                 Circle().fill(stageStyle.dot).frame(width: 6.5, height: 6.5)
                                 Text(stage.name)
-                                    .font(.system(size: 11.5, weight: .semibold))
+                                    .appTextStyle(.bodyMetaStrong)
                                 Image(systemName: "chevron.down")
                                     .font(.system(size: 9, weight: .bold))
                             }
@@ -221,15 +221,15 @@ public struct MineView: View {
         VStack(spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 Text(value)
-                    .font(.system(size: 21, weight: .bold, design: .rounded))
+                    .appTextStyle(.metricCard)
                     .monospacedDigit()
                     .foregroundStyle(palette.textPrimary)
                 Text(unit)
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .appTextStyle(.bodyMeta)
                     .foregroundStyle(palette.textSecondary)
             }
             Text(label)
-                .font(.system(size: 11, weight: .medium))
+                .appTextStyle(.labelMicro)
                 .foregroundStyle(palette.textSecondary)
         }
         .frame(maxWidth: .infinity)
@@ -240,7 +240,7 @@ public struct MineView: View {
     private var myAssetsSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("我的资产")
-                .font(.system(size: 12.5, weight: .semibold))
+                .appTextStyle(.sublabel)
                 .foregroundStyle(palette.textSecondary)
                 .padding(.horizontal, 4)
 
@@ -255,7 +255,7 @@ public struct MineView: View {
                             .frame(width: 24)
 
                         Text("宝贝最爱")
-                            .font(AppTypography.bodyCard)
+                            .appTextStyle(.bodyCard)
                             .foregroundStyle(palette.textPrimary)
 
                         Spacer()
@@ -263,7 +263,7 @@ public struct MineView: View {
                         HStack(spacing: 4) {
                             if vm.favoriteTracks.count > 0 {
                                 Text("\(vm.favoriteTracks.count)")
-                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .appTextStyle(.sublabel)
                                     .monospacedDigit()
                             }
                             Image(systemName: "chevron.right")
@@ -291,14 +291,14 @@ public struct MineView: View {
                             .frame(width: 24)
 
                         Text("离线缓存")
-                            .font(AppTypography.bodyCard)
+                            .appTextStyle(.bodyCard)
                             .foregroundStyle(palette.textPrimary)
 
                         Spacer()
 
                         HStack(spacing: 4) {
                             Text(formatBytes(vm.cacheStorageBreakdown.totalBytes))
-                                .font(.system(size: 12.5, weight: .semibold))
+                                .appTextStyle(.sublabel)
                                 .monospacedDigit()
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 11.5, weight: .semibold))
@@ -323,7 +323,7 @@ public struct MineView: View {
     private var preferencesAndSettingsSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("偏好与设置")
-                .font(.system(size: 12.5, weight: .semibold))
+                .appTextStyle(.sublabel)
                 .foregroundStyle(palette.textSecondary)
                 .padding(.horizontal, 4)
 
@@ -336,7 +336,7 @@ public struct MineView: View {
                         .frame(width: 24)
 
                     Text("氛围")
-                        .font(AppTypography.bodyCard)
+                        .appTextStyle(.bodyCard)
                         .foregroundStyle(palette.textPrimary)
 
                     Spacer(minLength: 4)
@@ -350,7 +350,7 @@ public struct MineView: View {
                                 }
                             } label: {
                                 Text(pref.displayName)
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .appTextStyle(.bodyMetaStrong)
                                     .foregroundStyle(active ? .white : palette.textSecondary)
                                     .padding(.horizontal, 10)
                                     .frame(minHeight: 32)
@@ -388,14 +388,14 @@ public struct MineView: View {
                             .frame(width: 24)
 
                         Text("每日复习")
-                            .font(AppTypography.bodyCard)
+                            .appTextStyle(.bodyCard)
                             .foregroundStyle(palette.textPrimary)
 
                         Spacer()
 
                         HStack(spacing: 4) {
                             Text("\(vm.settings.maxDailyReviewMinutes)m · \(vm.settings.maxDailyReviewBooks)本 · \(String(format: "%02d:00", vm.settings.rolloverHour))")
-                                .font(.system(size: 12.5, weight: .medium))
+                                .appTextStyle(.bodyMeta)
                                 .monospacedDigit()
                                 .foregroundStyle(palette.textSecondary)
                                 .lineLimit(1)
@@ -425,7 +425,7 @@ public struct MineView: View {
                             .frame(width: 24)
 
                         Text("设置")
-                            .font(AppTypography.bodyCard)
+                            .appTextStyle(.bodyCard)
                             .foregroundStyle(palette.textPrimary)
 
                         Spacer()
@@ -433,7 +433,7 @@ public struct MineView: View {
                         HStack(spacing: 5) {
                             if let label = vm.mineSettingsStatusLabel {
                                 Text(label)
-                                    .font(.system(size: 12.5, weight: .medium))
+                                    .appTextStyle(.bodyMeta)
                                     .foregroundStyle(palette.textSecondary)
                             }
                             Image(systemName: "chevron.right")
@@ -479,43 +479,36 @@ public struct SettingsView: View {
     private var palette: SkyPalette { vm.palette }
 
     public var body: some View {
-        GeometryReader { outerGeo in
-            let topInset = outerGeo.safeAreaInsets.top
-            ZStack(alignment: .top) {
-                palette.canvas.ignoresSafeArea()
+        ZStack(alignment: .top) {
+            palette.canvas.ignoresSafeArea()
 
-                FixedSkyGradientBackdrop(mood: vm.currentMood, height: topInset + 220)
+            VStack(spacing: 0) {
+                topBar
+                    .padding(.horizontal, AppSpacing.pageHorizontal)
+                    .padding(.top, 8)
+                    .padding(.bottom, 8)
 
-                ScrollingSkyDecorations(mood: vm.currentMood, height: topInset + 160)
-
-                VStack(spacing: 0) {
-                    topBar
-                        .padding(.horizontal, AppSpacing.pageHorizontal)
-                        .padding(.top, 8)
-                        .padding(.bottom, 8)
-
-                    ScrollView(showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 20) {
-                            audioLibraryCard
-                            libraryAndClassificationSection
-                            preferencesSection
-                            syncAndMaintenanceSection
-                            aboutSection
-                        }
-                        .padding(.horizontal, AppSpacing.pageHorizontal)
-                        .padding(.top, 8)
-                        .padding(.bottom, AppSpacing.bottomScrollClearance)
-                        .trackScrollOffset(coordinateSpaceName: "settingsScroll") { offset in
-                            withAnimation(AppSpring.soft) {
-                                vm.handleScrollOffset(offset)
-                            }
-                        }
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 22) {
+                        audioLibraryCard
+                        libraryAndClassificationSection
+                        preferencesSection
+                        syncAndMaintenanceSection
+                        aboutSection
                     }
-                    .coordinateSpace(name: "settingsScroll")
-                    .trackAppScrollOffset { offset in
+                    .padding(.horizontal, AppSpacing.pageHorizontal)
+                    .padding(.top, 8)
+                    .padding(.bottom, AppSpacing.bottomScrollClearance)
+                    .trackScrollOffset(coordinateSpaceName: "settingsScroll") { offset in
                         withAnimation(AppSpring.soft) {
                             vm.handleScrollOffset(offset)
                         }
+                    }
+                }
+                .coordinateSpace(name: "settingsScroll")
+                .trackAppScrollOffset { offset in
+                    withAnimation(AppSpring.soft) {
+                        vm.handleScrollOffset(offset)
                     }
                 }
             }
@@ -596,7 +589,7 @@ public struct SettingsView: View {
             Spacer()
 
             Text("设置")
-                .font(.system(size: 16, weight: .bold))
+                .appTextStyle(.sectionTitle)
                 .foregroundStyle(palette.textPrimary)
 
             Spacer()
@@ -605,19 +598,9 @@ public struct SettingsView: View {
         }
     }
 
-    // MARK: - Top Card: 我的音频库 (Jargon-Free Multi-Source Overview)
+    // MARK: - Top Card: 我的音频库 (Clean Solid Utility Card)
 
     private var audioLibraryCard: some View {
-        let cardGradientColors: [Color] = {
-            if palette.isNight {
-                return [Color(hex: "#1B2E52"), Color(hex: "#14213B")]
-            } else if palette.isAfternoon {
-                return [Color(hex: "#FFEBD2"), Color(hex: "#FFF6EC")]
-            } else {
-                return [Color(hex: "#E5F2FF"), Color(hex: "#F3F8FF")]
-            }
-        }()
-
         let isBusy = vm.isImportingLocalAudio || vm.isScanningLibrary || vm.isScanningBaiduPan
 
         return VStack(alignment: .leading, spacing: 14) {
@@ -627,31 +610,31 @@ public struct SettingsView: View {
             } label: {
                 HStack(spacing: 12) {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(palette.isNight ? Color.white.opacity(0.10) : Color.white.opacity(0.92))
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(palette.accentSoft)
                         Image(systemName: "music.note.house.fill")
-                            .font(.system(size: 18, weight: .semibold))
+                            .font(.system(size: 17, weight: .semibold))
                             .foregroundStyle(palette.accent)
                     }
-                    .frame(width: 44, height: 44)
+                    .frame(width: 42, height: 42)
 
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 7) {
                             Text("我的音频库")
-                                .font(.system(size: 16, weight: .bold, design: .rounded))
+                                .appTextStyle(.sectionTitle)
                                 .foregroundStyle(palette.textPrimary)
 
                             Text(libraryCountPillText)
-                                .font(.system(size: 11, weight: .semibold))
+                                .appTextStyle(.labelMicroStrong)
                                 .monospacedDigit()
                                 .foregroundStyle(palette.accent)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
-                                .background(Capsule().fill(palette.accent.opacity(palette.isNight ? 0.22 : 0.12)))
+                                .background(Capsule().fill(palette.accentSoft))
                         }
 
                         Text(libraryCardSubtitle)
-                            .font(.system(size: 12, weight: .medium))
+                            .appTextStyle(.bodyMeta)
                             .foregroundStyle(palette.textSecondary)
                             .lineLimit(2)
                     }
@@ -675,12 +658,12 @@ public struct SettingsView: View {
                         Image(systemName: "plus.circle.fill")
                             .font(.system(size: 13.5, weight: .bold))
                         Text("添加音频")
-                            .font(.system(size: 13.5, weight: .bold))
+                            .appTextStyle(.sublabelStrong)
                     }
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .frame(height: 40)
-                    .background(Capsule().fill(palette.accentGradient))
+                    .background(Capsule().fill(palette.accent))
                 }
                 .buttonStyle(SpringPressButtonStyle())
 
@@ -697,14 +680,14 @@ public struct SettingsView: View {
                                     .font(.system(size: 13, weight: .semibold))
                             }
                             Text(isBusy ? "更新中" : "刷新")
-                                .font(.system(size: 13.5, weight: .semibold))
+                                .appTextStyle(.sublabelStrong)
                         }
                         .foregroundStyle(palette.textPrimary)
                         .padding(.horizontal, 18)
                         .frame(height: 40)
                         .background(
                             Capsule()
-                                .fill(palette.isNight ? Color.white.opacity(0.10) : Color.white.opacity(0.92))
+                                .fill(palette.isNight ? Color.white.opacity(0.08) : palette.canvas)
                         )
                     }
                     .disabled(isBusy)
@@ -714,12 +697,8 @@ public struct SettingsView: View {
         }
         .padding(16)
         .background(
-            RoundedRectangle(cornerRadius: AppRadius.bridge, style: .continuous)
-                .fill(LinearGradient(colors: cardGradientColors, startPoint: .topLeading, endPoint: .bottomTrailing))
-                .overlay(
-                    RoundedRectangle(cornerRadius: AppRadius.bridge, style: .continuous)
-                        .strokeBorder(palette.borderHairline, lineWidth: 1)
-                )
+            RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+                .fill(palette.cardNeutral)
         )
     }
 
@@ -795,7 +774,7 @@ public struct SettingsView: View {
                         settingsRowIcon("hifispeaker")
 
                         Text("小爱音箱")
-                            .font(AppTypography.bodyCard)
+                            .appTextStyle(.bodyCard)
                             .foregroundStyle(palette.textPrimary)
 
                         Spacer()
@@ -829,11 +808,11 @@ public struct SettingsView: View {
                         } label: {
                             HStack(spacing: 8) {
                                 Text("音箱配置")
-                                    .font(.system(size: 13.5, weight: .semibold))
+                                    .appTextStyle(.sublabel)
                                     .foregroundStyle(palette.accent)
                                 Spacer()
                                 Text(xiaoMusicConfigHint)
-                                    .font(.system(size: 12.5, weight: .medium))
+                                    .appTextStyle(.bodyMeta)
                                     .foregroundStyle(palette.textSecondary)
                                     .lineLimit(1)
                                 Image(systemName: "chevron.right")
@@ -899,7 +878,7 @@ public struct SettingsView: View {
                         settingsRowIcon("wrench.and.screwdriver")
 
                         Text("高级与维护")
-                            .font(AppTypography.bodyCard)
+                            .appTextStyle(.bodyCard)
                             .foregroundStyle(palette.textPrimary)
 
                         Spacer()
@@ -1028,7 +1007,7 @@ public struct SettingsView: View {
 
     private func sectionHeader(_ title: String) -> some View {
         Text(title)
-            .font(.system(size: 12.5, weight: .semibold))
+            .appTextStyle(.sublabel)
             .foregroundStyle(palette.textSecondary)
             .padding(.horizontal, 4)
     }
@@ -1055,7 +1034,7 @@ public struct SettingsView: View {
             settingsRowIcon(icon)
 
             Text(title)
-                .font(AppTypography.bodyCard)
+                .appTextStyle(.bodyCard)
                 .foregroundStyle(palette.textPrimary)
 
             Spacer(minLength: 8)
@@ -1063,7 +1042,7 @@ public struct SettingsView: View {
             HStack(spacing: 4) {
                 if let trailingText {
                     Text(trailingText)
-                        .font(.system(size: 12.5, weight: .medium))
+                        .appTextStyle(.bodyMeta)
                         .monospacedDigit()
                         .foregroundStyle(palette.textSecondary)
                         .lineLimit(1)
@@ -1115,10 +1094,10 @@ public struct AudioSourcesManagerSheet: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack(spacing: 6) {
                                         Text("从手机导入")
-                                            .font(.system(size: 15, weight: .bold))
+                                            .appTextStyle(.bodyStrong)
                                             .foregroundStyle(palette.textPrimary)
                                         Text("推荐")
-                                            .font(.system(size: 10, weight: .bold))
+                                            .appTextStyle(.labelMicroStrong)
                                             .foregroundStyle(palette.qualifiedText)
                                             .padding(.horizontal, 6)
                                             .padding(.vertical, 2)
@@ -1126,7 +1105,7 @@ public struct AudioSourcesManagerSheet: View {
                                     }
                                     if vm.localTrackCount > 0 {
                                         Text("已导入 \(vm.localTrackCount) 首 · \(formatBytes(vm.localLibraryBytes))")
-                                            .font(.system(size: 12, weight: .medium))
+                                            .appTextStyle(.bodyMeta)
                                             .foregroundStyle(palette.textSecondary)
                                             .lineLimit(1)
                                     }
@@ -1139,7 +1118,7 @@ public struct AudioSourcesManagerSheet: View {
                                         Haptics.light()
                                         showClearLocalAlert = true
                                     }
-                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .appTextStyle(.sublabel)
                                     .foregroundStyle(palette.destructive)
                                     .buttonStyle(.plain)
                                 }
@@ -1149,7 +1128,7 @@ public struct AudioSourcesManagerSheet: View {
                                 HStack(spacing: 8) {
                                     ProgressView().controlSize(.small).tint(palette.accent)
                                     Text("正在导入…")
-                                        .font(.system(size: 12.5, weight: .semibold))
+                                        .appTextStyle(.sublabel)
                                         .foregroundStyle(palette.accent)
                                 }
                             }
@@ -1163,7 +1142,7 @@ public struct AudioSourcesManagerSheet: View {
                                         Image(systemName: "folder.badge.plus")
                                             .font(.system(size: 13.5, weight: .bold))
                                         Text("导入文件夹")
-                                            .font(.system(size: 13.5, weight: .bold))
+                                            .appTextStyle(.sublabelStrong)
                                     }
                                     .foregroundStyle(.white)
                                     .frame(maxWidth: .infinity)
@@ -1181,7 +1160,7 @@ public struct AudioSourcesManagerSheet: View {
                                         Image(systemName: "waveform.badge.plus")
                                             .font(.system(size: 13.5, weight: .semibold))
                                         Text("选音频文件")
-                                            .font(.system(size: 13.5, weight: .semibold))
+                                            .appTextStyle(.sublabelStrong)
                                     }
                                     .foregroundStyle(palette.accent)
                                     .frame(maxWidth: .infinity)
@@ -1213,11 +1192,11 @@ public struct AudioSourcesManagerSheet: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack(spacing: 6) {
                                         Text("百度网盘")
-                                            .font(.system(size: 15, weight: .bold))
+                                            .appTextStyle(.bodyStrong)
                                             .foregroundStyle(palette.textPrimary)
                                         if vm.settings.baiduPanConnected {
                                             Text("已连接")
-                                                .font(.system(size: 10, weight: .bold))
+                                                .appTextStyle(.labelMicroStrong)
                                                 .foregroundStyle(palette.qualifiedText)
                                                 .padding(.horizontal, 6)
                                                 .padding(.vertical, 2)
@@ -1226,7 +1205,7 @@ public struct AudioSourcesManagerSheet: View {
                                     }
                                     if vm.settings.baiduPanConnected {
                                         Text("\(vm.settings.baiduPanUserName ?? "已登录") · \(vm.baiduPanTrackCount) 首")
-                                            .font(.system(size: 12, weight: .medium))
+                                            .appTextStyle(.bodyMeta)
                                             .foregroundStyle(palette.textSecondary)
                                             .lineLimit(1)
                                     }
@@ -1262,10 +1241,10 @@ public struct AudioSourcesManagerSheet: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack(spacing: 6) {
                                         Text("家庭云盘")
-                                            .font(.system(size: 15, weight: .bold))
+                                            .appTextStyle(.bodyStrong)
                                             .foregroundStyle(palette.textPrimary)
                                         Text(vm.hasNASConfigured ? vm.networkMode.displayName : "WebDAV")
-                                            .font(.system(size: 10, weight: .semibold))
+                                            .appTextStyle(.labelMicro)
                                             .foregroundStyle(vm.hasNASConfigured ? palette.accent : palette.textSecondary)
                                             .padding(.horizontal, 6)
                                             .padding(.vertical, 2)
@@ -1273,7 +1252,7 @@ public struct AudioSourcesManagerSheet: View {
                                     }
                                     if vm.hasNASConfigured {
                                         Text("\(vm.configuredNASHostDisplay ?? "") · \(vm.webdavTrackCount) 首")
-                                            .font(.system(size: 12, weight: .medium))
+                                            .appTextStyle(.bodyMeta)
                                             .foregroundStyle(palette.textSecondary)
                                             .lineLimit(1)
                                     }
@@ -1306,7 +1285,7 @@ public struct AudioSourcesManagerSheet: View {
                             } label: {
                                 HStack {
                                     Text(vm.demoTrackCount == 0 ? "恢复示例音频" : "只记阅读，隐藏示例音频")
-                                        .font(.system(size: 13.5, weight: .semibold))
+                                        .appTextStyle(.sublabel)
                                         .foregroundStyle(vm.demoTrackCount == 0 ? palette.accent : palette.textSecondary)
                                     Spacer()
                                     Image(systemName: vm.demoTrackCount == 0 ? "arrow.counterclockwise" : "chevron.right")
@@ -1408,7 +1387,7 @@ public struct BaiduPanConfigSheet: View {
                             HStack(spacing: 8) {
                                 Image(systemName: "exclamationmark.triangle.fill")
                                 Text(err)
-                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .appTextStyle(.sublabel)
                             }
                             .foregroundStyle(palette.destructive)
                             .padding(12)
@@ -1457,16 +1436,16 @@ public struct BaiduPanConfigSheet: View {
                         .font(.system(size: 20))
                         .foregroundStyle(Color(hex: "#2563EB"))
                     Text("连接百度网盘")
-                        .font(.system(size: 16, weight: .bold))
+                        .appTextStyle(.sectionTitle)
                         .foregroundStyle(palette.textPrimary)
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text("AppKey")
-                        .font(.system(size: 12, weight: .semibold))
+                        .appTextStyle(.bodyMeta)
                         .foregroundStyle(palette.textSecondary)
                     TextField("百度开放平台 AppKey", text: $appKey)
-                        .font(.system(size: 14, weight: .medium))
+                        .appTextStyle(.bodyRegular)
                         .foregroundStyle(palette.textPrimary)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -1476,7 +1455,7 @@ public struct BaiduPanConfigSheet: View {
                                 .fill(palette.isNight ? Color.white.opacity(0.08) : Color.white)
                         )
                     Text("回调地址：\(BaiduPanClient.defaultRedirectURI)")
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .appTextStyle(.codeMono)
                         .foregroundStyle(palette.textSecondary)
                 }
 
@@ -1488,7 +1467,7 @@ public struct BaiduPanConfigSheet: View {
                     HStack(spacing: 6) {
                         Image(systemName: "person.badge.key.fill")
                         Text("授权登录")
-                            .font(.system(size: 14.5, weight: .bold))
+                            .appTextStyle(.bodyStrong)
                     }
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
@@ -1511,7 +1490,7 @@ public struct BaiduPanConfigSheet: View {
                 } label: {
                     HStack {
                         Text("使用 Access Token")
-                            .font(.system(size: 12.5, weight: .semibold))
+                            .appTextStyle(.sublabel)
                             .foregroundStyle(palette.textSecondary)
                         Spacer()
                         Image(systemName: "chevron.down")
@@ -1524,7 +1503,7 @@ public struct BaiduPanConfigSheet: View {
 
                 if showDeveloperOptions {
                     SecureField("Access Token", text: $manualToken)
-                        .font(.system(size: 13.5, weight: .medium))
+                        .appTextStyle(.bodyRegular)
                         .foregroundStyle(palette.textPrimary)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -1541,7 +1520,7 @@ public struct BaiduPanConfigSheet: View {
                         }
                     } label: {
                         Text("连接")
-                            .font(.system(size: 13.5, weight: .bold))
+                            .appTextStyle(.sublabelStrong)
                             .foregroundStyle(palette.accent)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
@@ -1566,10 +1545,10 @@ public struct BaiduPanConfigSheet: View {
                         .foregroundStyle(palette.qualifiedText)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(vm.settings.baiduPanUserName ?? "百度网盘已连接")
-                            .font(.system(size: 16, weight: .bold))
+                            .appTextStyle(.sectionTitle)
                             .foregroundStyle(palette.textPrimary)
                         Text("\(vm.settings.baiduPanRootPath) · \(vm.baiduPanTrackCount) 首")
-                            .font(.system(size: 12, weight: .medium))
+                            .appTextStyle(.bodyMeta)
                             .foregroundStyle(palette.textSecondary)
                     }
                     Spacer()
@@ -1586,7 +1565,7 @@ public struct BaiduPanConfigSheet: View {
                             Image(systemName: "arrow.triangle.2.circlepath")
                         }
                         Text(vm.isScanningBaiduPan ? (vm.baiduPanScanStatusText.isEmpty ? "正在扫描…" : vm.baiduPanScanStatusText) : "扫描所选目录音频")
-                            .font(.system(size: 14, weight: .bold))
+                            .appTextStyle(.bodyStrong)
                             .lineLimit(1)
                     }
                     .foregroundStyle(.white)
@@ -1604,7 +1583,7 @@ public struct BaiduPanConfigSheet: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text("音频目录")
-                        .font(.system(size: 13, weight: .bold))
+                        .appTextStyle(.sublabelStrong)
                         .foregroundStyle(palette.textPrimary)
                     Spacer()
                     if vm.baiduPanBrowsingPath != "/" {
@@ -1616,7 +1595,7 @@ public struct BaiduPanConfigSheet: View {
                                 Image(systemName: "chevron.left")
                                 Text("上一级")
                             }
-                            .font(.system(size: 12, weight: .semibold))
+                            .appTextStyle(.sublabel)
                             .foregroundStyle(palette.accent)
                         }
                         .buttonStyle(.plain)
@@ -1625,7 +1604,7 @@ public struct BaiduPanConfigSheet: View {
 
                 HStack {
                     Text(vm.baiduPanBrowsingPath)
-                        .font(.system(size: 12, weight: .medium, design: .monospaced))
+                        .appTextStyle(.codeMono)
                         .foregroundStyle(palette.textSecondary)
                         .lineLimit(1)
                     Spacer()
@@ -1633,7 +1612,7 @@ public struct BaiduPanConfigSheet: View {
                         vm.selectBaiduPanRootPath(vm.baiduPanBrowsingPath)
                     } label: {
                         Text(vm.settings.baiduPanRootPath == vm.baiduPanBrowsingPath ? "已选中" : "设为音频目录")
-                            .font(.system(size: 11.5, weight: .bold))
+                            .appTextStyle(.bodyMetaStrong)
                             .foregroundStyle(vm.settings.baiduPanRootPath == vm.baiduPanBrowsingPath ? palette.qualifiedText : .white)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)
@@ -1648,7 +1627,7 @@ public struct BaiduPanConfigSheet: View {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
                         Text("正在读取目录…")
-                            .font(.system(size: 12.5))
+                            .appTextStyle(.sublabelRegular)
                             .foregroundStyle(palette.textSecondary)
                     }
                     .padding(.vertical, 12)
@@ -1656,7 +1635,7 @@ public struct BaiduPanConfigSheet: View {
                     let folders = vm.baiduPanBrowsingItems.filter(\.isDir)
                     if folders.isEmpty {
                         Text("无子文件夹")
-                            .font(.system(size: 12))
+                            .appTextStyle(.bodyMeta)
                             .foregroundStyle(palette.textSecondary)
                             .padding(.vertical, 8)
                     } else {
@@ -1670,7 +1649,7 @@ public struct BaiduPanConfigSheet: View {
                                         Image(systemName: "folder.fill")
                                             .foregroundStyle(Color(hex: "#F59E0B"))
                                         Text(item.serverFilename)
-                                            .font(.system(size: 13.5, weight: .medium))
+                                            .appTextStyle(.bodyCard)
                                             .foregroundStyle(palette.textPrimary)
                                             .lineLimit(1)
                                         Spacer()
@@ -1703,7 +1682,7 @@ public struct BaiduPanConfigSheet: View {
                 showDisconnectAlert = true
             } label: {
                 Text("退出并断开百度网盘")
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .appTextStyle(.sublabelStrong)
                     .foregroundStyle(palette.destructive)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
@@ -1782,11 +1761,11 @@ private struct SyncSettingsSheet: View {
                                         VStack(alignment: .leading, spacing: 4) {
                                             HStack(spacing: 6) {
                                                 Text(mode.displayName)
-                                                    .font(AppTypography.bodyCard)
+                                                    .appTextStyle(.bodyCard)
                                                     .foregroundStyle(palette.textPrimary)
                                                 if mode == .iCloud {
                                                     Text("推荐")
-                                                        .font(.system(size: 10, weight: .bold))
+                                                        .appTextStyle(.labelMicroStrong)
                                                         .foregroundStyle(palette.qualifiedText)
                                                         .padding(.horizontal, 6)
                                                         .padding(.vertical, 2)
@@ -1798,7 +1777,7 @@ private struct SyncSettingsSheet: View {
                                                 iCloudStatusHint
                                             } else if mode == .webdav && !vm.hasNASConfigured {
                                                 Text("需先配置家庭云盘")
-                                                    .font(.system(size: 11, weight: .semibold))
+                                                    .appTextStyle(.bodyMeta)
                                                     .foregroundStyle(Color(hex: "#F59E0B"))
                                             }
                                         }
@@ -1835,7 +1814,7 @@ private struct SyncSettingsSheet: View {
                                         Image(systemName: "arrow.triangle.2.circlepath")
                                     }
                                     Text(vm.isSyncing ? "正在同步…" : "立即同步")
-                                        .font(.system(size: 14.5, weight: .bold))
+                                        .appTextStyle(.bodyStrong)
                                 }
                                 .foregroundStyle(.white)
                                 .frame(maxWidth: .infinity)
@@ -1877,11 +1856,11 @@ private struct SyncSettingsSheet: View {
         switch vm.iCloudAvailability {
         case .available:
             Text("✓ 当前设备 iCloud 已就绪")
-                .font(.system(size: 11, weight: .semibold))
+                .appTextStyle(.bodyMetaStrong)
                 .foregroundStyle(palette.qualifiedText)
         case .unavailable(let reason):
             Text(reason)
-                .font(.system(size: 11, weight: .medium))
+                .appTextStyle(.bodyMeta)
                 .foregroundStyle(Color(hex: "#F59E0B"))
         }
     }
@@ -1965,11 +1944,11 @@ private struct AboutAppSheet: View {
                         .frame(width: 84, height: 84)
 
                         Text("小象听")
-                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                            .appTextStyle(.trackTitle)
                             .foregroundStyle(palette.textPrimary)
 
                         Text("版本 \(vm.appVersionDisplay)")
-                            .font(.system(size: 13, weight: .medium))
+                            .appTextStyle(.sublabelRegular)
                             .foregroundStyle(palette.textSecondary)
                     }
                     .padding(.top, 16)
@@ -2010,11 +1989,11 @@ private struct AboutAppSheet: View {
     private func infoRow(_ label: String, value: String) -> some View {
         HStack {
             Text(label)
-                .font(.system(size: 14, weight: .medium))
+                .appTextStyle(.bodyCard)
                 .foregroundStyle(palette.textSecondary)
             Spacer()
             Text(value)
-                .font(.system(size: 14, weight: .semibold))
+                .appTextStyle(.sublabel)
                 .foregroundStyle(palette.textPrimary)
         }
         .padding(.horizontal, 16)
@@ -2074,10 +2053,10 @@ private struct LegalDocumentSheet: View {
                         ForEach(Array(kind.sections.enumerated()), id: \.offset) { _, sec in
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(sec.heading)
-                                    .font(.system(size: 14.5, weight: .bold))
+                                    .appTextStyle(.bodyStrong)
                                     .foregroundStyle(palette.textPrimary)
                                 Text(sec.body)
-                                    .font(.system(size: 13.5, weight: .regular))
+                                    .appTextStyle(.sublabelRegular)
                                     .foregroundStyle(palette.textSecondary)
                                     .lineSpacing(4)
                             }
@@ -2090,7 +2069,7 @@ private struct LegalDocumentSheet: View {
                         }
 
                         Text("更新日期：2026 年 12 月")
-                            .font(.system(size: 11.5, weight: .medium))
+                            .appTextStyle(.bodyMeta)
                             .foregroundStyle(palette.textSecondary.opacity(0.7))
                             .frame(maxWidth: .infinity)
                             .padding(.top, 4)
@@ -2129,72 +2108,68 @@ private struct FavoritesSubView: View {
     var body: some View {
         let favorites = vm.favoriteTracks
 
-        GeometryReader { outerGeo in
-            let topInset = outerGeo.safeAreaInsets.top
-            ZStack(alignment: .top) {
-                palette.canvas.ignoresSafeArea()
+        ZStack(alignment: .top) {
+            palette.canvas.ignoresSafeArea()
 
-                FixedSkyGradientBackdrop(mood: vm.currentMood, height: topInset + 220)
-
-                ScrollingSkyDecorations(mood: vm.currentMood, height: topInset + 160)
-
-                VStack(spacing: 0) {
-                    HStack {
-                        Button {
-                            Haptics.light()
-                            dismiss()
-                        } label: {
-                            Image(systemName: "chevron.left")
-                                .font(.system(size: 14.5, weight: .semibold))
-                                .foregroundStyle(palette.textSecondary)
-                                .frame(width: 40, height: 40)
-                                .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
-                        }
-                        .appGlassButtonStyle()
-                        .accessibilityLabel("返回")
-
-                        Spacer()
-
-                        Text("宝贝最爱")
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(palette.textPrimary)
-
-                        Spacer()
-
-                        Color.clear.frame(width: 40, height: 40)
+            VStack(spacing: 0) {
+                HStack {
+                    Button {
+                        Haptics.light()
+                        dismiss()
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 14.5, weight: .semibold))
+                            .foregroundStyle(palette.textSecondary)
+                            .frame(width: 40, height: 40)
+                            .appLiquidGlass(in: Circle(), interactive: true, isNight: palette.isNight)
                     }
-                    .padding(.horizontal, AppSpacing.pageHorizontal)
-                    .padding(.top, 8)
-                    .padding(.bottom, 8)
+                    .appGlassButtonStyle()
+                    .accessibilityLabel("返回")
 
-                    ScrollView(showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 16) {
-                                if favorites.isEmpty {
-                                    EmptyStateCard(
-                                        title: "还没有收藏的内容",
-                                        mood: vm.currentMood
-                                    )
-                                    .background(
-                                        RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                                            .fill(palette.cardNeutral)
-                                    )
-                                } else {
-                                    VStack(spacing: 0) {
-                                        ForEach(Array(favorites.enumerated()), id: \.element.id) { idx, track in
-                                            HStack(spacing: 12) {
-                                                Button {
-                                                    Haptics.light()
-                                                    vm.playTrack(track, source: .series, switchToFocus: true)
-                                                } label: {
-                                                    HStack(spacing: 12) {
-                                                        CategoryIconBadge(categoryKey: track.categoryKey, isNight: palette.isNight, size: 42, cornerRadius: 13)
-                                                        VStack(alignment: .leading, spacing: 2) {
-                                                            Text(track.displayTitle)
-                                                                .font(AppTypography.bodyCard)
-                                                                .foregroundStyle(palette.textPrimary)
-                                                                .lineLimit(1)
-                                                            Text("\(vm.seriesName(for: track.seriesId)) · \(formatMMSS(track.durationSec))")
-                                                                .font(AppTypography.bodyMeta)
+                    Spacer()
+
+                    Text("宝贝最爱")
+                        .appTextStyle(.sectionTitle)
+                        .foregroundStyle(palette.textPrimary)
+
+                    Spacer()
+
+                    Color.clear.frame(width: 40, height: 40)
+                }
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .padding(.top, 8)
+                .padding(.bottom, 8)
+
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 16) {
+                            if favorites.isEmpty {
+                                EmptyStateCard(
+                                    title: "还没有收藏的内容",
+                                    mood: vm.currentMood
+                                )
+                                .background(
+                                    RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+                                        .fill(palette.cardNeutral)
+                                )
+                            } else {
+                                VStack(spacing: 0) {
+                                    ForEach(Array(favorites.enumerated()), id: \.element.id) { idx, track in
+                                        let cat = track.categoryKey
+                                        HStack(spacing: 12) {
+                                            Button {
+                                                Haptics.light()
+                                                vm.playTrack(track, source: .series, switchToFocus: true)
+                                            } label: {
+                                                HStack(spacing: 12) {
+                                                    ClayIconImage(cat.assetName, fallbackSymbol: cat.fallbackSymbol, fallbackColor: cat.accentColor(isNight: palette.isNight))
+                                                        .frame(width: 34, height: 34)
+                                                    VStack(alignment: .leading, spacing: 2) {
+                                                        Text(track.displayTitle)
+                                                            .appTextStyle(.bodyCard)
+                                                            .foregroundStyle(palette.textPrimary)
+                                                            .lineLimit(1)
+                                                        Text("\(vm.seriesName(for: track.seriesId)) · \(formatMMSS(track.durationSec))")
+                                                                .appTextStyle(.bodyMeta)
                                                                 .monospacedDigit()
                                                                 .foregroundStyle(palette.textSecondary)
                                                                 .lineLimit(1)
@@ -2239,7 +2214,6 @@ private struct FavoritesSubView: View {
                     .trackAppScrollOffset { offset in
                         vm.handleScrollOffset(offset)
                     }
-                }
             }
         }
         .navigationBarHidden(true)
@@ -2284,7 +2258,7 @@ private struct ReviewRuleSheet: View {
                         VStack(alignment: .leading, spacing: 12) {
                             HStack {
                                 Text("每日时长上限")
-                                    .font(AppTypography.bodyCard)
+                                    .appTextStyle(.bodyCard)
                                     .foregroundStyle(palette.textPrimary)
                                 Spacer()
                                 stepperControl(
@@ -2311,7 +2285,7 @@ private struct ReviewRuleSheet: View {
                         VStack(alignment: .leading, spacing: 12) {
                             HStack {
                                 Text("每日最多本数")
-                                    .font(AppTypography.bodyCard)
+                                    .appTextStyle(.bodyCard)
                                     .foregroundStyle(palette.textPrimary)
                                 Spacer()
                                 stepperControl(
@@ -2338,11 +2312,11 @@ private struct ReviewRuleSheet: View {
                         VStack(alignment: .leading, spacing: 12) {
                             HStack {
                                 Text("凌晨日切时间")
-                                    .font(AppTypography.bodyCard)
+                                    .appTextStyle(.bodyCard)
                                     .foregroundStyle(palette.textPrimary)
                                 Spacer()
                                 Text(String(format: "%02d:00", rolloverHour))
-                                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                                    .appTextStyle(.metricCompact)
                                     .monospacedDigit()
                                     .foregroundStyle(palette.accent)
                             }
@@ -2367,7 +2341,7 @@ private struct ReviewRuleSheet: View {
                             }
                         } label: {
                             Text("恢复默认")
-                                .font(.system(size: 13, weight: .semibold))
+                                .appTextStyle(.sublabel)
                                 .foregroundStyle(isDefault ? palette.textMuted : palette.accent)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 12)
@@ -2438,7 +2412,7 @@ private struct ReviewRuleSheet: View {
             .accessibilityLabel("减少\(label)")
 
             Text(valueText)
-                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .appTextStyle(.metricCompact)
                 .monospacedDigit()
                 .foregroundStyle(palette.accent)
                 .frame(minWidth: 52)
@@ -2477,7 +2451,7 @@ private struct ReviewRuleSheet: View {
                     }
                 } label: {
                     Text(label(val))
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .appTextStyle(.bodyMetaStrong)
                         .monospacedDigit()
                         .foregroundStyle(active ? .white : palette.textSecondary)
                         .frame(maxWidth: .infinity)
@@ -2530,7 +2504,7 @@ private struct WebDAVConfigSheet: View {
                         // Section 1: Server Addresses
                         VStack(alignment: .leading, spacing: 12) {
                             Text("服务器地址")
-                                .font(.system(size: 12.5, weight: .semibold))
+                                .appTextStyle(.sublabel)
                                 .foregroundStyle(palette.textSecondary)
                                 .padding(.horizontal, 4)
 
@@ -2549,7 +2523,7 @@ private struct WebDAVConfigSheet: View {
                         // Section 2: Credentials
                         VStack(alignment: .leading, spacing: 12) {
                             Text("访问凭证")
-                                .font(.system(size: 12.5, weight: .semibold))
+                                .appTextStyle(.sublabel)
                                 .foregroundStyle(palette.textSecondary)
                                 .padding(.horizontal, 4)
 
@@ -2558,10 +2532,10 @@ private struct WebDAVConfigSheet: View {
 
                                 VStack(alignment: .leading, spacing: 6) {
                                     Text("密码")
-                                        .font(.system(size: 12, weight: .semibold))
+                                        .appTextStyle(.bodyMeta)
                                         .foregroundStyle(palette.textSecondary)
                                     SecureField("输入密码", text: $password)
-                                        .font(.system(size: 14, weight: .medium))
+                                        .appTextStyle(.bodyRegular)
                                         .foregroundStyle(palette.textPrimary)
                                         .padding(12)
                                         .background(
@@ -2581,7 +2555,7 @@ private struct WebDAVConfigSheet: View {
                             HStack(spacing: 8) {
                                 Image(systemName: vm.connectionTestSucceeded == true ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                                 Text(msg)
-                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .appTextStyle(.sublabel)
                             }
                             .foregroundStyle(vm.connectionTestSucceeded == true ? palette.qualifiedText : palette.destructive)
                             .padding(12)
@@ -2608,7 +2582,7 @@ private struct WebDAVConfigSheet: View {
                                 HStack(spacing: 6) {
                                     if vm.isTestingConnection { ProgressView().controlSize(.mini) }
                                     Text(vm.isTestingConnection ? "测试中…" : "测试连接")
-                                        .font(.system(size: 14, weight: .bold))
+                                        .appTextStyle(.bodyStrong)
                                 }
                                 .foregroundStyle(palette.accent)
                                 .frame(maxWidth: .infinity)
@@ -2632,7 +2606,7 @@ private struct WebDAVConfigSheet: View {
                                 Task { await vm.scanNASLibrary() }
                             } label: {
                                 Text("保存并扫库")
-                                    .font(.system(size: 14, weight: .bold))
+                                    .appTextStyle(.bodyStrong)
                                     .foregroundStyle(.white)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 14)
@@ -2689,10 +2663,10 @@ private struct WebDAVConfigSheet: View {
     private func fieldRow(_ title: String, placeholder: String, text: Binding<String>, keyboard: UIKeyboardType) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.system(size: 12, weight: .semibold))
+                .appTextStyle(.bodyMeta)
                 .foregroundStyle(palette.textSecondary)
             TextField(placeholder, text: text)
-                .font(.system(size: 14, weight: .medium))
+                .appTextStyle(.bodyRegular)
                 .foregroundStyle(palette.textPrimary)
                 .keyboardType(keyboard)
                 .textInputAutocapitalization(.never)
@@ -2736,10 +2710,10 @@ private struct XiaoMusicConfigSheet: View {
                         VStack(alignment: .leading, spacing: 12) {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text("XiaoMusic 服务地址")
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .appTextStyle(.bodyMeta)
                                     .foregroundStyle(palette.textSecondary)
                                 TextField("http://192.168.1.10:8090", text: $baseURL)
-                                    .font(.system(size: 14, weight: .medium))
+                                    .appTextStyle(.bodyRegular)
                                     .foregroundStyle(palette.textPrimary)
                                     .keyboardType(.URL)
                                     .textInputAutocapitalization(.never)
@@ -2753,10 +2727,10 @@ private struct XiaoMusicConfigSheet: View {
 
                             VStack(alignment: .leading, spacing: 6) {
                                 Text("小爱音箱设备 ID（可选）")
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .appTextStyle(.bodyMeta)
                                     .foregroundStyle(palette.textSecondary)
                                 TextField("留空使用默认音箱", text: $deviceId)
-                                    .font(.system(size: 14, weight: .medium))
+                                    .appTextStyle(.bodyRegular)
                                     .foregroundStyle(palette.textPrimary)
                                     .textInputAutocapitalization(.never)
                                     .autocorrectionDisabled()
@@ -2775,7 +2749,7 @@ private struct XiaoMusicConfigSheet: View {
 
                         Toggle(isOn: $autoSyncQueue) {
                             Text("自动同步今日歌单")
-                                .font(AppTypography.bodyCard)
+                                .appTextStyle(.bodyCard)
                                 .foregroundStyle(palette.textPrimary)
                         }
                         .tint(palette.accent)
@@ -2789,7 +2763,7 @@ private struct XiaoMusicConfigSheet: View {
                             HStack(spacing: 8) {
                                 Image(systemName: vm.xiaoMusicTestSucceeded == true ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                                 Text(msg)
-                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .appTextStyle(.sublabel)
                             }
                             .foregroundStyle(vm.xiaoMusicTestSucceeded == true ? palette.qualifiedText : palette.destructive)
                             .padding(12)
@@ -2817,7 +2791,7 @@ private struct XiaoMusicConfigSheet: View {
                             HStack(spacing: 6) {
                                 if isTesting { ProgressView().controlSize(.mini) }
                                 Text(isTesting ? "正在测试…" : "测试连通")
-                                    .font(.system(size: 14, weight: .bold))
+                                    .appTextStyle(.bodyStrong)
                             }
                             .foregroundStyle(palette.accent)
                             .frame(maxWidth: .infinity)
@@ -2888,7 +2862,7 @@ private struct DiagnosticsLogSheet: View {
                 VStack(alignment: .leading, spacing: 14) {
                     ScrollView {
                         Text(report)
-                            .font(.system(size: 12.5, weight: .medium, design: .monospaced))
+                            .appTextStyle(.codeMono)
                             .foregroundStyle(palette.textPrimary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(14)
@@ -2910,7 +2884,7 @@ private struct DiagnosticsLogSheet: View {
                             HStack(spacing: 6) {
                                 Image(systemName: copied ? "checkmark" : "doc.on.doc")
                                 Text(copied ? "已复制" : "复制日志")
-                                    .font(.system(size: 14, weight: .bold))
+                                    .appTextStyle(.bodyStrong)
                             }
                             .foregroundStyle(copied ? .white : palette.accent)
                             .frame(maxWidth: .infinity)
@@ -2926,7 +2900,7 @@ private struct DiagnosticsLogSheet: View {
                             HStack(spacing: 6) {
                                 Image(systemName: "square.and.arrow.up")
                                 Text("分享日志")
-                                    .font(.system(size: 14, weight: .bold))
+                                    .appTextStyle(.bodyStrong)
                             }
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)

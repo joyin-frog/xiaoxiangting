@@ -61,11 +61,11 @@ public struct TodayView: View {
 
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 0) {
-                        // 1. Scrolling Sky Decorations (clouds/glow/stars) + Clean Vertical Flow to 7-Day Rhythm Card
+                        // 1. Scrolling Sky Decorations (calm/static) + Clean Vertical Flow to 7-Day Rhythm Card
                         ZStack(alignment: .top) {
-                            ScrollingSkyDecorations(mood: vm.currentMood, height: topInset + 220, compact: false)
+                            ScrollingSkyDecorations(mood: vm.currentMood, height: topInset + 200, compact: false)
 
-                            VStack(spacing: 16) {
+                            VStack(spacing: 18) {
                                 heroStageContent
                                 weeklyRhythmBridgeCard
                             }
@@ -73,13 +73,13 @@ public struct TodayView: View {
                             .padding(.top, topInset + 10)
                         }
 
-                        // 2. Content Canvas Below Sky Bridge
-                        VStack(spacing: AppSpacing.sectionGap) {
+                        // 2. Content Canvas Below Sky Bridge (P2 proximity: wider 22pt outer section rhythm)
+                        VStack(spacing: 22) {
                             twinBentoCards
                             todayQueueSection
                         }
                         .padding(.horizontal, AppSpacing.pageHorizontal)
-                        .padding(.top, AppSpacing.sectionGap)
+                        .padding(.top, 20)
                         .padding(.bottom, AppSpacing.bottomScrollClearance)
                     }
                     .trackScrollOffset(coordinateSpaceName: "todayScroll") { offset in
@@ -140,14 +140,8 @@ public struct TodayView: View {
     }
 
     private func syncMascotAnimations() {
-        if !reduceMotion {
-            mascotBreathe = false
-            withAnimation(.easeInOut(duration: 3.6).repeatForever(autoreverses: true)) {
-                mascotBreathe = true
-            }
-        } else {
-            mascotBreathe = false
-        }
+        // Keep Today idle mascot calm; animate only while audio is actively playing.
+        mascotBreathe = false
         syncMascotBounce()
     }
 
@@ -177,7 +171,7 @@ public struct TodayView: View {
                     vm.openCalendarStats(initialTab: .calendar)
                 } label: {
                     Text(formattedSelectedDateLabel)
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .appTextStyle(.sublabel)
                         .foregroundStyle(palette.textSecondary)
                 }
                 .buttonStyle(.plain)
@@ -187,16 +181,15 @@ public struct TodayView: View {
                     Haptics.light()
                     vm.openCalendarStats(initialTab: .calendar)
                 } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
                         Text("\(selDay.totalMin)")
-                            .font(AppTypography.heroMetric)
-                            .monospacedDigit()
+                            .appTextStyle(.heroMetric)
                             .contentTransition(.numericText())
                             .foregroundStyle(palette.textPrimary)
                             .animation(reduceMotion ? AppSpring.xswap : AppSpring.settle, value: selDay.totalMin)
 
                         Text("分钟")
-                            .font(.system(size: 16, weight: .medium))
+                            .appTextStyle(.bodyRegular)
                             .foregroundStyle(palette.textSecondary)
                     }
                 }
@@ -225,7 +218,7 @@ public struct TodayView: View {
                                 .stroke(palette.qualifiedText, style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round))
                                 .frame(width: 9, height: 9)
                             Text("已达标")
-                                .font(.system(size: 11, weight: .semibold))
+                                .appTextStyle(.labelMicroStrong)
                         }
                         .foregroundStyle(palette.qualifiedText)
                         .padding(.horizontal, 7)
@@ -235,13 +228,13 @@ public struct TodayView: View {
                         .transition(.opacity.combined(with: .scale(scale: 0.92)))
                     }
                 }
-                .font(.system(size: 12.5, weight: .medium))
+                .appTextStyle(.bodyMeta)
                 .monospacedDigit()
                 .foregroundStyle(palette.textSecondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            // Dynamic Blue Elephant Mascot (tapping opens Focus tab)
+            // Calm Blue Elephant Mascot (tapping opens Focus tab; gentle bounce only while playing)
             Button {
                 Haptics.light()
                 withAnimation(AppSpring.soft) {
@@ -252,17 +245,17 @@ public struct TodayView: View {
                     Circle()
                         .fill(
                             palette.isNight
-                                ? Color(hex: "#60A5FA", alpha: 0.24)
-                                : (palette.isAfternoon ? Color(hex: "#FDBA74", alpha: 0.36) : Color(hex: "#60A5FA", alpha: 0.24))
+                                ? Color(hex: "#60A5FA", alpha: 0.14)
+                                : (palette.isAfternoon ? Color(hex: "#FDBA74", alpha: 0.20) : Color(hex: "#60A5FA", alpha: 0.14))
                         )
-                        .frame(width: 108, height: 108)
-                        .blur(radius: 18)
+                        .frame(width: 96, height: 96)
+                        .blur(radius: 16)
 
                     ClayIconImage(todayMascotAsset, fallbackSymbol: "headphones.circle.fill", fallbackColor: palette.accent)
-                        .frame(width: 120, height: 120)
-                        .shadow(color: palette.accent.opacity(0.18), radius: 14, y: 8)
-                        .offset(y: reduceMotion ? 0 : (vm.isPlaying ? (mascotBounce ? -6 : 1) : (mascotBreathe ? -4 : 0)))
-                        .rotationEffect(.degrees(reduceMotion || !vm.isPlaying ? 0 : (mascotBounce ? -1.8 : 1.4)))
+                        .frame(width: 112, height: 112)
+                        .shadow(color: palette.accent.opacity(0.10), radius: 8, y: 4)
+                        .offset(y: reduceMotion || !vm.isPlaying ? 0 : (mascotBounce ? -5 : 1))
+                        .rotationEffect(.degrees(reduceMotion || !vm.isPlaying ? 0 : (mascotBounce ? -1.4 : 1.1)))
                 }
             }
             .buttonStyle(SpringPressButtonStyle(pressedScale: 0.94))
@@ -283,7 +276,7 @@ public struct TodayView: View {
             } label: {
                 HStack(spacing: 8) {
                     Text("本周熏听节奏")
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .appTextStyle(.sublabelStrong)
                         .foregroundStyle(palette.textPrimary)
 
                     if vm.streakDays > 0 {
@@ -291,7 +284,7 @@ public struct TodayView: View {
                             ClayIconImage(AppAsset.streakFire, fallbackSymbol: "flame.fill", fallbackColor: palette.streakText)
                                 .frame(width: 13, height: 13)
                             Text("\(vm.streakDays)天")
-                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .appTextStyle(.labelMicroStrong)
                                 .monospacedDigit()
                                 .foregroundStyle(palette.isNight ? Color(hex: "#FCD34D") : palette.streakText)
                         }
@@ -314,7 +307,7 @@ public struct TodayView: View {
                             Text("阅读")
                         }
                     }
-                    .font(.system(size: 11, weight: .medium))
+                    .appTextStyle(.labelMicro)
                     .foregroundStyle(palette.textSecondary)
                 }
             }
@@ -341,7 +334,7 @@ public struct TodayView: View {
                     .frame(height: 1)
 
                     Text("\(goalMin)m")
-                        .font(.system(size: 9, weight: .semibold, design: .rounded))
+                        .appTextStyle(.labelMicro)
                         .monospacedDigit()
                         .foregroundStyle(palette.textMuted)
                 }
@@ -370,10 +363,10 @@ public struct TodayView: View {
                             VStack(spacing: 6) {
                                 // Floating Minute Readout Above Selected Bar
                                 Text((isSelected && day.totalMin > 0) ? "\(day.totalMin)m" : " ")
-                                    .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                                    .appTextStyle(.labelMicroStrong)
                                     .monospacedDigit()
                                     .foregroundStyle(palette.accent)
-                                    .frame(height: 12)
+                                    .frame(height: 14)
 
                                 // Unified Slim 13pt Two-Tone Capsule Bar
                                 ZStack(alignment: .bottom) {
@@ -414,7 +407,7 @@ public struct TodayView: View {
                                 // Real Weekday Label + Today Dot
                                 VStack(spacing: 3) {
                                     Text(day.weekdayLabel)
-                                        .font(.system(size: 11, weight: isSelected ? .bold : .semibold))
+                                        .appTextStyle(isSelected ? .labelMicroStrong : .labelMicro)
                                         .foregroundStyle(isSelected ? palette.accent : (day.isFuture ? palette.textMuted : palette.textSecondary))
                                         .padding(.horizontal, isSelected ? 6 : 0)
                                         .padding(.vertical, isSelected ? 1.5 : 0)
@@ -446,11 +439,11 @@ public struct TodayView: View {
                     RoundedRectangle(cornerRadius: AppRadius.bridge, style: .continuous)
                         .strokeBorder(palette.borderHairline, lineWidth: 1)
                 )
-                .shadow(color: palette.shadowColor, radius: 16, y: 6)
+                .shadow(color: palette.shadowColor.opacity(0.45), radius: 8, y: 3)
         )
     }
 
-    // MARK: - Symmetrical Twin Pastel Bento Cards
+    // MARK: - Symmetrical Twin Clean Bento Cards (Neutral Surface + Focused Accent Data)
 
     private var twinBentoCards: some View {
         let stage = vm.activeStage
@@ -478,31 +471,29 @@ public struct TodayView: View {
             } label: {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("\(stage.name) 路线")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(palette.accent)
+                        .appTextStyle(.bodyMetaStrong)
+                        .foregroundStyle(palette.textSecondary)
 
                     Spacer(minLength: 8)
 
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
                         if isSubHour {
                             Text("\(max(1, totalMinutes))")
-                                .font(.system(size: 23, weight: .bold, design: .rounded))
-                                .monospacedDigit()
+                                .appTextStyle(.metricCard)
                                 .foregroundStyle(palette.textPrimary)
                             Text("m")
-                                .font(.system(size: 13, weight: .bold, design: .rounded))
+                                .appTextStyle(.sublabelStrong)
                                 .foregroundStyle(palette.textPrimary.opacity(0.85))
                             Text(" / \(targetH)H")
-                                .font(.system(size: 12, weight: .medium))
+                                .appTextStyle(.bodyMeta)
                                 .monospacedDigit()
                                 .foregroundStyle(palette.textSecondary)
                         } else {
                             Text(formatHours(prog.totalHours))
-                                .font(.system(size: 23, weight: .bold, design: .rounded))
-                                .monospacedDigit()
+                                .appTextStyle(.metricCard)
                                 .foregroundStyle(palette.textPrimary)
                             Text(" / \(targetH)H")
-                                .font(.system(size: 12, weight: .medium))
+                                .appTextStyle(.bodyMeta)
                                 .monospacedDigit()
                                 .foregroundStyle(palette.textSecondary)
                         }
@@ -521,7 +512,7 @@ public struct TodayView: View {
                             let usableW = max(0, geo.size.width - gap)
                             ZStack(alignment: .leading) {
                                 Capsule()
-                                    .fill(palette.isNight ? Color.white.opacity(0.12) : palette.accent.opacity(0.16))
+                                    .fill(palette.isNight ? Color.white.opacity(0.12) : palette.accent.opacity(0.14))
                                 HStack(spacing: 1.5) {
                                     if audioRatio > 0 {
                                         Capsule()
@@ -552,19 +543,7 @@ public struct TodayView: View {
                 .frame(maxWidth: .infinity, minHeight: 106, maxHeight: 106, alignment: .leading)
                 .background(
                     RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                        .fill(
-                            palette.isNight
-                                ? Color(hex: "#162744")
-                                : (palette.isAfternoon ? Color(hex: "#FFF3E6") : Color(hex: "#E8F3FF"))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                                .strokeBorder(
-                                    palette.isNight ? Color.white.opacity(0.07) : palette.accent.opacity(0.10),
-                                    lineWidth: 1
-                                )
-                        )
-                        .shadow(color: palette.shadowColor, radius: 12, y: 5)
+                        .fill(palette.cardNeutral)
                 )
             }
             .buttonStyle(SpringPressButtonStyle(pressedScale: 0.97))
@@ -584,8 +563,8 @@ public struct TodayView: View {
             } label: {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("今日复习")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(palette.qualifiedText)
+                        .appTextStyle(.bodyMetaStrong)
+                        .foregroundStyle(palette.textSecondary)
 
                     Spacer(minLength: 6)
 
@@ -668,10 +647,10 @@ public struct TodayView: View {
 
                         VStack(alignment: .leading, spacing: 2.5) {
                             Text(!hasQueue ? "暂无待复习" : (allDone ? "已清空" : "剩 \(vm.todayQueuePendingCount) 本"))
-                                .font(.system(size: 14.5, weight: .bold))
+                                .appTextStyle(.bodyStrong)
                                 .foregroundStyle(palette.textPrimary)
                             Text(!hasQueue ? "去路线选书" : (allDone ? "\(doneCount)/\(vm.todayQueue.count) 完成" : "\(doneCount)/\(vm.todayQueue.count) · 约 \(vm.todayQueueRemainingMinutes)m"))
-                                .font(.system(size: 11.5, weight: .medium))
+                                .appTextStyle(.bodyMeta)
                                 .monospacedDigit()
                                 .foregroundStyle(palette.textSecondary)
                                 .lineLimit(1)
@@ -684,22 +663,14 @@ public struct TodayView: View {
                 .frame(maxWidth: .infinity, minHeight: 106, maxHeight: 106, alignment: .leading)
                 .background(
                     RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                        .fill(palette.isNight ? Color(hex: "#152B33") : Color(hex: "#EAF8F1"))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                                .strokeBorder(
-                                    palette.isNight ? Color.white.opacity(0.07) : Color(hex: "#16A34A", alpha: 0.10),
-                                    lineWidth: 1
-                                )
-                        )
-                        .shadow(color: palette.shadowColor, radius: 12, y: 5)
+                        .fill(palette.cardNeutral)
                 )
             }
             .buttonStyle(SpringPressButtonStyle(pressedScale: 0.97))
         }
     }
 
-    // MARK: - Today's Queue Section
+    // MARK: - Today's Queue Section (Unified Grouped List — Zero Card-in-Card)
 
     private var todayQueueSection: some View {
         let allCount = vm.todayQueue.count
@@ -707,11 +678,11 @@ public struct TodayView: View {
         let revCount = vm.todayQueue.filter { !$0.isNew }.count
         let allDone = allCount > 0 && vm.todayQueuePendingCount == 0
 
-        return VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: 10) {
             // Section Header + Subtle Text Toggle
             HStack {
                 Text("今日熏听队列")
-                    .font(AppTypography.sectionTitle)
+                    .appTextStyle(.sectionTitle)
                     .foregroundStyle(palette.textPrimary)
                 Spacer()
                 if allCount > 0 {
@@ -720,7 +691,7 @@ public struct TodayView: View {
                         vm.toggleAllQueueDone()
                     } label: {
                         Text(allDone ? "取消已听" : "全部已听")
-                            .font(.system(size: 12.5, weight: .semibold))
+                            .appTextStyle(.sublabel)
                             .foregroundStyle(allDone ? palette.textSecondary : palette.accent)
                     }
                     .buttonStyle(.plain)
@@ -741,7 +712,7 @@ public struct TodayView: View {
                 Spacer(minLength: 0)
             }
 
-            // Queue Track Rows
+            // Queue Track Rows inside a single calm grouped container
             if visibleQueue.isEmpty {
                 let emptyMessage: String = {
                     if vm.todayQueue.isEmpty {
@@ -751,7 +722,7 @@ public struct TodayView: View {
                 }()
                 VStack(spacing: 8) {
                     Text(emptyMessage)
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .appTextStyle(.sublabelRegular)
                         .foregroundStyle(palette.textSecondary)
                     if allDone {
                         Button {
@@ -759,7 +730,7 @@ public struct TodayView: View {
                             vm.playTodayQueueNow(switchToFocus: true)
                         } label: {
                             Text("进入自由熏听")
-                                .font(.system(size: 12.5, weight: .semibold))
+                                .appTextStyle(.sublabelStrong)
                                 .foregroundStyle(palette.accent)
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 7)
@@ -770,9 +741,13 @@ public struct TodayView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 28)
+                .background(
+                    RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+                        .fill(palette.cardNeutral)
+                )
             } else {
-                LazyVStack(spacing: 8) {
-                    ForEach(visibleQueue) { item in
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(visibleQueue.enumerated()), id: \.element.id) { index, item in
                         TodayQueueRowView(
                             item: item,
                             isCurrent: vm.currentTrack?.id == item.id,
@@ -790,8 +765,19 @@ public struct TodayView: View {
                             insertion: .opacity.combined(with: .move(edge: .top)),
                             removal: .opacity.combined(with: .move(edge: .trailing))
                         ))
+
+                        if index < visibleQueue.count - 1 {
+                            Divider()
+                                .overlay(palette.borderHairline)
+                                .padding(.leading, 62)
+                        }
                     }
                 }
+                .background(
+                    RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+                        .fill(palette.cardNeutral)
+                )
+                .clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
             }
         }
     }
@@ -804,22 +790,22 @@ public struct TodayView: View {
             }
         } label: {
             Text(title)
-                .font(.system(size: 12.5, weight: .semibold))
+                .appTextStyle(isSelected ? .sublabelStrong : .sublabel)
                 .monospacedDigit()
                 .foregroundStyle(isSelected ? .white : palette.textSecondary)
-                .padding(.horizontal, 13)
-                .padding(.vertical, 8)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
                 .background(
                     Capsule().fill(isSelected ? palette.accent : palette.cardNeutral)
                 )
-                .frame(minHeight: 40)
+                .frame(minHeight: 36)
                 .contentShape(Rectangle())
         }
         .buttonStyle(SpringPressButtonStyle())
     }
 }
 
-// MARK: - Today Queue Row with 3-Beat Animated Strikethrough
+// MARK: - Today Queue Row with 3-Beat Animated Strikethrough (Clean Flat Grouped Row)
 
 private struct TodayQueueRowView: View {
     let item: TodayQueueItem
@@ -832,24 +818,21 @@ private struct TodayQueueRowView: View {
     @State private var strikeProgress: CGFloat = 0
 
     var body: some View {
+        let cat = item.track.categoryKey
         HStack(spacing: 12) {
             Button {
                 Haptics.light()
                 onPlay()
             } label: {
                 HStack(spacing: 12) {
-                    CategoryIconBadge(
-                        categoryKey: item.track.categoryKey,
-                        isNight: palette.isNight,
-                        size: 44,
-                        cornerRadius: 12
-                    )
-                    .opacity(item.isDone ? 0.5 : 1.0)
+                    ClayIconImage(cat.assetName, fallbackSymbol: cat.fallbackSymbol, fallbackColor: cat.accentColor(isNight: palette.isNight))
+                        .frame(width: 36, height: 36)
+                        .opacity(item.isDone ? 0.45 : 1.0)
 
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 3) {
                         // Animated Strikethrough Sweep (Beat 1)
                         Text(item.track.displayTitle)
-                            .font(AppTypography.bodyCard)
+                            .appTextStyle(.bodyCard)
                             .foregroundStyle(item.isDone ? palette.textSecondary.opacity(0.65) : palette.textPrimary)
                             .lineLimit(1)
                             .overlay(alignment: .leading) {
@@ -862,27 +845,17 @@ private struct TodayQueueRowView: View {
                                 .allowsHitTesting(false)
                             }
 
-                        HStack(spacing: 6) {
+                        HStack(spacing: 5) {
                             Text(item.curveLabel)
-                                .font(AppTypography.labelMicro)
-                                .foregroundStyle(
-                                    item.isNew
-                                        ? palette.accent
-                                        : palette.textSecondary
-                                )
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                        .fill(
-                                            item.isNew
-                                                ? palette.accentSoft
-                                                : (palette.isNight ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
-                                        )
-                                )
+                                .appTextStyle(item.isNew ? .bodyMetaStrong : .bodyMeta)
+                                .foregroundStyle(item.isNew ? palette.accent : palette.textSecondary)
+
+                            Text("·")
+                                .appTextStyle(.bodyMeta)
+                                .foregroundStyle(palette.textMuted)
 
                             Text(formatMMSS(item.track.durationSec))
-                                .font(.system(size: 11, weight: .medium))
+                                .appTextStyle(.bodyMeta)
                                 .monospacedDigit()
                                 .foregroundStyle(palette.textSecondary)
 
@@ -908,18 +881,9 @@ private struct TodayQueueRowView: View {
                 onTap: onToggleDone
             )
         }
-        .padding(12)
-        .background(
-            RoundedRectangle(cornerRadius: AppRadius.row, style: .continuous)
-                .fill(isCurrent ? palette.accentSoft : palette.cardNeutral)
-                .overlay(
-                    RoundedRectangle(cornerRadius: AppRadius.row, style: .continuous)
-                        .strokeBorder(
-                            isCurrent ? palette.accent.opacity(0.28) : palette.borderHairline,
-                            lineWidth: 1
-                        )
-                )
-        )
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(isCurrent ? palette.accentSoft : Color.clear)
         .onAppear {
             strikeProgress = item.isDone ? 1.0 : 0.0
         }

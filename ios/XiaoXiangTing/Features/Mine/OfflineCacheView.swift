@@ -54,39 +54,32 @@ public struct OfflineCacheView: View {
     public var body: some View {
         let breakdown = vm.cacheStorageBreakdown
 
-        GeometryReader { outerGeo in
-            let topInset = outerGeo.safeAreaInsets.top
-            ZStack(alignment: .top) {
-                palette.canvas.ignoresSafeArea()
+        ZStack(alignment: .top) {
+            palette.canvas.ignoresSafeArea()
 
-                FixedSkyGradientBackdrop(mood: vm.currentMood, height: topInset + 220)
+            VStack(spacing: 0) {
+                topBar
+                    .padding(.horizontal, AppSpacing.pageHorizontal)
+                    .padding(.top, 8)
+                    .padding(.bottom, 8)
 
-                ScrollingSkyDecorations(mood: vm.currentMood, height: topInset + 160)
-
-                VStack(spacing: 0) {
-                    topBar
-                        .padding(.horizontal, AppSpacing.pageHorizontal)
-                        .padding(.top, 8)
-                        .padding(.bottom, 8)
-
-                    ScrollView(showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 20) {
-                            storageMeterCard(breakdown: breakdown)
-                            quotaSelectorSection
-                            autoCacheToggleRow
-                            cachedSeriesSection(hasAnyCache: breakdown.totalBytes > 0)
-                        }
-                        .padding(.horizontal, AppSpacing.pageHorizontal)
-                        .padding(.top, 8)
-                        .padding(.bottom, AppSpacing.bottomScrollClearance)
-                        .trackScrollOffset(coordinateSpaceName: "offlineCacheScroll") { offset in
-                            vm.handleScrollOffset(offset)
-                        }
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 22) {
+                        storageMeterCard(breakdown: breakdown)
+                        quotaSelectorSection
+                        autoCacheToggleRow
+                        cachedSeriesSection(hasAnyCache: breakdown.totalBytes > 0)
                     }
-                    .coordinateSpace(name: "offlineCacheScroll")
-                    .trackAppScrollOffset { offset in
+                    .padding(.horizontal, AppSpacing.pageHorizontal)
+                    .padding(.top, 8)
+                    .padding(.bottom, AppSpacing.bottomScrollClearance)
+                    .trackScrollOffset(coordinateSpaceName: "offlineCacheScroll") { offset in
                         vm.handleScrollOffset(offset)
                     }
+                }
+                .coordinateSpace(name: "offlineCacheScroll")
+                .trackAppScrollOffset { offset in
+                    vm.handleScrollOffset(offset)
                 }
             }
         }
@@ -148,7 +141,7 @@ public struct OfflineCacheView: View {
             Spacer()
 
             Text("离线缓存")
-                .font(.system(size: 16, weight: .bold))
+                .appTextStyle(.sectionTitle)
                 .foregroundStyle(palette.textPrimary)
 
             Spacer()
@@ -166,17 +159,16 @@ public struct OfflineCacheView: View {
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("已占用空间")
-                        .font(.system(size: 12, weight: .semibold))
+                        .appTextStyle(.bodyMeta)
                         .foregroundStyle(palette.textSecondary)
 
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
                         Text(formatBytes(breakdown.totalBytes))
-                            .font(.system(size: 28, weight: .bold, design: .rounded))
-                            .monospacedDigit()
+                            .appTextStyle(.metricHero)
                             .foregroundStyle(palette.textPrimary)
                             .contentTransition(.numericText())
                         Text("/ \(vm.cacheQuota.displayName)")
-                            .font(.system(size: 13.5, weight: .semibold))
+                            .appTextStyle(.sublabel)
                             .foregroundStyle(palette.textSecondary)
                     }
                 }
@@ -184,7 +176,7 @@ public struct OfflineCacheView: View {
                 Spacer()
 
                 Text("\(usedPct)%")
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .appTextStyle(.sublabelStrong)
                     .monospacedDigit()
                     .foregroundStyle(palette.accent)
             }
@@ -195,14 +187,14 @@ public struct OfflineCacheView: View {
                 HStack(spacing: 6) {
                     Circle().fill(seg.color).frame(width: 8, height: 8)
                     Text("\(seg.label) · \(formatBytes(bytes))")
-                        .font(.system(size: 12, weight: .bold))
+                        .appTextStyle(.bodyMetaStrong)
                         .monospacedDigit()
                         .foregroundStyle(palette.textPrimary)
                     Spacer()
                     Button("清除高亮") {
                         withAnimation(AppSpring.settle) { highlightedSegment = nil }
                     }
-                    .font(.system(size: 11, weight: .semibold))
+                    .appTextStyle(.labelMicroStrong)
                     .foregroundStyle(palette.accent)
                 }
                 .padding(.horizontal, 12)
@@ -259,7 +251,7 @@ public struct OfflineCacheView: View {
                         HStack(spacing: 5) {
                             Circle().fill(seg.color).frame(width: 7, height: 7)
                             Text(seg.label)
-                                .font(.system(size: 10.5, weight: .semibold))
+                                .appTextStyle(.labelMicro)
                                 .foregroundStyle(palette.textPrimary)
                                 .lineLimit(1)
                         }
@@ -280,22 +272,8 @@ public struct OfflineCacheView: View {
         }
         .padding(18)
         .background(
-            RoundedRectangle(cornerRadius: AppRadius.bridge, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: palette.isNight
-                            ? [Color(hex: "#1B2E52"), Color(hex: "#13203B")]
-                            : (palette.isAfternoon
-                               ? [Color(hex: "#FFE9CE"), Color(hex: "#FFF5EA")]
-                               : [Color(hex: "#E2F0FF"), Color(hex: "#EEF6FF"), Color(hex: "#F8FBFF")]),
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: AppRadius.bridge, style: .continuous)
-                        .strokeBorder(palette.borderHairline, lineWidth: 1)
-                )
+            RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+                .fill(palette.cardNeutral)
         )
     }
 
@@ -386,19 +364,19 @@ public struct OfflineCacheView: View {
                         Image(systemName: "arrow.down.circle.fill")
                             .font(.system(size: 14, weight: .bold))
                         Text(isQueueEmpty ? "今日暂无待缓存曲目" : "一键缓存今日队列")
-                            .font(.system(size: 14, weight: .bold))
+                            .appTextStyle(.bodyStrong)
                     case .downloading:
                         ProgressView()
                             .tint(.white)
                             .controlSize(.small)
                         Text("缓存中 \(completed)/\(total)")
-                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .appTextStyle(.bodyStrong)
                             .monospacedDigit()
                     case .done:
                         Image(systemName: "checkmark")
                             .font(.system(size: 14, weight: .bold))
                         Text("今日队列已缓存")
-                            .font(.system(size: 14, weight: .bold))
+                            .appTextStyle(.bodyStrong)
                     }
                 }
                 .foregroundStyle(.white)
@@ -415,7 +393,7 @@ public struct OfflineCacheView: View {
     private var quotaSelectorSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("缓存容量上限")
-                .font(.system(size: 12.5, weight: .semibold))
+                .appTextStyle(.sublabel)
                 .foregroundStyle(palette.textSecondary)
 
             HStack(spacing: 4) {
@@ -428,7 +406,7 @@ public struct OfflineCacheView: View {
                         }
                     } label: {
                         Text(option.displayName)
-                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .appTextStyle(active ? .sublabelStrong : .sublabel)
                             .monospacedDigit()
                             .foregroundStyle(active ? .white : palette.textPrimary)
                             .frame(maxWidth: .infinity)
@@ -461,7 +439,7 @@ public struct OfflineCacheView: View {
             set: { vm.setAutoCacheWhilePlaying($0) }
         )) {
             Text("边播边自动离线缓存")
-                .font(AppTypography.bodyCard)
+                .appTextStyle(.bodyCard)
                 .foregroundStyle(palette.textPrimary)
         }
         .tint(palette.accent)
@@ -479,7 +457,7 @@ public struct OfflineCacheView: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("已缓存系列（\(summaries.count)）")
-                    .font(.system(size: 13, weight: .bold))
+                    .appTextStyle(.sublabelStrong)
                     .foregroundStyle(palette.textSecondary)
 
                 Spacer()
@@ -490,7 +468,7 @@ public struct OfflineCacheView: View {
                         showClearAllAlert = true
                     } label: {
                         Text("清空全部")
-                            .font(.system(size: 12.5, weight: .semibold))
+                            .appTextStyle(.sublabel)
                             .foregroundStyle(palette.destructive)
                     }
                     .buttonStyle(.plain)
@@ -499,7 +477,7 @@ public struct OfflineCacheView: View {
 
             if summaries.isEmpty {
                 Text("暂无离线缓存")
-                    .font(AppTypography.bodyMeta)
+                    .appTextStyle(.bodyMeta)
                     .foregroundStyle(palette.textSecondary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 24)
@@ -523,11 +501,11 @@ public struct OfflineCacheView: View {
 
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(item.seriesName)
-                                        .font(AppTypography.bodyCard)
+                                        .appTextStyle(.bodyCard)
                                         .foregroundStyle(palette.textPrimary)
                                         .lineLimit(1)
                                     Text("已缓存 \(item.cachedTrackCount)/\(item.totalTrackCount) 集")
-                                        .font(AppTypography.bodyMeta)
+                                        .appTextStyle(.bodyMeta)
                                         .monospacedDigit()
                                         .foregroundStyle(palette.textSecondary)
                                 }
@@ -535,7 +513,7 @@ public struct OfflineCacheView: View {
                                 Spacer(minLength: 8)
 
                                 Text(formatBytes(item.sizeBytes))
-                                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                    .appTextStyle(.sublabel)
                                     .monospacedDigit()
                                     .foregroundStyle(palette.textSecondary)
                             }

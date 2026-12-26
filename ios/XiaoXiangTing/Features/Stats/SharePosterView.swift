@@ -80,7 +80,7 @@ public struct SharePosterView: View {
                 // Header
                 HStack {
                     Text("分享成长海报")
-                        .font(.system(size: 17, weight: .bold))
+                        .appTextStyle(.sectionTitle)
                         .foregroundStyle(appPalette.textPrimary)
 
                     Spacer()
@@ -120,7 +120,7 @@ public struct SharePosterView: View {
                             Image(systemName: saveSuccess ? "checkmark" : "arrow.down.to.line")
                                 .font(.system(size: 14, weight: .bold))
                             Text(saveSuccess ? "已保存" : (isSaving ? "保存中…" : "保存相册"))
-                                .font(.system(size: 14.5, weight: .bold))
+                                .appTextStyle(.bodyStrong)
                         }
                         .foregroundStyle(saveSuccess ? .white : appPalette.textPrimary)
                         .frame(maxWidth: .infinity)
@@ -143,7 +143,7 @@ public struct SharePosterView: View {
                                 Image(systemName: "square.and.arrow.up")
                                     .font(.system(size: 14, weight: .bold))
                                 Text("立即分享")
-                                    .font(.system(size: 14.5, weight: .bold))
+                                    .appTextStyle(.bodyStrong)
                             }
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
@@ -162,7 +162,7 @@ public struct SharePosterView: View {
                             HStack(spacing: 6) {
                                 ProgressView().tint(.white)
                                 Text("准备海报中")
-                                    .font(.system(size: 14.5, weight: .bold))
+                                    .appTextStyle(.bodyStrong)
                             }
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
@@ -339,10 +339,10 @@ private struct PosterCardContent: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("宝贝的小象听")
-                        .font(.system(size: 16, weight: .bold))
+                        .appTextStyle(.sectionTitle)
                         .foregroundStyle(palette.textPrimary)
                     Text("\(snapshot.rangeLabel) · \(snapshot.dateText)")
-                        .font(.system(size: 11, weight: .medium))
+                        .appTextStyle(.bodyMeta)
                         .foregroundStyle(palette.textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
@@ -355,7 +355,7 @@ private struct PosterCardContent: View {
                         .fill(snapshot.stageStyle.dot)
                         .frame(width: 7, height: 7)
                     Text("\(snapshot.stageName) · \(snapshot.stagePct)%")
-                        .font(.system(size: 11, weight: .bold))
+                        .appTextStyle(.labelMicroStrong)
                         .monospacedDigit()
                         .foregroundStyle(snapshot.stageStyle.pillText(isNight: palette.isNight))
                         .lineLimit(1)
@@ -383,7 +383,7 @@ private struct PosterCardContent: View {
                             .fill(palette.accent)
                             .frame(width: 7, height: 7)
                         Text("音频 \(formatHours(snapshot.audioHours))h (\(snapshot.audioPct)%)")
-                            .font(.system(size: 11, weight: .bold))
+                            .appTextStyle(.labelMicroStrong)
                             .monospacedDigit()
                             .foregroundStyle(palette.accent)
                             .lineLimit(1)
@@ -395,7 +395,7 @@ private struct PosterCardContent: View {
                             .fill(palette.companionColor)
                             .frame(width: 7, height: 7)
                         Text("阅读 \(formatHours(snapshot.manualHours))h (\(snapshot.manualPct)%)")
-                            .font(.system(size: 11, weight: .bold))
+                            .appTextStyle(.labelMicroStrong)
                             .monospacedDigit()
                             .foregroundStyle(palette.companionText)
                             .lineLimit(1)
@@ -467,12 +467,12 @@ private struct PosterCardContent: View {
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(snapshot.stageStyle.pillText(isNight: palette.isNight))
                     Text("\(snapshot.stageName) 路线冲刺")
-                        .font(.system(size: 11.5, weight: .bold))
+                        .appTextStyle(.bodyMetaStrong)
                         .foregroundStyle(snapshot.stageStyle.pillText(isNight: palette.isNight))
                         .lineLimit(1)
                     Spacer(minLength: 4)
                     Text("\(formatHours(snapshot.stageHours)) / \(snapshot.stageGoal)H · 差 \(formatHours(snapshot.remainingHours))H")
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .appTextStyle(.labelMicroStrong)
                         .monospacedDigit()
                         .foregroundStyle(palette.textPrimary)
                         .lineLimit(1)
@@ -513,11 +513,11 @@ private struct PosterCardContent: View {
                                 CategoryIconBadge(categoryKey: cat, isNight: palette.isNight, size: 28, cornerRadius: 9)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(row.name)
-                                        .font(.system(size: 11, weight: .bold))
+                                        .appTextStyle(.bodyMetaStrong)
                                         .foregroundStyle(palette.textPrimary)
                                         .lineLimit(1)
                                     Text("\(formatHours(row.totalHours))h · \(pct)%")
-                                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                                        .appTextStyle(.labelMicro)
                                         .monospacedDigit()
                                         .foregroundStyle(cat.accentColor(isNight: palette.isNight))
                                 }
@@ -547,7 +547,7 @@ private struct PosterCardContent: View {
             HStack {
                 Spacer()
                 Text("小象听")
-                    .font(.system(size: 11, weight: .bold))
+                    .appTextStyle(.labelMicroStrong)
                     .foregroundStyle(palette.accent)
             }
         }
@@ -572,11 +572,11 @@ private struct PosterCardContent: View {
     private func posterKPI(value: String, label: String, bg: Color, fg: Color) -> some View {
         VStack(spacing: 2) {
             Text(value)
-                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .appTextStyle(.bodyStrong)
                 .monospacedDigit()
                 .foregroundStyle(fg)
             Text(label)
-                .font(.system(size: 10, weight: .semibold))
+                .appTextStyle(.labelMicro)
                 .foregroundStyle(palette.textSecondary)
         }
         .frame(maxWidth: .infinity)

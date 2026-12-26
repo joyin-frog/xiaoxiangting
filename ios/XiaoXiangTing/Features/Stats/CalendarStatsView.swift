@@ -64,9 +64,7 @@ public struct CalendarStatsView: View {
         ZStack(alignment: .top) {
             palette.canvas.ignoresSafeArea()
 
-            FixedSkyGradientBackdrop(mood: vm.currentMood, height: 220)
-
-            ScrollingSkyDecorations(mood: vm.currentMood, height: 160)
+            FixedSkyGradientBackdrop(mood: vm.currentMood, height: 200)
 
             VStack(spacing: 0) {
                 topBar
@@ -180,7 +178,7 @@ public struct CalendarStatsView: View {
                         }
                     } label: {
                         Text(tab.title)
-                            .font(.system(size: 13.5, weight: .bold))
+                            .appTextStyle(active ? .sublabelStrong : .sublabel)
                             .foregroundStyle(active ? (palette.isNight ? .white : palette.textPrimary) : palette.textSecondary)
                             .padding(.horizontal, 16)
                             .frame(minHeight: 36)
@@ -338,7 +336,7 @@ public struct CalendarStatsView: View {
                         .accessibilityLabel("上个月")
 
                         Text("\(String(displayYear))年 \(displayMonth)月")
-                            .font(.system(size: 16, weight: .bold, design: .rounded))
+                            .appTextStyle(.sectionTitle)
                             .monospacedDigit()
                             .foregroundStyle(palette.textPrimary)
 
@@ -362,11 +360,11 @@ public struct CalendarStatsView: View {
 
                     VStack(alignment: .trailing, spacing: 2) {
                         Text("达标 \(monthData.qualifiedDays) 天")
-                            .font(.system(size: 12.5, weight: .bold))
+                            .appTextStyle(.bodyMetaStrong)
                             .monospacedDigit()
                             .foregroundStyle(palette.accent)
                         Text("共 \(formatHours(Double(monthData.totalMinutes) / 60.0)) 小时")
-                            .font(AppTypography.bodyMeta)
+                            .appTextStyle(.bodyMeta)
                             .monospacedDigit()
                             .foregroundStyle(palette.textSecondary)
                     }
@@ -376,7 +374,7 @@ public struct CalendarStatsView: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 6) {
                     ForEach(weekdays, id: \.self) { wd in
                         Text(wd)
-                            .font(.system(size: 11, weight: .semibold))
+                            .appTextStyle(.labelMicro)
                             .foregroundStyle(palette.textSecondary)
                     }
                 }
@@ -395,7 +393,7 @@ public struct CalendarStatsView: View {
                             } label: {
                                 VStack(spacing: 2) {
                                     Text("\(day)")
-                                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                                        .appTextStyle(.sublabelStrong)
                                         .monospacedDigit()
                                     Circle()
                                         .fill(cell.isToday ? (isSelected ? Color.white : palette.accent) : Color.clear)
@@ -450,20 +448,20 @@ public struct CalendarStatsView: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("\(selectedLogicalDate)\(selectedLogicalDate == vm.todayLogicalDate ? " · 今天" : "")")
-                            .font(.system(size: 12.5, weight: .bold))
+                            .appTextStyle(.sublabelStrong)
                             .foregroundStyle(palette.textSecondary)
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             Text("\(selectedStats.totalMinutesRounded)")
-                                .font(.system(size: 28, weight: .bold, design: .rounded))
+                                .appTextStyle(.metricHero)
                                 .monospacedDigit()
                                 .foregroundStyle(palette.textPrimary)
                                 .contentTransition(.numericText())
                             Text("分钟")
-                                .font(.system(size: 13.5, weight: .semibold))
+                                .appTextStyle(.sublabelRegular)
                                 .foregroundStyle(palette.textSecondary)
                             if selectedStats.qualified {
                                 Label("已达标", systemImage: "checkmark.circle.fill")
-                                    .font(.system(size: 11.5, weight: .semibold))
+                                    .appTextStyle(.labelMicroStrong)
                                     .foregroundStyle(palette.qualifiedText)
                                     .padding(.leading, 4)
                             }
@@ -477,7 +475,7 @@ public struct CalendarStatsView: View {
                             Image(systemName: "headphones")
                                 .font(.system(size: 11, weight: .semibold))
                             Text("\(Int(selectedStats.audioMinutes.rounded()))m")
-                                .font(.system(size: 12, weight: .semibold))
+                                .appTextStyle(.bodyMetaStrong)
                                 .monospacedDigit()
                         }
                         .foregroundStyle(palette.accent)
@@ -487,7 +485,7 @@ public struct CalendarStatsView: View {
                             Image(systemName: "book")
                                 .font(.system(size: 11, weight: .semibold))
                             Text("\(selectedStats.manualMin)m")
-                                .font(.system(size: 12, weight: .semibold))
+                                .appTextStyle(.bodyMetaStrong)
                                 .monospacedDigit()
                         }
                         .foregroundStyle(palette.streakText)
@@ -501,7 +499,7 @@ public struct CalendarStatsView: View {
                 if !dayAudioLogs.isEmpty {
                     HStack {
                         Text("当日音频熏听（\(dayAudioLogs.count)）")
-                            .font(.system(size: 13, weight: .bold))
+                            .appTextStyle(.sublabelStrong)
                             .foregroundStyle(palette.textPrimary)
                         Spacer()
                         Button {
@@ -509,15 +507,20 @@ public struct CalendarStatsView: View {
                             clearingAudioDate = selectedLogicalDate
                         } label: {
                             Text("清空当日")
-                                .font(.system(size: 12, weight: .bold))
+                                .appTextStyle(.bodyMetaStrong)
                                 .foregroundStyle(palette.destructive)
                         }
                         .buttonStyle(.plain)
                     }
 
-                    VStack(spacing: 10) {
-                        ForEach(dayAudioLogs) { audioLog in
-                            audioListeningLogRow(audioLog, showDate: false)
+                    VStack(spacing: 0) {
+                        ForEach(Array(dayAudioLogs.enumerated()), id: \.element.id) { idx, audioLog in
+                            audioListeningLogRow(audioLog, showDate: false, embedded: true)
+                            if idx < dayAudioLogs.count - 1 {
+                                Divider()
+                                    .overlay(palette.borderHairline)
+                                    .padding(.leading, 44)
+                            }
                         }
                     }
 
@@ -526,7 +529,7 @@ public struct CalendarStatsView: View {
 
                 HStack {
                     Text("当日阅读明细（\(dayLogs.count)）")
-                        .font(.system(size: 13, weight: .bold))
+                        .appTextStyle(.sublabelStrong)
                         .foregroundStyle(palette.textPrimary)
                     Spacer()
                     Button {
@@ -548,13 +551,18 @@ public struct CalendarStatsView: View {
 
                 if dayLogs.isEmpty && dayAudioLogs.isEmpty {
                     Text("暂无记录")
-                        .font(AppTypography.bodyMeta)
+                        .appTextStyle(.bodyMeta)
                         .foregroundStyle(palette.textSecondary)
                         .padding(.vertical, 6)
                 } else if !dayLogs.isEmpty {
-                    VStack(spacing: 10) {
-                        ForEach(dayLogs) { log in
-                            companionLogRow(log)
+                    VStack(spacing: 0) {
+                        ForEach(Array(dayLogs.enumerated()), id: \.element.id) { idx, log in
+                            companionLogRow(log, embedded: true)
+                            if idx < dayLogs.count - 1 {
+                                Divider()
+                                    .overlay(palette.borderHairline)
+                                    .padding(.leading, 44)
+                            }
                         }
                     }
                 }
@@ -597,7 +605,7 @@ public struct CalendarStatsView: View {
                 .fill(color)
                 .frame(width: 10, height: 10)
             Text(label)
-                .font(.system(size: 10.5, weight: .medium))
+                .appTextStyle(.labelMicro)
                 .foregroundStyle(palette.textSecondary)
         }
     }
@@ -706,10 +714,10 @@ public struct CalendarStatsView: View {
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text("投入时间分布")
-                            .font(.system(size: 15.5, weight: .bold))
+                            .appTextStyle(.sectionTitle)
                             .foregroundStyle(palette.textPrimary)
                         Text("连续 \(vm.streakDays) 天 · 日均 \(avgDailyMin) 分钟")
-                            .font(AppTypography.bodyMeta)
+                            .appTextStyle(.bodyMeta)
                             .monospacedDigit()
                             .foregroundStyle(palette.textSecondary)
                             .lineLimit(1)
@@ -732,7 +740,7 @@ public struct CalendarStatsView: View {
                                 }
                             } label: {
                                 Text(m.title)
-                                    .font(.system(size: 12, weight: .bold))
+                                    .appTextStyle(.bodyMetaStrong)
                                     .lineLimit(1)
                                     .fixedSize()
                                     .foregroundStyle(active ? palette.textPrimary : palette.textSecondary)
@@ -768,7 +776,7 @@ public struct CalendarStatsView: View {
                                 }
                             } label: {
                                 Text(r.title)
-                                    .font(.system(size: 12, weight: .bold))
+                                    .appTextStyle(.bodyMetaStrong)
                                     .lineLimit(1)
                                     .fixedSize()
                                     .foregroundStyle(active ? .white : palette.textSecondary)
@@ -815,7 +823,7 @@ public struct CalendarStatsView: View {
                                 .fill(palette.accent)
                                 .frame(width: 7, height: 7)
                             Text("音频 \(formatHours(audioHours))h (\(audioPct)%)")
-                                .font(.system(size: 11.5, weight: .bold))
+                                .appTextStyle(.bodyMetaStrong)
                                 .monospacedDigit()
                                 .foregroundStyle(palette.accent)
                                 .lineLimit(1)
@@ -827,7 +835,7 @@ public struct CalendarStatsView: View {
                                 .fill(palette.companionColor)
                                 .frame(width: 7, height: 7)
                             Text("阅读 \(formatHours(manualHours))h (\(manualPct)%)")
-                                .font(.system(size: 11.5, weight: .bold))
+                                .appTextStyle(.bodyMetaStrong)
                                 .monospacedDigit()
                                 .foregroundStyle(palette.companionText)
                                 .lineLimit(1)
@@ -929,7 +937,7 @@ public struct CalendarStatsView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Text("系列明细（\(seriesRows.count)）")
-                            .font(AppTypography.sectionTitle)
+                            .appTextStyle(.sectionTitle)
                             .foregroundStyle(palette.textPrimary)
                         Spacer()
                         if hasActiveDonutFilter {
@@ -940,7 +948,7 @@ public struct CalendarStatsView: View {
                                     selectedDonutSeriesId = nil
                                 }
                             }
-                            .font(.system(size: 12, weight: .semibold))
+                            .appTextStyle(.sublabel)
                             .foregroundStyle(palette.accent)
                         }
                     }
@@ -975,7 +983,7 @@ public struct CalendarStatsView: View {
                                         CategoryIconBadge(categoryKey: cat, isNight: palette.isNight, size: 36, cornerRadius: 12)
                                         Spacer()
                                         Text("\(pct)%")
-                                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                            .appTextStyle(.labelMicroStrong)
                                             .monospacedDigit()
                                             .foregroundStyle(cat.accentColor(isNight: palette.isNight))
                                             .padding(.horizontal, 8)
@@ -984,18 +992,18 @@ public struct CalendarStatsView: View {
                                     }
 
                                     Text(row.name)
-                                        .font(.system(size: 13, weight: .bold))
+                                        .appTextStyle(.bodyCard)
                                         .foregroundStyle(palette.textPrimary)
                                         .lineLimit(1)
 
                                     HStack(alignment: .firstTextBaseline) {
                                         Text("\(formatHours(row.totalHours))h")
-                                            .font(.system(size: 16, weight: .bold, design: .rounded))
+                                            .appTextStyle(.metricCompact)
                                             .monospacedDigit()
                                             .foregroundStyle(palette.textPrimary)
                                         Spacer()
                                         Text(cat.displayName)
-                                            .font(.system(size: 10, weight: .semibold))
+                                            .appTextStyle(.labelMicro)
                                             .foregroundStyle(palette.textSecondary)
                                     }
 
@@ -1010,7 +1018,7 @@ public struct CalendarStatsView: View {
                                     .frame(height: 6)
 
                                     Text("听 \(formatHours(row.audioHours))h · 读 \(formatHours(row.manualHours))h")
-                                        .font(.system(size: 10, weight: .medium))
+                                        .appTextStyle(.labelMicro)
                                         .monospacedDigit()
                                         .foregroundStyle(palette.textSecondary)
                                         .lineLimit(1)
@@ -1043,12 +1051,12 @@ public struct CalendarStatsView: View {
                             Image(systemName: "trophy.fill")
                                 .font(.system(size: 11.5, weight: .bold))
                             Text("当前阶段 · \(activeStage.name)")
-                                .font(.system(size: 12.5, weight: .bold))
+                                .appTextStyle(.sublabelStrong)
                         }
                         .foregroundStyle(stStyle.pillText(isNight: palette.isNight))
                         Spacer()
                         Text("\(formatHours(activeStats.totalHours)) / \(activeGoal)H · \(stPct)%")
-                            .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                            .appTextStyle(.sublabelStrong)
                             .monospacedDigit()
                             .foregroundStyle(palette.textPrimary)
                     }
@@ -1070,7 +1078,7 @@ public struct CalendarStatsView: View {
                 )
 
                 Text("\(nonBrowseStages.count) 阶段里程碑")
-                    .font(.system(size: 13.5, weight: .bold))
+                    .appTextStyle(.sublabelStrong)
                     .foregroundStyle(palette.textPrimary)
 
                 VStack(spacing: 10) {
@@ -1087,12 +1095,12 @@ public struct CalendarStatsView: View {
                                 HStack(spacing: 6) {
                                     Circle().fill(st.themeStyle.dot).frame(width: 7, height: 7)
                                     Text(st.name + (isCur ? " · 当前" : ""))
-                                        .font(.system(size: 12.5, weight: .bold))
+                                        .appTextStyle(.sublabel)
                                         .foregroundStyle(isCur ? palette.accent : palette.textPrimary)
                                 }
                                 Spacer()
                                 Text("\(formatHours(sp.totalHours)) / \(goal)H (\(p)%)")
-                                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                                    .appTextStyle(.bodyMeta)
                                     .monospacedDigit()
                                     .foregroundStyle(palette.textSecondary)
                             }
@@ -1130,7 +1138,7 @@ public struct CalendarStatsView: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Text("阅读记录（\(vm.activeCompanionLogs.count)）")
-                        .font(AppTypography.sectionTitle)
+                        .appTextStyle(.sectionTitle)
                         .foregroundStyle(palette.textPrimary)
                     Spacer()
                     Button {
@@ -1141,7 +1149,7 @@ public struct CalendarStatsView: View {
                         }
                     } label: {
                         Text("+ 补录")
-                            .font(.system(size: 12.5, weight: .bold))
+                            .appTextStyle(.sublabelStrong)
                             .foregroundStyle(palette.accent)
                     }
                     .buttonStyle(.plain)
@@ -1149,7 +1157,7 @@ public struct CalendarStatsView: View {
 
                 if vm.activeCompanionLogs.isEmpty {
                     Text("暂无阅读记录")
-                        .font(AppTypography.bodyMeta)
+                        .appTextStyle(.bodyMeta)
                         .foregroundStyle(palette.textSecondary)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
@@ -1170,12 +1178,12 @@ public struct CalendarStatsView: View {
             // 5. Audio Listening Logs List (Deletable!)
             VStack(alignment: .leading, spacing: 12) {
                 Text("音频熏听记录（\(vm.audioListeningLogs.count)）")
-                    .font(AppTypography.sectionTitle)
+                    .appTextStyle(.sectionTitle)
                     .foregroundStyle(palette.textPrimary)
 
                 if vm.audioListeningLogs.isEmpty {
                     Text("暂无音频熏听记录")
-                        .font(AppTypography.bodyMeta)
+                        .appTextStyle(.bodyMeta)
                         .foregroundStyle(palette.textSecondary)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
@@ -1198,11 +1206,11 @@ public struct CalendarStatsView: View {
     private func kpiTile(value: String, label: String, bg: Color, fg: Color) -> some View {
         VStack(spacing: 3) {
             Text(value)
-                .font(.system(size: 15.5, weight: .bold, design: .rounded))
+                .appTextStyle(.metricCompact)
                 .monospacedDigit()
                 .foregroundStyle(fg)
             Text(label)
-                .font(.system(size: 10.5, weight: .semibold))
+                .appTextStyle(.labelMicro)
                 .foregroundStyle(palette.textSecondary)
                 .lineLimit(1)
         }
@@ -1215,10 +1223,11 @@ public struct CalendarStatsView: View {
         )
     }
 
-    private func companionLogRow(_ log: CompanionLogRecord) -> some View {
+    private func companionLogRow(_ log: CompanionLogRecord, embedded: Bool = false) -> some View {
         let stageName = vm.stage(id: log.stageId)?.name ?? log.stageId
+        let cat = log.categoryKey
         return SwipeActionRow(
-            cornerRadius: 16,
+            cornerRadius: embedded ? 12 : 16,
             accentColor: palette.accent,
             destructiveColor: palette.destructive,
             onTap: {
@@ -1232,17 +1241,18 @@ public struct CalendarStatsView: View {
             }
         ) {
             HStack(spacing: 10) {
-                CategoryIconBadge(categoryKey: log.categoryKey, isNight: palette.isNight, size: 36, cornerRadius: 11)
+                ClayIconImage(cat.assetName, fallbackSymbol: cat.fallbackSymbol, fallbackColor: cat.accentColor(isNight: palette.isNight))
+                    .frame(width: 32, height: 32)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(log.title) · \(log.durationMin)m")
-                        .font(AppTypography.bodyCard)
+                        .appTextStyle(.bodyCard)
                         .monospacedDigit()
                         .foregroundStyle(palette.textPrimary)
                         .lineLimit(1)
 
                     Text("\(log.logicalDate) · \(stageName)\(log.isCustom ? " · 库外" : "")")
-                        .font(.system(size: 11, weight: .medium))
+                        .appTextStyle(.bodyMeta)
                         .foregroundStyle(palette.textSecondary)
                         .lineLimit(1)
                 }
@@ -1253,16 +1263,18 @@ public struct CalendarStatsView: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(palette.textMuted)
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, embedded ? 2 : 12)
             .padding(.vertical, 10)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(palette.isNight ? Color.white.opacity(0.05) : Color.white.opacity(0.86))
+                embedded
+                    ? AnyShapeStyle(palette.cardNeutral)
+                    : AnyShapeStyle(palette.cardNeutral)
             )
+            .clipShape(RoundedRectangle(cornerRadius: embedded ? 12 : 16, style: .continuous))
         }
     }
 
-    private func audioListeningLogRow(_ log: AudioListeningSummary, showDate: Bool) -> some View {
+    private func audioListeningLogRow(_ log: AudioListeningSummary, showDate: Bool, embedded: Bool = false) -> some View {
         let title = vm.trackTitle(for: log.trackId, seriesId: log.seriesId)
         let sName = vm.seriesName(for: log.seriesId)
         let stageName = vm.stage(id: log.stageId)?.name ?? log.stageId
@@ -1272,7 +1284,7 @@ public struct CalendarStatsView: View {
             : "\(sName) · \(stageName)"
 
         return SwipeActionRow(
-            cornerRadius: 16,
+            cornerRadius: embedded ? 12 : 16,
             accentColor: palette.accent,
             destructiveColor: palette.destructive,
             onDelete: {
@@ -1280,29 +1292,28 @@ public struct CalendarStatsView: View {
             }
         ) {
             HStack(spacing: 10) {
-                CategoryIconBadge(categoryKey: catKey, isNight: palette.isNight, size: 36, cornerRadius: 11)
+                ClayIconImage(catKey.assetName, fallbackSymbol: catKey.fallbackSymbol, fallbackColor: catKey.accentColor(isNight: palette.isNight))
+                    .frame(width: 32, height: 32)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(title) · \(formatAudioDurationLabel(log.totalEffectiveSec))")
-                        .font(AppTypography.bodyCard)
+                        .appTextStyle(.bodyCard)
                         .monospacedDigit()
                         .foregroundStyle(palette.textPrimary)
                         .lineLimit(1)
 
                     Text(subtitle)
-                        .font(.system(size: 11, weight: .medium))
+                        .appTextStyle(.bodyMeta)
                         .foregroundStyle(palette.textSecondary)
                         .lineLimit(1)
                 }
 
                 Spacer(minLength: 4)
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, embedded ? 2 : 12)
             .padding(.vertical, 10)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(palette.isNight ? Color.white.opacity(0.05) : Color.white.opacity(0.86))
-            )
+            .background(palette.cardNeutral)
+            .clipShape(RoundedRectangle(cornerRadius: embedded ? 12 : 16, style: .continuous))
         }
     }
 
@@ -1512,15 +1523,15 @@ struct SegmentedDonutChartView: View {
                     VStack(spacing: 2) {
                         if let sel = selectedSegment {
                             Text(shortLabel(sel.label))
-                                .font(.system(size: 9.5, weight: .bold))
+                                .appTextStyle(.labelMicroStrong)
                                 .foregroundStyle(sel.accentColor)
                                 .lineLimit(1)
                             Text("\(formatHours(sel.hours))h")
-                                .font(.system(size: 18, weight: .bold, design: .rounded))
+                                .appTextStyle(.metricCard)
                                 .monospacedDigit()
                                 .foregroundStyle(isNight ? .white : Color(hex: "#111216"))
                             Text("\(Int((sel.percentage * 100).rounded()))%")
-                                .font(.system(size: 9.5, weight: .bold))
+                                .appTextStyle(.labelMicroStrong)
                                 .monospacedDigit()
                                 .foregroundStyle(sel.accentColor)
                                 .padding(.horizontal, 7)
@@ -1528,14 +1539,14 @@ struct SegmentedDonutChartView: View {
                                 .background(Capsule().fill(sel.accentColor.opacity(isNight ? 0.18 : 0.12)))
                         } else {
                             Text("累计总投入")
-                                .font(.system(size: 9.5, weight: .semibold))
+                                .appTextStyle(.labelMicro)
                                 .foregroundStyle(isNight ? Color.white.opacity(0.55) : palette.textSecondary)
                             Text(formatHours(totalHours))
-                                .font(.system(size: 21, weight: .bold, design: .rounded))
+                                .appTextStyle(.metricCard)
                                 .monospacedDigit()
                                 .foregroundStyle(isNight ? .white : Color(hex: "#111216"))
                             Text("小时")
-                                .font(.system(size: 9.5, weight: .bold))
+                                .appTextStyle(.labelMicroStrong)
                                 .foregroundStyle(palette.accent)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 1.5)
@@ -1569,11 +1580,11 @@ struct SegmentedDonutChartView: View {
                                 .fill(LinearGradient(colors: item.seg.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
                                 .frame(width: 6, height: 6)
                             Text(shortLabel(item.seg.label))
-                                .font(.system(size: 9.5, weight: isSel ? .bold : .semibold))
+                                .appTextStyle(isSel ? .labelMicroStrong : .labelMicro)
                                 .foregroundStyle(palette.textPrimary)
                                 .lineLimit(1)
                             Text("\(formatHours(item.seg.hours))h")
-                                .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                                .appTextStyle(.labelMicroStrong)
                                 .monospacedDigit()
                                 .foregroundStyle(item.seg.accentColor)
                                 .fixedSize()
@@ -1643,10 +1654,10 @@ private struct EditCompanionLogSheet: View {
                 VStack(alignment: .leading, spacing: 18) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("内容名称")
-                            .font(.system(size: 12.5, weight: .semibold))
+                            .appTextStyle(.sublabel)
                             .foregroundStyle(palette.textSecondary)
                         TextField("绘本 / 动画名称", text: $title)
-                            .font(.system(size: 14.5, weight: .semibold))
+                            .appTextStyle(.bodyCard)
                             .foregroundStyle(palette.textPrimary)
                             .padding(13)
                             .background(
@@ -1658,12 +1669,12 @@ private struct EditCompanionLogSheet: View {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Text("阅读时长")
-                                .font(.system(size: 12.5, weight: .semibold))
+                                .appTextStyle(.sublabel)
                                 .foregroundStyle(palette.textSecondary)
                             Spacer()
                             Stepper(value: $durationMin, in: 1...240, step: 5) {
                                 Text("\(durationMin) 分钟")
-                                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                                    .appTextStyle(.metricCompact)
                                     .monospacedDigit()
                                     .foregroundStyle(palette.accent)
                             }
@@ -1677,7 +1688,7 @@ private struct EditCompanionLogSheet: View {
                                     durationMin = m
                                 } label: {
                                     Text("\(m)m")
-                                        .font(.system(size: 12.5, weight: .bold))
+                                        .appTextStyle(.sublabelStrong)
                                         .monospacedDigit()
                                         .foregroundStyle(durationMin == m ? .white : palette.textPrimary)
                                         .frame(maxWidth: .infinity)
@@ -1694,7 +1705,7 @@ private struct EditCompanionLogSheet: View {
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text("品类")
-                            .font(.system(size: 12.5, weight: .semibold))
+                            .appTextStyle(.sublabel)
                             .foregroundStyle(palette.textSecondary)
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
@@ -1705,7 +1716,7 @@ private struct EditCompanionLogSheet: View {
                                         categoryKey = cat
                                     } label: {
                                         Text(cat.fullLabel)
-                                            .font(.system(size: 12.5, weight: .semibold))
+                                            .appTextStyle(.sublabel)
                                             .foregroundStyle(active ? .white : palette.textPrimary)
                                             .padding(.horizontal, 12)
                                             .padding(.vertical, 8)
